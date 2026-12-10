@@ -5,7 +5,7 @@ import Link from "next/link";
 import { CalendarClock, Check, ChevronLeft, FolderOpen, Images } from "lucide-react";
 import { useSession } from "@/components/SessionProvider";
 import { ToothIcon } from "@/components/ui";
-import { CONSULTANT_PROMISE_MINUTES, displayName, getPerson, getToothMarks, listAppointments, listCases, listDoctors, listFiles, upcoming, type Appointment, type Case, type User } from "@/lib/api";
+import { CONSULTANT_PROMISE_MINUTES, displayName, getPerson, getToothMarks, listAppointments, listCases, listDoctors, listFiles, listPlans, upcoming, type Appointment, type Case, type User } from "@/lib/api";
 import { formatDateTime, toFa } from "@/lib/format";
 
 const PROCESS = ["ثبت‌نام", "تماس مشاور", "تشکیل پرونده", "رزرو نوبت", "مشاوره با پزشک", "طرح درمان"];
@@ -18,12 +18,14 @@ export default function HomePage() {
   const [doctors, setDoctors] = useState<User[]>([]);
   const [fileCount, setFileCount] = useState(0);
   const [markCount, setMarkCount] = useState(0);
+  const [planCount, setPlanCount] = useState(0);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     if (!user) return;
     (async () => {
-      const [c, a, d, f, m, person] = await Promise.all([listCases(user.id), listAppointments(user.id), listDoctors(), listFiles(user.id), getToothMarks(user.id), user.consultantId ? getPerson(user.consultantId) : null]);
+      const [c, a, d, f, m, plans, person] = await Promise.all([listCases(user.id), listAppointments(user.id), listDoctors(), listFiles(user.id), getToothMarks(user.id), listPlans(user.id), user.consultantId ? getPerson(user.consultantId) : null]);
+      setPlanCount(plans.length);
       setCases(c);
       setAppointments(a);
       setDoctors(d);
@@ -36,11 +38,13 @@ export default function HomePage() {
 
   if (!user || !loaded) return null;
   const next = upcoming(appointments)[0];
-  // where the patient is on the path: waiting for the call, case being opened, booking, or the call itself
-  const step = !user.consultantId ? 1 : cases.length === 0 ? 2 : next ? 4 : 3;
+  // where the patient is on the path: waiting for the call, case being opened, booking, the call,
+  // waiting for the treatment plan, or everything done
+  const called = appointments.some((a) => a.status === "completed");
+  const step = !user.consultantId ? 1 : cases.length === 0 ? 2 : planCount ? 6 : next ? 4 : called ? 5 : 3;
   const links = [
     ["/chart", "نمودار دندان", markCount ? `${toFa(markCount)} مورد ثبت‌شده` : "هنوز اطلاعاتی ثبت نشده است", ToothIcon],
-    ["/cases", "پرونده‌ها", cases.length ? `${toFa(cases.length)} پرونده` : "پرونده‌ای باز نشده است", FolderOpen],
+    ["/cases", "پرونده‌ها", planCount ? "طرح درمان شما آماده است" : cases.length ? `${toFa(cases.length)} پرونده` : "پرونده‌ای باز نشده است", FolderOpen],
     ["/documents", "تصاویر و مدارک", fileCount ? `${toFa(fileCount)} فایل` : "فایلی بارگذاری نشده است", Images],
   ] as const;
 
@@ -157,13 +161,11 @@ function ProcessCard({ current }: { current: number }) {
     <section className="card p-6 sm:p-8" style={{ "--i": 2 } as CSSProperties}>
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="text-lg font-extrabold">مسیر مشاوره</h2>
-        <p className="text-sm text-muted">
-          مرحلهٔ {toFa(current + 1)} از {toFa(n)}
-        </p>
+        <p className="text-sm text-muted">{current >= n ? "همهٔ مراحل انجام شد" : `مرحلهٔ ${toFa(current + 1)} از ${toFa(n)}`}</p>
       </div>
       <ol className="relative mt-6 grid" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
         <span aria-hidden="true" className="absolute top-4 h-0.5 bg-line" style={{ insetInline: `${50 / n}%` }} />
-        <span aria-hidden="true" className="absolute top-4 h-0.5 bg-brand-600 transition-[width] duration-1000 ease-(--ease-out)" style={{ insetInlineStart: `${50 / n}%`, width: grown ? `${(current / n) * 100}%` : "0%" }} />
+        <span aria-hidden="true" className="absolute top-4 h-0.5 bg-brand-600 transition-[width] duration-1000 ease-(--ease-out)" style={{ insetInlineStart: `${50 / n}%`, width: grown ? `${(Math.min(current, n - 1) / n) * 100}%` : "0%" }} />
         {PROCESS.map((label, i) => {
           const state = i < current ? "done" : i === current ? "current" : "todo";
           return (

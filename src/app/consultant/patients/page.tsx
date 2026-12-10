@@ -5,13 +5,14 @@ import Link from "next/link";
 import { ChevronLeft, Search, UsersRound } from "lucide-react";
 import { StatusPill } from "@/components/records";
 import { EmptyState, PageHeader } from "@/components/ui";
-import { caseStatus, displayName, listAppointments, listCases, listMyPatients, upcoming, type Appointment, type Case, type User } from "@/lib/api";
+import { caseStatus, displayName, listAppointments, listCases, listMyPatients, listPlans, upcoming, type Appointment, type Case, type TreatmentPlan, type User } from "@/lib/api";
 import { formatDateTime, formatMobile, toEn, toFa } from "@/lib/format";
 
 interface Row {
   patient: User;
   cases: Case[];
   appointments: Appointment[];
+  plans: TreatmentPlan[];
 }
 
 export default function PatientsPage() {
@@ -21,7 +22,7 @@ export default function PatientsPage() {
   useEffect(() => {
     (async () => {
       const patients = await listMyPatients();
-      setRows(await Promise.all(patients.map(async (patient) => ({ patient, cases: await listCases(patient.id), appointments: await listAppointments(patient.id) }))));
+      setRows(await Promise.all(patients.map(async (patient) => ({ patient, cases: await listCases(patient.id), appointments: await listAppointments(patient.id), plans: await listPlans(patient.id) }))));
     })();
   }, []);
 
@@ -49,7 +50,7 @@ export default function PatientsPage() {
             <p className="px-2 py-10 text-center text-muted">بیماری با این مشخصات پیدا نشد.</p>
           ) : (
             <ul className="mt-2 divide-y divide-line">
-              {shown?.map(({ patient, cases, appointments }) => {
+              {shown?.map(({ patient, cases, appointments, plans }) => {
                 const next = upcoming(appointments)[0];
                 const latest = cases[0];
                 return (
@@ -67,7 +68,7 @@ export default function PatientsPage() {
                         {latest ? (
                           <>
                             <span>{toFa(cases.length)} پرونده</span>
-                            <StatusPill status={caseStatus(latest, appointments)} />
+                            <StatusPill status={caseStatus(latest, appointments, plans)} />
                           </>
                         ) : (
                           <span className="rounded-full bg-note px-2.5 py-1 text-xs font-semibold text-note-ink">بدون پرونده</span>

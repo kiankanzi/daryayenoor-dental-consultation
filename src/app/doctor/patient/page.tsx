@@ -1,0 +1,210 @@
+"use client";
+
+import { Suspense, useCallback, useEffect, useState, type CSSProperties } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { ArrowRight, ClipboardList, FolderOpen, Forward } from "lucide-react";
+import AppointmentRows from "@/components/doctor/AppointmentRows";
+import { PlanEditor, PlanView } from "@/components/plan";
+import { AppointmentList, CaseCard } from "@/components/records";
+import { ReferralForm, ReferralList } from "@/components/referrals";
+import Segmented from "@/components/Segmented";
+import { useSession } from "@/components/SessionProvider";
+import { EmptyState } from "@/components/ui";
+import { ChartTab, FilesTab, PatientHeader, defaultDentition } from "@/components/workspace";
+import { cancelReferral, displayName, getPatient, getToothMarks, listAppointments, listCases, listDoctors, listFiles, listPlans, listReferrals, type Appointment, type Case, type MediaFile, type Referral, type TreatmentPlan, type User } from "@/lib/api";
+import type { ToothMark } from "@/lib/tooth-states";
+
+const TABS = [
+  ["cases", "پرونده‌ها"],
+  ["chart", "نمودار"],
+  ["plan", "طرح درمان"],
+  ["files", "مدارک"],
+] as const;
+type Tab = (typeof TABS)[number][0];
+
+export default function DoctorPatientPage() {
+  // the patient is named in the address (?id=…), which is only known in the browser
+  return (
+    <Suspense fallback={null}>
+      <Workspace />
+    </Suspense>
+  );
+}
+
+interface Data {
+  patient: User;
+  doctors: User[];
+  cases: Case[];
+  appointments: Appointment[];
+  marks: ToothMark[];
+  files: MediaFile[];
+  referrals: Referral[];
+  plans: TreatmentPlan[];
+}
+
+function Workspace() {
+  const id = useSearchParams().get("id") ?? "";
+  const { user } = useSession();
+  const [data, setData] = useState<Data | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [tab, setTab] = useState<Tab>("cases");
+  const [planCase, setPlanCase] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const patient = await getPatient(id);
+      const [doctors, cases, appointments, marks, files, referrals, plans] = await Promise.all([listDoctors(), listCases(id), listAppointments(id), getToothMarks(id), listFiles(id), listReferrals(id), listPlans(id)]);
+      setData({ patient, doctors, cases, appointments, marks, files, referrals, plans });
+    } catch {
+      setMissing(true);
+    }
+  }, [id]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (missing)
+    return (
+      <section className="card">
+        <EmptyState icon={FolderOpen} title="این بیمار در دسترس شما نیست" text="فقط پروندهٔ بیمارانی را می‌بینید که در تیم درمان آن‌ها هستید." />
+      </section>
+    );
+  if (!data || !user) return null;
+  const { patient } = data;
+  const mine = data.cases.filter((c) => c.doctorIds.includes(user.id));
+  const chosen = mine.find((c) => c.id === planCase) ?? mine.find((c) => c.leadDoctorId === user.id) ?? mine[0];
+
+  return (
+    <>
+      <Link href="/doctor/patients" className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-brand-600">
+        <ArrowRight size={16} />
+        بیماران
+      </Link>
+      <PatientHeader patient={patient} />
+      <Segmented label="بخش‌های پروندهٔ بیمار" options={TABS} value={tab} onChange={setTab} className="sm:inline-grid sm:min-w-[30rem]" />
+
+      <section key={tab} className="card fade p-5 sm:p-7" style={{ "--i": 2 } as CSSProperties}>
+        {tab === "cases" && (
+          <CasesTab
+            data={data}
+            me={user}
+            onChange={load}
+            onOpenPlan={(c) => {
+              setPlanCase(c.id);
+              setTab("plan");
+            }}
+          />
+        )}
+        {tab === "chart" && <ChartTab patient={patient} marks={data.marks} onChange={load} role="doctor" />}
+        {tab === "plan" && (
+          <>
+            {mine.length > 1 && (
+              <div className="mb-5 flex flex-wrap gap-2">
+                {mine.map((c) => (
+                  <button key={c.id} type="button" aria-pressed={c.id === chosen?.id} onClick={() => setPlanCase(c.id)} className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors ${c.id === chosen?.id ? "border-brand-600 bg-brand-600 text-white" : "border-line text-muted hover:border-brand-300"}`}>
+                    {c.title}
+                  </button>
+                ))}
+              </div>
+            )}
+            {chosen && <PlanTab key={chosen.id} c={chosen} data={data} me={user} onChange={load} />}
+          </>
+        )}
+        {tab === "files" && <FilesTab patient={patient} files={data.files} cases={data.cases} onChange={load} />}
+      </section>
+    </>
+  );
+}
+
+function CasesTab({ data, me, onChange, onOpenPlan }: { data: Data; me: User; onChange: () => void; onOpenPlan: (c: Case) => void }) {
+  const { patient, cases, doctors, appointments, referrals, plans, marks } = data;
+  const [referring, setReferring] = useState<string | null>(null);
+  const myAppointments = appointments.filter((a) => a.doctorId === me.id).reverse();
+  const others = appointments.filter((a) => a.doctorId !== me.id).reverse();
+
+  async function withdraw(r: Referral) {
+    if (!window.confirm("این ارجاع پس گرفته می‌شود. ادامه می‌دهید؟")) return;
+    await cancelReferral(r.id);
+    onChange();
+  }
+
+  return (
+    <>
+      <h2 className="text-lg font-extrabold">پرونده‌ها</h2>
+      <div className="mt-4 space-y-4">
+        {cases.map((c) => {
+          const onTeam = c.doctorIds.includes(me.id);
+          const ofCase = referrals.filter((r) => r.caseId === c.id);
+          return (
+            <div key={c.id}>
+              <CaseCard c={c} appointments={appointments} doctors={doctors} plans={plans}>
+                {onTeam ? (
+                  <>
+                    <button type="button" className="btn btn-quiet !py-2 text-sm" aria-expanded={referring === c.id} onClick={() => setReferring(referring === c.id ? null : c.id)}>
+                      <Forward size={16} className="-scale-x-100" />
+                      ارجاع به همکار
+                    </button>
+                    <button type="button" className="btn btn-quiet !py-2 text-sm" onClick={() => onOpenPlan(c)}>
+                      <ClipboardList size={16} />
+                      طرح درمان
+                    </button>
+                  </>
+                ) : (
+                  <p className="text-sm text-muted">شما در تیم درمان این پرونده نیستید.</p>
+                )}
+              </CaseCard>
+              {referring === c.id && (
+                <div className="fade mx-2 rounded-b-2xl border border-t-0 border-line bg-canvas p-5">
+                  <ReferralForm
+                    c={c}
+                    doctors={doctors}
+                    marks={marks}
+                    dentition={defaultDentition(patient)}
+                    onCancel={() => setReferring(null)}
+                    onDone={() => {
+                      setReferring(null);
+                      onChange();
+                    }}
+                  />
+                </div>
+              )}
+              {ofCase.length > 0 && (
+                <div className="mx-2 mt-3">
+                  <p className="mb-2 text-sm font-semibold text-muted">ارجاع‌های این پرونده</p>
+                  <ReferralList referrals={ofCase} doctors={doctors} viewerId={me.id} onCancel={withdraw} />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {myAppointments.length > 0 && (
+        <div className="mt-8">
+          <h2 className="text-lg font-extrabold">نوبت‌های شما با این بیمار</h2>
+          <AppointmentRows appointments={myAppointments} patients={[patient]} cases={cases} onChange={onChange} />
+        </div>
+      )}
+      {others.length > 0 && (
+        <div className="mt-8">
+          <h2 className="text-lg font-extrabold">نوبت‌های بیمار با همکاران</h2>
+          <AppointmentList appointments={others} doctors={doctors} cases={cases} />
+        </div>
+      )}
+    </>
+  );
+}
+
+function PlanTab({ c, data, me, onChange }: { c: Case; data: Data; me: User; onChange: () => void }) {
+  const plan = data.plans.find((p) => p.caseId === c.id);
+  if (c.leadDoctorId === me.id) return <PlanEditor c={c} plan={plan} doctors={data.doctors} marks={data.marks} me={me} onChange={onChange} />;
+  const lead = displayName(data.doctors.find((d) => d.id === c.leadDoctorId));
+  if (!plan) return <EmptyState icon={ClipboardList} title="طرح درمانی نوشته نشده است" text={`طرح درمان این پرونده را پزشک اصلی، ${lead}، می‌نویسد. یافته‌های خود را روی نمودار دندان ثبت کنید.`} />;
+  return (
+    <>
+      <p className="mb-5 rounded-xl bg-brand-50 px-4 py-2.5 text-sm text-brand-700">طرح درمان این پرونده را پزشک اصلی، {lead}، می‌نویسد.</p>
+      <PlanView plan={plan} c={c} doctors={data.doctors} marks={data.marks} />
+    </>
+  );
+}

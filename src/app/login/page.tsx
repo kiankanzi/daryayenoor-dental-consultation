@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ApiError, DEMO_CONSULTANT_MOBILE, OTP_LENGTH, requestOtp, verifyOtp } from "@/lib/api";
+import { ApiError, OTP_LENGTH, displayName, listDemoAccounts, requestOtp, verifyOtp, type Role } from "@/lib/api";
 import { formatMobile, toEn, toFa } from "@/lib/format";
 import { AREA_HOME, areaOf, useArea, useSession } from "@/components/SessionProvider";
 import { ArchDrawing, BetaTag, CLINIC_NAME, CLINIC_SITE, Logo } from "@/components/Brand";
@@ -149,13 +149,7 @@ export default function LoginPage() {
                 {busy ? "در حال ارسال…" : "دریافت کد تأیید"}
               </button>
               <p className="mt-6 text-sm leading-7 text-muted">اگر قبلاً ثبت‌نام کرده‌اید، با همین شماره وارد پروندهٔ خود می‌شوید.</p>
-              <p className="mt-4 rounded-2xl bg-note px-4 py-3 text-sm leading-7 text-note-ink">
-                برای آزمایش پنل مشاور، با شمارهٔ{" "}
-                <button type="button" dir="ltr" className="rounded-md bg-white px-1.5 font-bold text-brand-700" onClick={() => setMobileInput(DEMO_CONSULTANT_MOBILE)}>
-                  {toFa(DEMO_CONSULTANT_MOBILE)}
-                </button>{" "}
-                وارد شوید.
-              </p>
+              <DemoAccounts onPick={setMobileInput} />
             </form>
           ) : (
             <form key="code" onSubmit={submitCode} noValidate className="rise">
@@ -243,5 +237,37 @@ export default function LoginPage() {
         </div>
       </main>
     </div>
+  );
+}
+
+const ROLE_LABEL: Record<Role, string> = { admin: "مدیر", consultant: "مشاور", doctor: "پزشک", patient: "بیمار" };
+const ROLE_ORDER: Role[] = ["patient", "consultant", "doctor", "admin"];
+
+/** Demo only: the clinic's people and their placeholder numbers, to try each panel. */
+function DemoAccounts({ onPick }: { onPick: (mobile: string) => void }) {
+  const [accounts, setAccounts] = useState<Awaited<ReturnType<typeof listDemoAccounts>>>([]);
+  useEffect(() => {
+    listDemoAccounts().then(setAccounts);
+  }, []);
+  if (accounts.length === 0) return null;
+  const sorted = [...accounts].sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role));
+  return (
+    <details className="mt-4 rounded-2xl bg-note text-sm text-note-ink">
+      <summary className="cursor-pointer px-4 py-3 font-semibold">حساب‌های آزمایشی برای دیدن هر پنل</summary>
+      <ul className="space-y-1 px-2 pb-3">
+        {sorted.map((a) => (
+          <li key={a.id}>
+            <button type="button" data-account={a.id} onClick={() => onPick(a.mobile)} className="flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-right transition-colors hover:bg-white">
+              <span className="w-12 shrink-0 text-xs font-semibold">{ROLE_LABEL[a.role]}</span>
+              <span className="min-w-0 flex-1 truncate font-semibold text-ink">{displayName(a)}</span>
+              <span dir="ltr" className="tabular-nums text-brand-700">
+                {toFa(a.mobile)}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="px-4 pb-3 text-xs leading-6">این شماره‌ها موقت‌اند. روی هر نام بزنید تا شماره در کادر بالا قرار بگیرد.</p>
+    </details>
   );
 }

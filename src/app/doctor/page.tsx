@@ -1,33 +1,91 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { Stethoscope } from "lucide-react";
-import { useArea, useSession } from "@/components/SessionProvider";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import Link from "next/link";
+import { CalendarClock, Forward, UsersRound } from "lucide-react";
+import AppointmentRows from "@/components/doctor/AppointmentRows";
+import Invitations from "@/components/doctor/Invitations";
+import { useSession } from "@/components/SessionProvider";
 import { EmptyState } from "@/components/ui";
-import { logout } from "@/lib/api";
+import { displayName, listCases, listDoctorAppointments, listDoctorPatients, listInvitations, referralStatus, upcoming, type Appointment, type Case, type Invitation, type User } from "@/lib/api";
+import { toFa } from "@/lib/format";
 
-// Placeholder until the doctor panel is built.
-export default function DoctorPage() {
-  const ready = useArea("doctor");
-  const { setUser } = useSession();
-  const router = useRouter();
-  if (!ready) return null;
+export default function DoctorHomePage() {
+  const { user } = useSession();
+  const [appointments, setAppointments] = useState<Appointment[] | null>(null);
+  const [patients, setPatients] = useState<User[]>([]);
+  const [cases, setCases] = useState<Case[]>([]);
+  const [invitations, setInvitations] = useState<Invitation[]>([]);
+
+  const load = useCallback(async () => {
+    const [a, p, i] = await Promise.all([listDoctorAppointments(), listDoctorPatients(), listInvitations()]);
+    setCases((await Promise.all(p.map((x) => listCases(x.id)))).flat());
+    setPatients(p);
+    setInvitations(i);
+    setAppointments(a);
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (!user || appointments === null) return null;
+  const now = Date.now();
+  const next = upcoming(appointments).filter((a) => new Date(a.start).getTime() > now);
+  const unrecorded = appointments.filter((a) => a.status === "booked" && new Date(a.start).getTime() <= now);
+  const waiting = invitations.filter((i) => referralStatus(i.referral) === "pending");
+  const toAnswer = waiting.filter((i) => i.referral.colleague === "pending");
+  const tiles = [
+    ["/doctor/patients", "بیماران در جریان", patients.length, UsersRound],
+    ["/doctor/appointments", "نوبت‌های پیش رو", next.length, CalendarClock],
+    ["/doctor", "ارجاع در انتظار پاسخ شما", toAnswer.length, Forward],
+  ] as const;
+
   return (
-    <div className="grid min-h-screen place-items-center px-5">
-      <div className="card w-full max-w-lg text-center">
-        <EmptyState icon={Stethoscope} title="پنل پزشک هنوز آماده نیست" text="در این نسخهٔ آزمایشی، پنل بیمار و مشاور ساخته شده است. پنل پزشک در گام بعدی اضافه می‌شود." />
-        <button
-          type="button"
-          className="btn btn-quiet mb-8"
-          onClick={async () => {
-            await logout();
-            setUser(null);
-            router.replace("/login");
-          }}
-        >
-          خروج
-        </button>
-      </div>
-    </div>
+    <>
+      <header>
+        <h1 className="text-2xl font-extrabold sm:text-[1.75rem]">سلام {displayName(user)}</h1>
+        <p className="mt-1 text-muted">{user.specialty}</p>
+      </header>
+
+      <section className="grid gap-4 sm:grid-cols-3" style={{ "--i": 1 } as CSSProperties}>
+        {tiles.map(([href, label, count, Icon]) => (
+          <Link key={label} href={href} className="card flex items-center gap-4 p-5 transition-[transform,box-shadow,border-color] duration-300 ease-(--ease-out) hover:-translate-y-1 hover:border-brand-200 hover:shadow-(--shadow-lift)">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600">
+              <Icon size={22} />
+            </span>
+            <span>
+              <span className="block text-2xl font-extrabold tabular-nums">{toFa(count)}</span>
+              <span className="block text-sm text-muted">{label}</span>
+            </span>
+          </Link>
+        ))}
+      </section>
+
+      {waiting.length > 0 && (
+        <section className="card p-5 sm:p-7" style={{ "--i": 2 } as CSSProperties}>
+          <h2 className="text-lg font-extrabold">ارجاع‌های همکاران</h2>
+          <p className="mb-4 mt-1 text-sm text-muted">همکاران شما خواسته‌اند به این پرونده‌ها اضافه شوید.</p>
+          <Invitations invitations={waiting} onChange={load} />
+        </section>
+      )}
+
+      {unrecorded.length > 0 && (
+        <section className="card p-5 sm:p-7" style={{ "--i": 2 } as CSSProperties}>
+          <h2 className="text-lg font-extrabold">در انتظار ثبت نتیجه</h2>
+          <p className="mt-1 text-sm text-muted">زمان این نوبت‌ها رسیده یا گذشته است. پس از تماس، نتیجه را ثبت کنید.</p>
+          <AppointmentRows appointments={unrecorded} patients={patients} cases={cases} onChange={load} />
+        </section>
+      )}
+
+      <section className="card p-5 sm:p-7" style={{ "--i": 3 } as CSSProperties}>
+        <h2 className="text-lg font-extrabold">نوبت‌های پیش رو</h2>
+        {next.length === 0 ? <EmptyState icon={CalendarClock} title="نوبتی در پیش نیست" text="مشاوران کلینیک از ساعات کاری شما برای بیماران نوبت رزرو می‌کنند." /> : <AppointmentRows appointments={next.slice(0, 6)} patients={patients} cases={cases} onChange={load} />}
+        {next.length > 6 && (
+          <Link href="/doctor/appointments" className="mt-2 inline-block text-sm font-semibold text-brand-600">
+            همهٔ نوبت‌ها
+          </Link>
+        )}
+      </section>
+    </>
   );
 }

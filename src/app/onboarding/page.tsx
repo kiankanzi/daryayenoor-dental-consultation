@@ -28,6 +28,12 @@ export default function OnboardingPage() {
   const [nationalId, setNationalId] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
+  // a patient the clinic already knows by name only confirms it
+  useEffect(() => {
+    if (!user) return;
+    setFirstName((v) => v || user.firstName || "");
+    setLastName((v) => v || user.lastName || "");
+  }, [user]);
 
   const thisYear = useMemo(() => currentJalaliYear(), []);
   const years = useMemo(() => Array.from({ length: 110 }, (_, i) => thisYear - i), [thisYear]);

@@ -26,6 +26,7 @@ export const TOOTH_STATES: ToothState[] = [
   { id: "supernumerary", label: "دندان اضافه", category: "presence", scope: "tooth", color: "#4F8A8B" },
   // Disease and damage
   { id: "complaint", label: "محل مشکل به گفتهٔ بیمار", category: "disease", scope: "tooth", color: "#C98A1B", hint: "دندانی که بیمار از آن شکایت دارد" },
+  { id: "review", label: "نیاز به نظر همکار", category: "disease", scope: "tooth", color: "#D9488B", hint: "دندانی که پزشک برای بررسی همکار مشخص کرده است" },
   { id: "caries", label: "پوسیدگی", category: "disease", scope: "surface", color: "#D64545" },
   { id: "fracture", label: "شکستگی یا لب‌پریدگی", category: "disease", scope: "surface", color: "#E07B39" },
   { id: "wear", label: "سایش", category: "disease", scope: "surface", color: "#B58A5A" },
@@ -85,6 +86,8 @@ export interface ToothMark {
   by: string;
   /** the case this record was made for, when there is one */
   caseId?: string;
+  /** comes from a referral or a treatment plan, so it cannot be removed on the chart */
+  locked?: boolean;
 }
 
 /** Illustrative records used only by the "sample" preview on the chart. */

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { Download, FileText, Phone, Star, Trash2, Video } from "lucide-react";
-import { CASE_STATUS_LABEL, caseStatus, displayName, getFileBlob, upcoming, type Appointment, type Case, type CaseStatus, type MediaFile, type Payment, type User } from "@/lib/api";
+import { CASE_STATUS_LABEL, caseStatus, displayName, getFileBlob, upcoming, type Appointment, type Case, type CaseStatus, type MediaFile, type Payment, type TreatmentPlan, type User } from "@/lib/api";
 import { FILE_KIND_LABEL, SEVERITIES } from "@/lib/case-meta";
 import { formatDateTime, formatFileSize, formatJalali, formatToman, toFa } from "@/lib/format";
 
@@ -13,6 +13,8 @@ const STATUS_STYLE: Record<CaseStatus, string> = {
   preparing: "bg-note text-note-ink",
   awaiting_booking: "bg-brand-50 text-brand-700",
   booked: "bg-emerald-50 text-emerald-700",
+  awaiting_plan: "bg-brand-50 text-brand-700",
+  plan_ready: "bg-emerald-50 text-emerald-700",
   closed: "bg-line text-muted",
 };
 
@@ -20,7 +22,7 @@ export function StatusPill({ status }: { status: CaseStatus }) {
   return <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_STYLE[status]}`}>{CASE_STATUS_LABEL[status]}</span>;
 }
 
-export function CaseCard({ c, appointments, doctors, children }: { c: Case; appointments: Appointment[]; doctors: User[]; children?: ReactNode }) {
+export function CaseCard({ c, appointments, doctors, plans, children }: { c: Case; appointments: Appointment[]; doctors: User[]; plans?: TreatmentPlan[]; children?: ReactNode }) {
   const team = c.doctorIds.map((id) => doctors.find((d) => d.id === id)).filter(Boolean) as User[];
   const next = upcoming(appointments).filter((a) => a.caseId === c.id);
   const severity = SEVERITIES.find(([id]) => id === c.complaint.severity)?.[1];
@@ -34,7 +36,7 @@ export function CaseCard({ c, appointments, doctors, children }: { c: Case; appo
           </p>
         </div>
         <span className="mr-auto">
-          <StatusPill status={caseStatus(c, appointments)} />
+          <StatusPill status={caseStatus(c, appointments, plans)} />
         </span>
       </div>
 
@@ -109,11 +111,12 @@ export function AppointmentList({ appointments, doctors, cases, patients, onCanc
       {appointments.map((a) => {
         const past = new Date(a.start).getTime() < now;
         const cancelled = a.status === "cancelled";
+        const done = a.status === "completed";
         const patient = patients?.find((p) => p.id === a.patientId);
         const title = cases?.find((c) => c.id === a.caseId)?.title;
         return (
           <li key={a.id} className={`rise flex flex-wrap items-center gap-x-4 gap-y-2 py-4 ${cancelled ? "opacity-55" : ""}`}>
-            <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${cancelled || past ? "bg-line text-muted" : "bg-brand-50 text-brand-600"}`}>{a.type === "video" ? <Video size={20} /> : <Phone size={20} />}</span>
+            <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${done ? "bg-emerald-50 text-emerald-700" : cancelled || past ? "bg-line text-muted" : "bg-brand-50 text-brand-600"}`}>{a.type === "video" ? <Video size={20} /> : <Phone size={20} />}</span>
             <div className="min-w-0">
               <p className={`font-bold ${cancelled ? "line-through" : ""}`}>{formatDateTime(a.start)}</p>
               <p className="text-sm text-muted">
@@ -124,9 +127,11 @@ export function AppointmentList({ appointments, doctors, cases, patients, onCanc
               <p className="text-xs text-muted">
                 هزینهٔ مشاوره: {formatToman(a.fee)}
                 {cancelled && <>، لغو شده توسط {a.cancelledBy}</>}
+                {done && <span className="font-semibold text-emerald-700">، انجام شد</span>}
               </p>
+              {done && a.summary && <p className="mt-1 max-w-prose text-sm leading-7">{a.summary}</p>}
             </div>
-            {onCancel && !cancelled && !past && (
+            {onCancel && a.status === "booked" && !past && (
               <button type="button" onClick={() => onCancel(a)} className="mr-auto rounded-lg px-3 py-1.5 text-sm font-semibold text-muted hover:bg-brand-50 hover:text-danger">
                 لغو نوبت
               </button>

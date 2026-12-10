@@ -19,7 +19,8 @@ function analyse(marks: ToothMark[]) {
   const scope = (s: string) => marks.filter((m) => STATE_BY_ID[m.state]?.scope === s);
   const overlay = (["referral", "proposed", "reported", "completed"] as Layer[]).find((l) => marks.some((m) => m.layer === l));
   return {
-    absent: has("missing") || has("congenitally_missing"),
+    // a proposed extraction does not make the tooth absent yet
+    absent: marks.some((m) => (m.state === "missing" && solid(m)) || m.state === "congenitally_missing"),
     hidden: has("unerupted") || has("impacted"),
     impacted: has("impacted"),
     partial: has("partially_erupted"),
@@ -328,10 +329,10 @@ function ToothDetail({ tooth, marks, wide, editor }: { tooth: Tooth; marks: Toot
               <div className="flex items-center gap-2">
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: STATE_BY_ID[m.state].color }} />
                 <span className="font-semibold text-ink">{STATE_BY_ID[m.state].label}</span>
-                <span className="mr-auto rounded-full px-2 py-0.5 text-xs" style={{ color: LAYER_BY_ID[m.layer].color, background: LAYER_BY_ID[m.layer].color + "1A" }}>
+                <span className="mr-auto shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs" style={{ color: LAYER_BY_ID[m.layer].color, background: LAYER_BY_ID[m.layer].color + "1A" }}>
                   {LAYER_BY_ID[m.layer].label}
                 </span>
-                {editor && (
+                {editor && !m.locked && (
                   <button type="button" onClick={() => editor.onRemove(m.id)} aria-label={`حذف ${STATE_BY_ID[m.state].label}`} className="grid h-7 w-7 place-items-center rounded-full text-faint hover:bg-brand-50 hover:text-danger">
                     <Trash2 size={15} />
                   </button>
@@ -355,12 +356,14 @@ function ToothDetail({ tooth, marks, wide, editor }: { tooth: Tooth; marks: Toot
 export interface ChartEditor {
   onAdd: (input: MarkInput) => Promise<void> | void;
   onRemove: (markId: string) => Promise<void> | void;
+  /** the layer new records start on: consultants report, doctors confirm */
+  defaultLayer?: Layer;
 }
 
 /** Add a record to the selected tooth: what, on which layer, and on which surfaces. */
 function MarkForm({ tooth, editor }: { tooth: Tooth; editor: ChartEditor }) {
   const [state, setState] = useState("caries");
-  const [layer, setLayer] = useState<Layer>("reported");
+  const [layer, setLayer] = useState<Layer>(editor.defaultLayer ?? "reported");
   const [surfaces, setSurfaces] = useState<Surface[]>([]);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -388,7 +391,7 @@ function MarkForm({ tooth, editor }: { tooth: Tooth; editor: ChartEditor }) {
           <select className="field mt-1 !px-2.5 !py-2 text-sm" value={state} onChange={(e) => setState(e.target.value)}>
             {categories.map((c) => (
               <optgroup key={c} label={CATEGORY_LABEL[c]}>
-                {TOOTH_STATES.filter((x) => x.category === c).map((x) => (
+                {TOOTH_STATES.filter((x) => x.category === c && x.id !== "review").map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.label}
                   </option>

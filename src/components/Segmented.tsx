@@ -20,7 +20,7 @@ export default function Segmented<T extends string>({ options, value, onChange, 
         style={{ width: `calc(${share}% - 0.25rem * 2 / ${options.length})`, insetInlineStart: `calc(0.25rem + ${index} * (100% - 0.5rem) / ${options.length})` }}
       />
       {options.map(([id, text]) => (
-        <button key={id} type="button" aria-pressed={id === value} onClick={() => onChange(id)} className={`relative z-10 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-semibold transition-colors ${id === value ? "text-brand-600" : "text-muted hover:text-ink"}`}>
+        <button key={id} type="button" aria-pressed={id === value} onClick={() => onChange(id)} className={`relative z-10 whitespace-nowrap rounded-lg px-2 py-1.5 text-sm font-semibold sm:px-3.5 transition-colors ${id === value ? "text-brand-600" : "text-muted hover:text-ink"}`}>
           {text}
         </button>
       ))}

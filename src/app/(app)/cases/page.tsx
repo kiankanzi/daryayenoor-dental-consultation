@@ -3,10 +3,13 @@
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { CalendarClock, ClipboardList, FolderOpen, MessageCircle } from "lucide-react";
 import Segmented from "@/components/Segmented";
+import { PlanView } from "@/components/plan";
 import { AppointmentList, CaseCard } from "@/components/records";
+import { ReferralList } from "@/components/referrals";
 import { useSession } from "@/components/SessionProvider";
 import { EmptyState, PageHeader } from "@/components/ui";
-import { cancelAppointment, listAppointments, listCases, listDoctors, type Appointment, type Case, type User } from "@/lib/api";
+import { cancelAppointment, getToothMarks, listAppointments, listCases, listDoctors, listPlans, listReferrals, referralStatus, type Appointment, type Case, type Referral, type TreatmentPlan, type User } from "@/lib/api";
+import type { ToothMark } from "@/lib/tooth-states";
 
 const TABS = [
   ["cases", "پرونده‌ها"],
@@ -29,10 +32,17 @@ export default function CasesPage() {
   const [cases, setCases] = useState<Case[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [doctors, setDoctors] = useState<User[]>([]);
+  const [plans, setPlans] = useState<TreatmentPlan[]>([]);
+  const [referrals, setReferrals] = useState<Referral[]>([]);
+  const [marks, setMarks] = useState<ToothMark[]>([]);
 
   const load = useCallback(async () => {
     if (!user) return;
-    const [c, a, d] = await Promise.all([listCases(user.id), listAppointments(user.id), listDoctors()]);
+    const [c, a, d, p, r, m] = await Promise.all([listCases(user.id), listAppointments(user.id), listDoctors(), listPlans(user.id), listReferrals(user.id), getToothMarks(user.id)]);
+    setPlans(p);
+    // a withdrawn referral is of no interest to the patient
+    setReferrals(r.filter((x) => referralStatus(x) !== "cancelled"));
+    setMarks(m);
     setCases(c);
     setAppointments(a);
     setDoctors(d);
@@ -47,7 +57,7 @@ export default function CasesPage() {
     load();
   }
 
-  const hasContent = (tab === "cases" && cases.length > 0) || (tab === "appointments" && appointments.length > 0);
+  const hasContent = (tab === "cases" && cases.length > 0) || (tab === "appointments" && appointments.length > 0) || (tab === "plans" && plans.length > 0);
 
   return (
     <>
@@ -59,8 +69,23 @@ export default function CasesPage() {
         ) : tab === "cases" ? (
           <div key="cases" className="fade mt-5 space-y-4">
             {cases.map((c) => (
-              <CaseCard key={c.id} c={c} appointments={appointments} doctors={doctors} />
+              <div key={c.id}>
+                <CaseCard c={c} appointments={appointments} doctors={doctors} plans={plans} />
+                {referrals.some((r) => r.caseId === c.id) && (
+                  <div className="mx-2 mt-3">
+                    <p className="mb-2 text-sm font-semibold text-muted">پیشنهاد پزشک برای افزودن همکار به پروندهٔ شما</p>
+                    <ReferralList referrals={referrals.filter((r) => r.caseId === c.id)} doctors={doctors} />
+                  </div>
+                )}
+              </div>
             ))}
+          </div>
+        ) : tab === "plans" ? (
+          <div key="plans" className="fade mt-6 space-y-10">
+            {plans.map((p) => (
+              <PlanView key={p.id} plan={p} c={cases.find((c) => c.id === p.caseId)} doctors={doctors} marks={marks} />
+            ))}
+            <p className="rounded-2xl bg-note px-4 py-3 text-sm leading-7 text-note-ink">هزینه‌ها تقریبی است و پس از معاینهٔ حضوری قطعی می‌شود. برای هماهنگی درمان با مشاور خود در تماس باشید.</p>
           </div>
         ) : (
           <div key="appointments" className="fade mt-3">

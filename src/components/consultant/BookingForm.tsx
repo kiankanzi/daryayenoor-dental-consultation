@@ -14,7 +14,7 @@ export default function BookingForm({ c, doctors, onBooked, onCancel }: { c: Cas
   const [doctorId, setDoctorId] = useState(c.leadDoctorId ?? team[0]?.id ?? "");
   const doctor = team.find((d) => d.id === doctorId);
   const days = useMemo(() => Array.from({ length: DAYS_AHEAD }, (_, i) => new Date(Date.now() + i * 86_400_000)), []);
-  const works = (d: Date) => !!doctor?.hours?.days.includes(d.getDay());
+  const works = (d: Date) => !!doctor?.hours?.some((h) => h.day === d.getDay());
   const [day, setDay] = useState<string | null>(null);
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [slot, setSlot] = useState<string | null>(null);
