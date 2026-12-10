@@ -29,27 +29,31 @@ export function useSession() {
   return useContext(Ctx);
 }
 
-export type Stage = "guest" | "onboarding" | "ready";
+// Which part of the app a person belongs in.
+export type Area = "guest" | "onboarding" | "patient" | "consultant" | "doctor";
 
-export function stageOf(user: User | null): Stage {
+export function areaOf(user: User | null): Area {
   if (!user) return "guest";
-  return user.profileCompletedAt ? "ready" : "onboarding";
+  if (user.role === "consultant" || user.role === "admin") return "consultant";
+  if (user.role === "doctor") return "doctor";
+  return user.profileCompletedAt ? "patient" : "onboarding";
 }
 
-const HOME: Record<Stage, string> = { guest: "/login", onboarding: "/onboarding", ready: "/home" };
+export const AREA_HOME: Record<Area, string> = { guest: "/login", onboarding: "/onboarding", patient: "/home", consultant: "/consultant", doctor: "/doctor" };
 
 /**
- * Keeps a page for people at the right step: visitors are sent to login, people without a
- * profile to onboarding, and everyone else to their home page. Returns true once the page may render.
+ * Keeps a page for the people it is meant for: visitors are sent to login, people without a
+ * profile to onboarding, and everyone else to the home of their role.
+ * Returns true once the page may render.
  */
-export function useStage(...allowed: Stage[]): boolean {
+export function useArea(...allowed: Area[]): boolean {
   const { user, loading } = useSession();
   const router = useRouter();
-  const stage = stageOf(user);
-  const ok = !loading && allowed.includes(stage);
+  const area = areaOf(user);
+  const ok = !loading && allowed.includes(area);
   useEffect(() => {
-    if (!loading && !allowed.includes(stage)) router.replace(HOME[stage]);
+    if (!loading && !allowed.includes(area)) router.replace(AREA_HOME[area]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, stage]);
+  }, [loading, area]);
   return ok;
 }

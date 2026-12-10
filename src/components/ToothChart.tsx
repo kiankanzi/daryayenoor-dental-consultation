@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
-import { X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
+import type { MarkInput } from "@/lib/api";
 import { layoutFrontal, layoutOcclusal, occlusalFissures, occlusalOutline, occlusalSurfaces, type FrontalItem, type OcclusalItem } from "@/lib/chart-geometry";
 import { GROUP_LABEL, SURFACES, fullName, surfaceLabel, toothByFdi, type Dentition, type Surface, type Tooth } from "@/lib/teeth";
 import { CATEGORY_LABEL, LAYERS, LAYER_BY_ID, STATE_BY_ID, TOOTH_STATES, type Layer, type StateCategory, type ToothMark } from "@/lib/tooth-states";
@@ -301,7 +302,7 @@ function SurfaceMap({ tooth, marks }: { tooth: Tooth; marks: ToothMark[] }) {
   );
 }
 
-function ToothDetail({ tooth, marks, wide }: { tooth: Tooth; marks: ToothMark[]; wide: boolean }) {
+function ToothDetail({ tooth, marks, wide, editor }: { tooth: Tooth; marks: ToothMark[]; wide: boolean; editor?: ChartEditor }) {
   return (
     <div className={`fade ${wide ? "lg:grid lg:grid-cols-[1fr_260px_1fr] lg:items-start lg:gap-8" : ""}`}>
       <div className="flex items-start gap-4 pl-10 lg:pl-0">
@@ -330,6 +331,11 @@ function ToothDetail({ tooth, marks, wide }: { tooth: Tooth; marks: ToothMark[];
                 <span className="mr-auto rounded-full px-2 py-0.5 text-xs" style={{ color: LAYER_BY_ID[m.layer].color, background: LAYER_BY_ID[m.layer].color + "1A" }}>
                   {LAYER_BY_ID[m.layer].label}
                 </span>
+                {editor && (
+                  <button type="button" onClick={() => editor.onRemove(m.id)} aria-label={`حذف ${STATE_BY_ID[m.state].label}`} className="grid h-7 w-7 place-items-center rounded-full text-faint hover:bg-brand-50 hover:text-danger">
+                    <Trash2 size={15} />
+                  </button>
+                )}
               </div>
               {m.surfaces && <p className="mt-1 text-muted">سطوح: {m.surfaces.map((s) => surfaceLabel(tooth, s).name).join("، ")}</p>}
               {m.note && <p className="mt-1 text-ink">{m.note}</p>}
@@ -340,8 +346,93 @@ function ToothDetail({ tooth, marks, wide }: { tooth: Tooth; marks: ToothMark[];
           ))}
         </ul>
       )}
+      {editor && <MarkForm tooth={tooth} editor={editor} />}
       </div>
     </div>
+  );
+}
+
+export interface ChartEditor {
+  onAdd: (input: MarkInput) => Promise<void> | void;
+  onRemove: (markId: string) => Promise<void> | void;
+}
+
+/** Add a record to the selected tooth: what, on which layer, and on which surfaces. */
+function MarkForm({ tooth, editor }: { tooth: Tooth; editor: ChartEditor }) {
+  const [state, setState] = useState("caries");
+  const [layer, setLayer] = useState<Layer>("reported");
+  const [surfaces, setSurfaces] = useState<Surface[]>([]);
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const needsSurface = STATE_BY_ID[state].scope === "surface";
+  const categories: StateCategory[] = ["disease", "restoration", "presence"];
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (needsSurface && surfaces.length === 0) {
+      setError("دست‌کم یک سطح را انتخاب کنید.");
+      return;
+    }
+    setError(null);
+    await editor.onAdd({ fdi: tooth.fdi, state, layer, surfaces: needsSurface ? surfaces : undefined, note });
+    setSurfaces([]);
+    setNote("");
+  }
+
+  return (
+    <form onSubmit={submit} className="mt-4 space-y-3 rounded-2xl border border-line bg-white p-4">
+      <p className="text-sm font-bold text-ink">ثبت مورد جدید</p>
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
+        <label className="block text-xs font-semibold text-muted">
+          وضعیت
+          <select className="field mt-1 !px-2.5 !py-2 text-sm" value={state} onChange={(e) => setState(e.target.value)}>
+            {categories.map((c) => (
+              <optgroup key={c} label={CATEGORY_LABEL[c]}>
+                {TOOTH_STATES.filter((x) => x.category === c).map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.label}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+        <label className="block text-xs font-semibold text-muted">
+          لایه
+          <select className="field mt-1 !px-2.5 !py-2 text-sm" value={layer} onChange={(e) => setLayer(e.target.value as Layer)}>
+            {LAYERS.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {needsSurface && (
+        <div>
+          <p className="text-xs font-semibold text-muted">سطوح درگیر</p>
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            {SURFACES.map((sf) => {
+              const on = surfaces.includes(sf);
+              return (
+                <button key={sf} type="button" aria-pressed={on} onClick={() => setSurfaces((cur) => (on ? cur.filter((x) => x !== sf) : [...cur, sf]))} className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${on ? "border-brand-600 bg-brand-600 text-white" : "border-line text-muted hover:border-brand-300"}`}>
+                  {surfaceLabel(tooth, sf).name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      <input className="field !py-2 text-sm" placeholder="یادداشت (اختیاری)" value={note} onChange={(e) => setNote(e.target.value)} aria-label="یادداشت" />
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="btn btn-primary w-full !py-2.5 text-sm">
+        ثبت روی نمودار
+      </button>
+    </form>
   );
 }
 
@@ -353,9 +444,13 @@ export interface ToothChartProps {
   marks: ToothMark[];
   dentition: Dentition;
   view: ChartView;
+  /** lets staff add and remove records on the selected tooth */
+  editor?: ChartEditor;
+  /** turns the chart into a multi-select of teeth, without the details panel */
+  picker?: { selected: number[]; onToggle: (fdi: number) => void };
 }
 
-export default function ToothChart({ marks, dentition, view }: ToothChartProps) {
+export default function ToothChart({ marks, dentition, view, editor, picker }: ToothChartProps) {
   const uid = useId().replace(/:/g, "");
   const [selected, setSelected] = useState<number | null>(null);
   const occlusal = useMemo(() => layoutOcclusal(dentition), [dentition]);
@@ -383,14 +478,15 @@ export default function ToothChart({ marks, dentition, view }: ToothChartProps) 
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const pick = (fdi: number) => setSelected((s) => (s === fdi ? null : fdi));
+  const pick = (fdi: number) => (picker ? picker.onToggle(fdi) : setSelected((s) => (s === fdi ? null : fdi)));
+  const isOn = (fdi: number) => (picker ? picker.selected.includes(fdi) : current?.fdi === fdi);
   const none: ToothMark[] = [];
   const currentMarks = current ? byTooth.get(current.fdi) ?? none : none;
   // the frontal view needs the full width, so its details sit underneath instead of beside it
   const wide = view === "frontal";
 
   return (
-    <div className={wide ? "lg:space-y-6" : "lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-8"}>
+    <div className={picker ? "" : wide ? "lg:space-y-6" : "lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-8"}>
       <div className="min-w-0">
         {view === "occlusal" ? (
           <svg key={`o-${dentition}`} viewBox={`0 0 ${occlusal.width} ${occlusal.height}`} className="chart mx-auto block w-full max-w-[440px]" direction="ltr" role="group" aria-label="نمودار دندان‌ها، نمای بالا">
@@ -400,7 +496,7 @@ export default function ToothChart({ marks, dentition, view }: ToothChartProps) 
             <text x={6} y={occlusal.upperLabelY} textAnchor="start" className="chart-side">راست بیمار</text>
             <text x={occlusal.width - 6} y={occlusal.upperLabelY} textAnchor="end" className="chart-side">چپ بیمار</text>
             {occlusal.items.map((it) => (
-              <OcclusalTooth key={it.tooth.fdi} item={it} marks={byTooth.get(it.tooth.fdi) ?? none} selected={current?.fdi === it.tooth.fdi} onSelect={() => pick(it.tooth.fdi)} uid={uid} />
+              <OcclusalTooth key={it.tooth.fdi} item={it} marks={byTooth.get(it.tooth.fdi) ?? none} selected={isOn(it.tooth.fdi)} onSelect={() => pick(it.tooth.fdi)} uid={uid} />
             ))}
           </svg>
         ) : (
@@ -416,7 +512,7 @@ export default function ToothChart({ marks, dentition, view }: ToothChartProps) 
                     item={it}
                     labelY={it.tooth.arch === "upper" ? frontal.upperLabelY : frontal.lowerLabelY}
                     marks={byTooth.get(it.tooth.fdi) ?? none}
-                    selected={current?.fdi === it.tooth.fdi}
+                    selected={isOn(it.tooth.fdi)}
                     onSelect={() => pick(it.tooth.fdi)}
                     uid={uid}
                   />
@@ -429,16 +525,17 @@ export default function ToothChart({ marks, dentition, view }: ToothChartProps) 
       </div>
 
       {/* details: a side panel on wide screens, a sheet that slides up on phones */}
+      {!picker && (
       <aside
         aria-label="جزئیات دندان"
-        className={`fixed inset-x-0 bottom-[4.25rem] z-30 max-h-[46vh] overflow-y-auto rounded-t-3xl border border-line bg-white p-5 shadow-(--shadow-lift) transition-transform duration-300 ease-(--ease-out) lg:static lg:z-auto lg:max-h-none lg:translate-y-0 lg:rounded-3xl lg:bg-brand-50 lg:shadow-none lg:border-0 ${current ? "translate-y-0" : "translate-y-[calc(100%+5rem)]"}`}
+        className={`fixed inset-x-0 bottom-[4.25rem] z-30 ${editor ? "max-h-[70vh]" : "max-h-[46vh]"} overflow-y-auto rounded-t-3xl border border-line bg-white p-5 shadow-(--shadow-lift) transition-transform duration-300 ease-(--ease-out) lg:static lg:z-auto lg:max-h-none lg:translate-y-0 lg:rounded-3xl lg:bg-brand-50 lg:shadow-none lg:border-0 ${current ? "translate-y-0" : "translate-y-[calc(100%+5rem)]"}`}
       >
         {current ? (
           <>
             <button type="button" onClick={() => setSelected(null)} aria-label="بستن" className="absolute left-4 top-4 z-10 grid h-9 w-9 place-items-center rounded-full bg-brand-50 text-muted lg:hidden">
               <X size={16} />
             </button>
-            <ToothDetail key={current.fdi} tooth={current} marks={currentMarks} wide={wide} />
+            <ToothDetail key={current.fdi} tooth={current} marks={currentMarks} wide={wide} editor={editor} />
           </>
         ) : (
           <div className={`hidden h-full flex-col items-center justify-center px-4 text-center lg:flex ${wide ? "py-6" : "min-h-64"}`}>
@@ -451,6 +548,7 @@ export default function ToothChart({ marks, dentition, view }: ToothChartProps) 
           </div>
         )}
       </aside>
+      )}
     </div>
   );
 }

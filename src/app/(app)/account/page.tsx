@@ -1,16 +1,21 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut, Wallet } from "lucide-react";
 import { useSession } from "@/components/SessionProvider";
 import { EmptyState, PageHeader } from "@/components/ui";
-import { logout, resetDemo } from "@/lib/api";
+import { PaymentList } from "@/components/records";
+import { listPayments, logout, resetDemo, type Payment } from "@/lib/api";
 import { ageFromIso, formatJalali, formatMobile, toFa } from "@/lib/format";
 
 export default function AccountPage() {
   const { user, setUser } = useSession();
   const router = useRouter();
+  const [payments, setPayments] = useState<Payment[]>([]);
+  useEffect(() => {
+    if (user) listPayments(user.id).then(setPayments);
+  }, [user]);
   if (!user) return null;
   const age = user.birthDate ? ageFromIso(user.birthDate) : null;
 
@@ -51,7 +56,13 @@ export default function AccountPage() {
 
       <section className="card" style={{ "--i": 2 } as CSSProperties}>
         <h2 className="px-6 pt-6 text-lg font-extrabold sm:px-8 sm:pt-8">پرداخت‌ها</h2>
-        <EmptyState icon={Wallet} title="پرداختی ثبت نشده است" text="هزینهٔ مشاوره و پرداخت‌هایی که کلینیک ثبت می‌کند، اینجا نمایش داده می‌شود." />
+        {payments.length === 0 ? (
+          <EmptyState icon={Wallet} title="پرداختی ثبت نشده است" text="هزینهٔ مشاوره و پرداخت‌هایی که کلینیک ثبت می‌کند، اینجا نمایش داده می‌شود." />
+        ) : (
+          <div className="px-6 pb-6 pt-2 sm:px-8 sm:pb-8">
+            <PaymentList payments={payments} />
+          </div>
+        )}
       </section>
 
       <section className="flex flex-wrap items-center gap-4" style={{ "--i": 3 } as CSSProperties}>

@@ -2,36 +2,75 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { Check, ChevronLeft, FolderOpen, Images } from "lucide-react";
+import { CalendarClock, Check, ChevronLeft, FolderOpen, Images } from "lucide-react";
 import { useSession } from "@/components/SessionProvider";
 import { ToothIcon } from "@/components/ui";
-import { CONSULTANT_PROMISE_MINUTES, type User } from "@/lib/api";
-import { toFa } from "@/lib/format";
+import { CONSULTANT_PROMISE_MINUTES, displayName, getPerson, getToothMarks, listAppointments, listCases, listDoctors, listFiles, upcoming, type Appointment, type Case, type User } from "@/lib/api";
+import { formatDateTime, toFa } from "@/lib/format";
 
 const PROCESS = ["ثبت‌نام", "تماس مشاور", "تشکیل پرونده", "رزرو نوبت", "مشاوره با پزشک", "طرح درمان"];
-const CURRENT_STEP = 1;
-
-const LINKS = [
-  ["/chart", "نمودار دندان", "هنوز اطلاعاتی ثبت نشده است", ToothIcon],
-  ["/cases", "پرونده‌ها", "پرونده‌ای باز نشده است", FolderOpen],
-  ["/documents", "تصاویر و مدارک", "فایلی بارگذاری نشده است", Images],
-] as const;
 
 export default function HomePage() {
   const { user } = useSession();
-  if (!user) return null;
+  const [consultant, setConsultant] = useState<User | null>(null);
+  const [cases, setCases] = useState<Case[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [doctors, setDoctors] = useState<User[]>([]);
+  const [fileCount, setFileCount] = useState(0);
+  const [markCount, setMarkCount] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    (async () => {
+      const [c, a, d, f, m, person] = await Promise.all([listCases(user.id), listAppointments(user.id), listDoctors(), listFiles(user.id), getToothMarks(user.id), user.consultantId ? getPerson(user.consultantId) : null]);
+      setCases(c);
+      setAppointments(a);
+      setDoctors(d);
+      setFileCount(f.length);
+      setMarkCount(m.length);
+      setConsultant(person);
+      setLoaded(true);
+    })();
+  }, [user]);
+
+  if (!user || !loaded) return null;
+  const next = upcoming(appointments)[0];
+  // where the patient is on the path: waiting for the call, case being opened, booking, or the call itself
+  const step = !user.consultantId ? 1 : cases.length === 0 ? 2 : next ? 4 : 3;
+  const links = [
+    ["/chart", "نمودار دندان", markCount ? `${toFa(markCount)} مورد ثبت‌شده` : "هنوز اطلاعاتی ثبت نشده است", ToothIcon],
+    ["/cases", "پرونده‌ها", cases.length ? `${toFa(cases.length)} پرونده` : "پرونده‌ای باز نشده است", FolderOpen],
+    ["/documents", "تصاویر و مدارک", fileCount ? `${toFa(fileCount)} فایل` : "فایلی بارگذاری نشده است", Images],
+  ] as const;
+
   return (
     <>
       <header>
         <h1 className="text-2xl font-extrabold sm:text-[1.75rem]">سلام {user.firstName}</h1>
-        <p className="mt-1 text-muted">خوش آمدید. مشاور کلینیک به‌زودی با شما تماس می‌گیرد.</p>
+        <p className="mt-1 text-muted">{consultant ? "پروندهٔ شما در دست مشاور کلینیک است." : "خوش آمدید. مشاور کلینیک به‌زودی با شما تماس می‌گیرد."}</p>
       </header>
 
-      <ConsultantCard user={user} />
-      <ProcessCard />
+      {next && (
+        <section className="card flex flex-wrap items-center gap-4 border-emerald-200 bg-emerald-50/60 p-5 sm:p-6" style={{ "--i": 1 } as CSSProperties}>
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white text-emerald-700 shadow-sm">
+            <CalendarClock size={22} />
+          </span>
+          <div>
+            <p className="text-sm font-semibold text-emerald-700">نوبت بعدی شما</p>
+            <p className="text-lg font-extrabold">{formatDateTime(next.start)}</p>
+            <p className="text-sm text-muted">
+              {displayName(doctors.find((d) => d.id === next.doctorId))}، {next.type === "video" ? "تماس تصویری" : "تماس صوتی"}
+            </p>
+          </div>
+        </section>
+      )}
+
+      {consultant ? <AssignedCard consultant={consultant} hasCase={cases.length > 0} /> : <ConsultantCard user={user} />}
+      <ProcessCard current={step} />
 
       <section className="grid gap-4 sm:grid-cols-3" style={{ "--i": 3 } as CSSProperties}>
-        {LINKS.map(([href, title, status, Icon]) => (
+        {links.map(([href, title, status, Icon]) => (
           <Link key={href} href={href} className="card group flex items-center gap-4 p-5 transition-[transform,box-shadow,border-color] duration-300 ease-(--ease-out) hover:-translate-y-1 hover:border-brand-200 hover:shadow-(--shadow-lift)">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 transition-colors group-hover:bg-brand-600 group-hover:text-white">
               <Icon size={22} />
@@ -45,6 +84,19 @@ export default function HomePage() {
         ))}
       </section>
     </>
+  );
+}
+
+function AssignedCard({ consultant, hasCase }: { consultant: User; hasCase: boolean }) {
+  return (
+    <section className="card flex flex-wrap items-center gap-5 bg-linear-to-bl from-brand-50 to-white p-6 sm:p-8" style={{ "--i": 1 } as CSSProperties}>
+      <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-white text-2xl font-bold text-brand-700 shadow-sm ring-1 ring-brand-100">{consultant.firstName?.[0]}</span>
+      <div>
+        <p className="text-sm font-semibold text-brand-700">مشاور شما</p>
+        <h2 className="text-xl font-extrabold leading-9">{displayName(consultant)}</h2>
+        <p className="mt-1 text-sm leading-7 text-muted">{hasCase ? "مشاور پروندهٔ شما را تشکیل داده است و پیگیر نوبت‌ها و مدارک شماست." : "مشاور پروندهٔ شما را پذیرفته است و پس از تماس، مشکل شما را ثبت می‌کند."}</p>
+      </div>
+    </section>
   );
 }
 
@@ -93,7 +145,7 @@ function ConsultantCard({ user }: { user: User }) {
   );
 }
 
-function ProcessCard() {
+function ProcessCard({ current }: { current: number }) {
   // the progress line grows to the current step once the card is on screen
   const [grown, setGrown] = useState(false);
   useEffect(() => {
@@ -106,14 +158,14 @@ function ProcessCard() {
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="text-lg font-extrabold">مسیر مشاوره</h2>
         <p className="text-sm text-muted">
-          مرحلهٔ {toFa(CURRENT_STEP + 1)} از {toFa(n)}
+          مرحلهٔ {toFa(current + 1)} از {toFa(n)}
         </p>
       </div>
       <ol className="relative mt-6 grid" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
         <span aria-hidden="true" className="absolute top-4 h-0.5 bg-line" style={{ insetInline: `${50 / n}%` }} />
-        <span aria-hidden="true" className="absolute top-4 h-0.5 bg-brand-600 transition-[width] duration-1000 ease-(--ease-out)" style={{ insetInlineStart: `${50 / n}%`, width: grown ? `${(CURRENT_STEP / n) * 100}%` : "0%" }} />
+        <span aria-hidden="true" className="absolute top-4 h-0.5 bg-brand-600 transition-[width] duration-1000 ease-(--ease-out)" style={{ insetInlineStart: `${50 / n}%`, width: grown ? `${(current / n) * 100}%` : "0%" }} />
         {PROCESS.map((label, i) => {
-          const state = i < CURRENT_STEP ? "done" : i === CURRENT_STEP ? "current" : "todo";
+          const state = i < current ? "done" : i === current ? "current" : "todo";
           return (
             <li key={label} className="relative text-center" aria-current={state === "current" ? "step" : undefined}>
               <span className={`relative mx-auto grid h-8 w-8 place-items-center rounded-full text-sm font-bold transition-colors duration-500 ${state === "done" ? "bg-brand-600 text-white" : state === "current" ? "bg-white text-brand-600 ring-2 ring-brand-600" : "bg-white text-faint ring-1 ring-line"}`}>

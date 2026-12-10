@@ -1,0 +1,35 @@
+// Fixed vocabularies used when a case is opened.
+
+export const COMPLAINT_TAGS = ["درد", "حساسیت به سرما و گرما", "شکستگی دندان", "دندان ازدست‌رفته", "خون‌ریزی لثه", "تورم", "مسائل زیبایی", "بوی بد دهان", "ارتودنسی", "معاینهٔ دوره‌ای"];
+
+export const DURATIONS = ["کمتر از یک هفته", "یک تا چهار هفته", "یک تا شش ماه", "بیش از شش ماه"];
+
+export const SEVERITIES = [
+  ["mild", "خفیف"],
+  ["moderate", "متوسط"],
+  ["severe", "شدید"],
+] as const;
+export type Severity = (typeof SEVERITIES)[number][0];
+
+export const GOAL_SUGGESTIONS = ["ایمپلنت به‌جای دندان ازدست‌رفته", "پر کردن موقت جای خالی", "نگه داشتن دندان تا حد امکان", "اصلاح طرح لبخند", "رفع درد در کوتاه‌ترین زمان"];
+
+export const CALL_TYPES = [
+  ["video", "تماس تصویری"],
+  ["voice", "تماس صوتی"],
+] as const;
+export type CallType = (typeof CALL_TYPES)[number][0];
+
+export const FILE_KINDS = [
+  ["photo", "عکس دهان و دندان"],
+  ["xray", "رادیوگرافی"],
+  ["document", "مدرک"],
+] as const;
+export type FileKind = (typeof FILE_KINDS)[number][0];
+export const FILE_KIND_LABEL = Object.fromEntries(FILE_KINDS) as Record<FileKind, string>;
+
+export const PAYMENT_METHODS = ["کارت به کارت", "کارت‌خوان", "نقدی"];
+
+export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+export const SLOT_MINUTES = 30;
+/** How long after the start time a call can still be joined. */
+export const LATE_WINDOW_MINUTES = 10;

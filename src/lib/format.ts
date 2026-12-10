@@ -78,3 +78,32 @@ export function isValidNationalId(input: string): boolean {
   const check = Number(v[9]);
   return rem < 2 ? check === rem : check === 11 - rem;
 }
+
+export const WEEKDAYS = ["یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه"];
+
+/** Local calendar day of a date as yyyy-mm-dd. */
+export function isoDay(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function jalaliParts(d: Date): { jy: number; jm: number; jd: number } {
+  return jalaali.toJalaali(d.getFullYear(), d.getMonth() + 1, d.getDate());
+}
+
+export function formatTime(iso: string): string {
+  const d = new Date(iso);
+  return toFa(`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`);
+}
+
+/** «شنبه ۲۲ آذر، ساعت ۱۰:۳۰» */
+export function formatDateTime(iso: string): string {
+  const d = new Date(iso);
+  const j = jalaliParts(d);
+  return `${WEEKDAYS[d.getDay()]} ${toFa(j.jd)} ${JALALI_MONTHS[j.jm - 1]}، ساعت ${formatTime(iso)}`;
+}
+
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${toFa(bytes)} بایت`;
+  if (bytes < 1024 * 1024) return `${toFa(Math.round(bytes / 1024))} کیلوبایت`;
+  return `${toFa((bytes / 1024 / 1024).toFixed(1))} مگابایت`;
+}

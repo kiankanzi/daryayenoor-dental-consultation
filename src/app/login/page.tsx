@@ -2,15 +2,15 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ApiError, OTP_LENGTH, requestOtp, verifyOtp } from "@/lib/api";
+import { ApiError, DEMO_CONSULTANT_MOBILE, OTP_LENGTH, requestOtp, verifyOtp } from "@/lib/api";
 import { formatMobile, toEn, toFa } from "@/lib/format";
-import { useSession, useStage } from "@/components/SessionProvider";
+import { AREA_HOME, areaOf, useArea, useSession } from "@/components/SessionProvider";
 import { ArchDrawing, BetaTag, CLINIC_NAME, CLINIC_SITE, Logo } from "@/components/Brand";
 
 const STEPS = ["با شماره موبایل ثبت‌نام می‌کنید.", "مشاور کلینیک حداکثر تا ۳۰ دقیقه با شما تماس می‌گیرد و پرونده‌تان را تشکیل می‌دهد.", "با دندانپزشک متخصص تماس تصویری می‌گیرید و طرح درمان خود را دریافت می‌کنید."];
 
 export default function LoginPage() {
-  const ready = useStage("guest");
+  const ready = useArea("guest");
   const router = useRouter();
   const { setUser } = useSession();
   const [mobileInput, setMobileInput] = useState("");
@@ -58,7 +58,7 @@ export default function LoginPage() {
     try {
       const user = await verifyOtp(mobile, value);
       setUser(user);
-      router.replace(user.profileCompletedAt ? "/home" : "/onboarding");
+      router.replace(AREA_HOME[areaOf(user)]);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "ورود انجام نشد. دوباره تلاش کنید.");
       setShakes((n) => n + 1);
@@ -149,6 +149,13 @@ export default function LoginPage() {
                 {busy ? "در حال ارسال…" : "دریافت کد تأیید"}
               </button>
               <p className="mt-6 text-sm leading-7 text-muted">اگر قبلاً ثبت‌نام کرده‌اید، با همین شماره وارد پروندهٔ خود می‌شوید.</p>
+              <p className="mt-4 rounded-2xl bg-note px-4 py-3 text-sm leading-7 text-note-ink">
+                برای آزمایش پنل مشاور، با شمارهٔ{" "}
+                <button type="button" dir="ltr" className="rounded-md bg-white px-1.5 font-bold text-brand-700" onClick={() => setMobileInput(DEMO_CONSULTANT_MOBILE)}>
+                  {toFa(DEMO_CONSULTANT_MOBILE)}
+                </button>{" "}
+                وارد شوید.
+              </p>
             </form>
           ) : (
             <form key="code" onSubmit={submitCode} noValidate className="rise">

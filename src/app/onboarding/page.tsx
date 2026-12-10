@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, completeProfile, type Gender } from "@/lib/api";
 import { JALALI_MONTHS, currentJalaliYear, isValidNationalId, jalaliMonthLength, jalaliToIso, toEn, toFa } from "@/lib/format";
-import { useSession, useStage } from "@/components/SessionProvider";
+import { useSession, useArea } from "@/components/SessionProvider";
 import { CLINIC_NAME, Logo } from "@/components/Brand";
 
 type Errors = Partial<Record<"firstName" | "lastName" | "birth" | "gender" | "nationalId" | "form", string>>;
@@ -12,7 +12,7 @@ type Errors = Partial<Record<"firstName" | "lastName" | "birth" | "gender" | "na
 export default function OnboardingPage() {
   // "ready" is allowed so that saving can move on to the confirmation screen;
   // anyone arriving here with a finished profile is sent home below.
-  const ready = useStage("onboarding", "ready");
+  const ready = useArea("onboarding", "patient");
   const router = useRouter();
   const { user, loading, setUser } = useSession();
   const submitted = useRef(false);

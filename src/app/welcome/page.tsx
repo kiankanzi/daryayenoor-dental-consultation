@@ -4,10 +4,10 @@ import Link from "next/link";
 import { PhoneCall } from "lucide-react";
 import { CONSULTANT_PROMISE_MINUTES } from "@/lib/api";
 import { formatMobile, toFa } from "@/lib/format";
-import { useSession, useStage } from "@/components/SessionProvider";
+import { useSession, useArea } from "@/components/SessionProvider";
 
 export default function WelcomePage() {
-  const ready = useStage("ready");
+  const ready = useArea("patient");
   const { user } = useSession();
   if (!ready || !user) return null;
   return (
