@@ -1,6 +1,6 @@
 # Product brief — Daryayenoor Dental Consultation (beta)
 
-Status: **draft for review** · Clinic: Daryayenoor Dental Clinic · https://daryayenoorclinic.com
+Status: **agreed for the beta** · Clinic: Daryayenoor Dental Clinic · https://daryayenoorclinic.com
 
 ## 1. What it is
 
@@ -168,25 +168,28 @@ apps, languages other than Persian.
 - **Treatment plan sections:** existing status, proposed treatments, completed treatments.
 - **Phone numbers:** Iranian mobile numbers only.
 - **Appointments:** 30-minute slots with a 10-minute delay window — the call can still be
-  joined up to 10 minutes after the start time; after that it is marked as missed.
+  joined up to 10 minutes after the start time (lateness allowance); after that it is
+  marked as missed.
+- **Cancel / reschedule:** the patient, the doctor and the consultant can each cancel or
+  reschedule a booking; the others are notified.
 - **Consultation fee:** set per doctor, shown in toman at booking; payment recorded manually.
 - **Referrals:** the invited colleague *and* the patient must accept before the colleague
   gets access. In the beta the consultant accepts on the patient's behalf.
-- **Call recording:** calls are recorded and stored with the case. Both sides see a
-  recording notice and the patient consents before joining.
+- **Call recording:** calls are recorded. Both sides see a recording notice. Recordings
+  can be watched only by the patient and the admin, and are deleted after 7 days.
 - **Uploads:** any file type, up to 10 MB per file. Images and PDFs preview in the app;
   other types are download-only.
 - **SMS:** sms.ir sandbox key for the beta; a production key and approved template
   before real patients.
 
-## 11. Open questions
+- **Brand:** logo in `assets/brand/logo.png`. Palette taken from it: purple `#702080`
+  as the primary colour on white, with the logo's gold `#E0C080` as a sparing accent.
+- **Legal text:** no terms or privacy pages in the beta.
 
-1. Delay window: is the 10 minutes a lateness allowance (as written above), or a gap
-   between consecutive appointments?
-2. Who may cancel or reschedule a booking, and until how long before it starts?
-3. Who can watch call recordings (patient, case doctors, consultant, admin), and how
-   long are they kept?
-4. Brand assets: the logo file (the clinic website could not be reached from the
-   development environment), the exact purple, the medical licence number, and the
-   terms and privacy text.
-5. The Iranian hosting account for deployment.
+## 11. Still needed later
+
+1. A larger or vector (SVG) version of the logo — the supplied file is 80×60 px and will
+   look soft at large sizes.
+2. The clinic's medical licence number, address and phone for the login screen.
+3. An Iranian hosting account, needed only when the beta is deployed.
+4. A production sms.ir key and approved OTP template before real patients use it.
