@@ -163,19 +163,30 @@ in consultation → plan published → closed.
 Online payment, patient self-service for case creation/booking/upload, native mobile
 apps, languages other than Persian.
 
-## 10. Open questions
+## 10. Confirmed rules
 
-1. The treatment plan was described as having three sections, but two were listed
-   (existing status, proposed treatments). Is the third "completed treatments", or
-   something else?
-2. Are all patients on Iranian mobile numbers? (sms.ir cannot reach foreign numbers.)
-3. Appointment length and rules: slot duration, how far ahead bookings open, who may
-   cancel or reschedule and until when.
-4. Is there a consultation fee, and is it fixed or per doctor?
-5. Referral: does only the invited colleague need to accept, or must the patient or
-   consultant also approve?
-6. Should calls be recorded? (Has consent and storage implications.)
-7. Upload limits: allowed file types (photos, PDF, DICOM X-rays?) and maximum size.
-8. Brand assets: logo, exact purple, licence number, terms and privacy text.
-9. Accounts needed before deployment: sms.ir API key and approved OTP template; the
-   Iranian hosting account.
+- **Treatment plan sections:** existing status, proposed treatments, completed treatments.
+- **Phone numbers:** Iranian mobile numbers only.
+- **Appointments:** 30-minute slots with a 10-minute delay window — the call can still be
+  joined up to 10 minutes after the start time; after that it is marked as missed.
+- **Consultation fee:** set per doctor, shown in toman at booking; payment recorded manually.
+- **Referrals:** the invited colleague *and* the patient must accept before the colleague
+  gets access. In the beta the consultant accepts on the patient's behalf.
+- **Call recording:** calls are recorded and stored with the case. Both sides see a
+  recording notice and the patient consents before joining.
+- **Uploads:** any file type, up to 10 MB per file. Images and PDFs preview in the app;
+  other types are download-only.
+- **SMS:** sms.ir sandbox key for the beta; a production key and approved template
+  before real patients.
+
+## 11. Open questions
+
+1. Delay window: is the 10 minutes a lateness allowance (as written above), or a gap
+   between consecutive appointments?
+2. Who may cancel or reschedule a booking, and until how long before it starts?
+3. Who can watch call recordings (patient, case doctors, consultant, admin), and how
+   long are they kept?
+4. Brand assets: the logo file (the clinic website could not be reached from the
+   development environment), the exact purple, the medical licence number, and the
+   terms and privacy text.
+5. The Iranian hosting account for deployment.
