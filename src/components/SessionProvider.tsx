@@ -30,16 +30,17 @@ export function useSession() {
 }
 
 // Which part of the app a person belongs in.
-export type Area = "guest" | "onboarding" | "patient" | "consultant" | "doctor";
+export type Area = "guest" | "onboarding" | "patient" | "consultant" | "doctor" | "admin";
 
 export function areaOf(user: User | null): Area {
   if (!user) return "guest";
-  if (user.role === "consultant" || user.role === "admin") return "consultant";
+  if (user.role === "admin") return "admin";
+  if (user.role === "consultant") return "consultant";
   if (user.role === "doctor") return "doctor";
   return user.profileCompletedAt ? "patient" : "onboarding";
 }
 
-export const AREA_HOME: Record<Area, string> = { guest: "/login", onboarding: "/onboarding", patient: "/home", consultant: "/consultant", doctor: "/doctor" };
+export const AREA_HOME: Record<Area, string> = { guest: "/login", onboarding: "/onboarding", patient: "/home", consultant: "/consultant", doctor: "/doctor", admin: "/admin" };
 
 /**
  * Keeps a page for the people it is meant for: visitors are sent to login, people without a

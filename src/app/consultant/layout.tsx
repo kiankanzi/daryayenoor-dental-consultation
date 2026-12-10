@@ -2,7 +2,7 @@
 
 import { CalendarClock, Inbox, UsersRound } from "lucide-react";
 import Shell, { type NavItem } from "@/components/Shell";
-import { useArea, useSession } from "@/components/SessionProvider";
+import { useArea } from "@/components/SessionProvider";
 
 const NAV: NavItem[] = [
   ["/consultant", "صف انتظار", Inbox],
@@ -12,10 +12,9 @@ const NAV: NavItem[] = [
 
 export default function ConsultantLayout({ children }: { children: React.ReactNode }) {
   const ready = useArea("consultant");
-  const { user } = useSession();
   if (!ready) return null;
   return (
-    <Shell nav={NAV} subtitle={user?.role === "admin" ? "مدیر کلینیک" : "پنل مشاور"}>
+    <Shell nav={NAV} subtitle="پنل مشاور">
       {children}
     </Shell>
   );

@@ -19,7 +19,7 @@ export default function TeamPicker({ doctors, value, lead, onChange }: Props) {
   };
   return (
     <ul className="grid gap-2 sm:grid-cols-2">
-      {doctors.map((d) => {
+      {doctors.filter((d) => !d.disabledAt || value.includes(d.id)).map((d) => {
         const on = value.includes(d.id);
         const isLead = on && lead === d.id;
         return (

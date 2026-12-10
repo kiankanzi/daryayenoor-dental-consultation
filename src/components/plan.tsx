@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Check, RotateCcw, Send, Trash2 } from "lucide-react";
-import { ApiError, addPlanItem, displayName, removePlanItem, setPlanItemStatus, setPlanSummary, submitPlan, type Case, type PlanItem, type TreatmentPlan, type User } from "@/lib/api";
+import { ApiError, addPlanItem, displayName, listTreatments, removePlanItem, setPlanItemStatus, setPlanSummary, submitPlan, type Case, type CatalogItem, type PlanItem, type TreatmentPlan, type User } from "@/lib/api";
 import { formatJalali, formatToman, toEn, toFa } from "@/lib/format";
 import { PERMANENT_TEETH, PRIMARY_TEETH, SURFACES, fullName, surfaceLabel, toothByFdi, type Surface } from "@/lib/teeth";
 import { STATE_BY_ID, type ToothMark } from "@/lib/tooth-states";
-import { TREATMENTS, TREATMENT_BY_ID } from "@/lib/treatments";
 
 // A treatment plan has three parts: what the dentist found (taken from the tooth chart),
 // what they propose, and what has been done. The patient and the consultant only read it;
@@ -158,6 +157,11 @@ export function PlanEditor({ c, plan, doctors, marks, me, onChange }: EditorProp
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState(plan?.summary ?? "");
   const [savedSummary, setSavedSummary] = useState(false);
+  // the clinic's treatments and usual prices
+  const [treatments, setTreatments] = useState<CatalogItem[] | null>(null);
+  useEffect(() => {
+    listTreatments().then((all) => setTreatments(all.filter((t) => t.active)));
+  }, []);
 
   async function run(work: () => Promise<unknown>) {
     setError(null);
@@ -199,7 +203,7 @@ export function PlanEditor({ c, plan, doctors, marks, me, onChange }: EditorProp
         )}
       />
 
-      <ItemForm onAdd={(input) => run(() => addPlanItem(c.id, input))} />
+      {treatments && <ItemForm treatments={treatments} onAdd={(input) => run(() => addPlanItem(c.id, input))} />}
 
       <div className="mt-6">
         <label className="block text-sm font-semibold">
@@ -267,14 +271,15 @@ export function PlanEditor({ c, plan, doctors, marks, me, onChange }: EditorProp
   );
 }
 
-function ItemForm({ onAdd }: { onAdd: (input: { treatment: string; title?: string; fdi?: number; surfaces?: Surface[]; price: number; note?: string }) => Promise<void> }) {
-  const [treatment, setTreatment] = useState(TREATMENTS[0].id);
+function ItemForm({ treatments, onAdd }: { treatments: CatalogItem[]; onAdd: (input: { treatment: string; title?: string; fdi?: number; surfaces?: Surface[]; price: number; note?: string }) => Promise<void> }) {
+  const [treatment, setTreatment] = useState(treatments[0].id);
   const [title, setTitle] = useState("");
   const [fdi, setFdi] = useState("");
   const [surfaces, setSurfaces] = useState<Surface[]>([]);
-  const [price, setPrice] = useState("");
+  // starts from the clinic's usual price; the doctor may change it for this patient
+  const [price, setPrice] = useState(treatments[0].price ? String(treatments[0].price) : "");
   const [note, setNote] = useState("");
-  const t = TREATMENT_BY_ID[treatment];
+  const t = treatments.find((x) => x.id === treatment) ?? treatments[0];
   const tooth = fdi ? toothByFdi(Number(fdi)) : undefined;
   const bySurface = !!t.state && STATE_BY_ID[t.state]?.scope === "surface";
   const value = Number(toEn(price).replace(/\D/g, ""));
@@ -284,8 +289,13 @@ function ItemForm({ onAdd }: { onAdd: (input: { treatment: string; title?: strin
     await onAdd({ treatment, title: treatment === "other" ? title : undefined, fdi: fdi ? Number(fdi) : undefined, surfaces: bySurface ? surfaces : undefined, price: value, note });
     setTitle("");
     setSurfaces([]);
-    setPrice("");
+    setPrice(t.price ? String(t.price) : "");
     setNote("");
+  }
+  function choose(id: string) {
+    setTreatment(id);
+    const next = treatments.find((x) => x.id === id);
+    setPrice(next?.price ? String(next.price) : "");
   }
 
   return (
@@ -294,8 +304,8 @@ function ItemForm({ onAdd }: { onAdd: (input: { treatment: string; title?: strin
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.2fr_1.2fr_1fr]">
         <label className="block text-sm font-semibold">
           نوع درمان
-          <select className="field mt-2" value={treatment} onChange={(e) => setTreatment(e.target.value)}>
-            {TREATMENTS.map((x) => (
+          <select className="field mt-2" value={treatment} onChange={(e) => choose(e.target.value)}>
+            {treatments.map((x) => (
               <option key={x.id} value={x.id}>
                 {x.label}
               </option>
@@ -358,7 +368,12 @@ function ItemForm({ onAdd }: { onAdd: (input: { treatment: string; title?: strin
         <button type="submit" className="btn btn-primary !py-2.5 text-sm">
           افزودن به طرح درمان
         </button>
-        {value > 0 && <span className="text-sm text-muted">{formatToman(value)}</span>}
+        {value > 0 && (
+          <span className="text-sm text-muted">
+            {formatToman(value)}
+            {t.price === value && "، طبق تعرفهٔ کلینیک"}
+          </span>
+        )}
       </div>
     </form>
   );

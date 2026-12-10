@@ -34,7 +34,8 @@ export function PatientHeader({ patient }: { patient: User }) {
       <div className="min-w-0">
         <h1 className="text-xl font-extrabold sm:text-2xl">{displayName(patient)}</h1>
         <p className="text-sm text-muted">
-          {patient.gender === "female" ? "زن" : "مرد"}
+          {!patient.profileCompletedAt && "هنوز ثبت‌نام خود را کامل نکرده است"}
+          {patient.gender && (patient.gender === "female" ? "زن" : "مرد")}
           {age !== null && <>، {toFa(age)} ساله</>}
           {patient.birthDate && <>، متولد {formatJalali(patient.birthDate)}</>}
           {patient.nationalId && (

@@ -1,10 +1,10 @@
-import type { ToothMark, Layer } from "./tooth-states";
+import { STATE_BY_ID, type ToothMark, type Layer } from "./tooth-states";
 import type { Surface } from "./teeth";
 import type { CallType, FileKind, Severity } from "./case-meta";
 import { MAX_FILE_BYTES, SLOT_MINUTES } from "./case-meta";
 import { clearBlobs, deleteBlob, getBlob, putBlob } from "./files";
-import { isValidNationalId, isoDay, normalizeMobile, toEn } from "./format";
-import { TREATMENT_BY_ID } from "./treatments";
+import { formatDateTime, formatToman, isValidNationalId, isoDay, normalizeMobile, toEn, toFa } from "./format";
+import { TREATMENTS, TREATMENT_BY_ID } from "./treatments";
 import { toothByFdi } from "./teeth";
 
 // Data layer of the demo build.
@@ -48,6 +48,8 @@ export interface User {
   /** consultation fee in toman */
   fee?: number;
   hours?: DayHours[];
+  /** set by an admin; the person can no longer log in */
+  disabledAt?: string;
 }
 
 export interface ProfileInput {
@@ -179,6 +181,43 @@ export interface Payment {
   recordedBy: string;
 }
 
+/** One line of the record of who did what. */
+export interface Activity {
+  id: string;
+  at: string;
+  actorId: string;
+  actor: string;
+  role: Role;
+  text: string;
+  patientId?: string;
+  /** the patient's name, filled in when the list is read */
+  patient?: string;
+}
+
+/** A treatment as the clinic offers it: the built-in list plus the clinic's own additions, with prices. */
+export interface CatalogItem {
+  id: string;
+  label: string;
+  /** how it is drawn on the tooth chart, if at all */
+  state?: string;
+  /** a tooth must be named */
+  tooth: boolean;
+  /** usual price in toman; unset until an admin enters it */
+  price?: number;
+  /** offered to doctors when they write a plan */
+  active: boolean;
+  /** added by the clinic, so it can be removed */
+  custom: boolean;
+}
+
+/** Contact details shown to patients on the login page. Empty until an admin fills them in. */
+export interface ClinicInfo {
+  phone: string;
+  address: string;
+  licence: string;
+  hours: string;
+}
+
 export class ApiError extends Error {}
 
 export const OTP_LENGTH = 5;
@@ -198,11 +237,15 @@ interface Db {
   payments: Payment[];
   referrals: Referral[];
   plans: TreatmentPlan[];
+  log: Activity[];
+  catalog: { prices: Record<string, number>; hidden: string[]; custom: { id: string; label: string; tooth: boolean }[] };
+  clinic: ClinicInfo;
 }
 
+const LOG_LIMIT = 500;
 const KEY = "daryayenoor-demo-v2";
 const OLD_KEYS = ["daryayenoor-demo-v1"];
-const empty = (): Db => ({ users: [], sessionUserId: null, otp: null, marks: {}, cases: [], appointments: [], files: [], payments: [], referrals: [], plans: [] });
+const empty = (): Db => ({ users: [], sessionUserId: null, otp: null, marks: {}, cases: [], appointments: [], files: [], payments: [], referrals: [], plans: [], log: [], catalog: { prices: {}, hidden: [], custom: [] }, clinic: { phone: "", address: "", licence: "", hours: "" } });
 
 // The clinic's people, so every panel can be tried before the admin panel exists.
 // Mobile numbers, fees and working hours are placeholders until the real ones are entered.
@@ -262,9 +305,17 @@ export function displayName(u: Pick<User, "firstName" | "lastName" | "role"> | u
 
 function me(db: Db): User {
   const user = db.users.find((u) => u.id === db.sessionUserId);
-  if (!user) throw new ApiError("نشست شما پایان یافته است. دوباره وارد شوید.");
+  if (!user || user.disabledAt) throw new ApiError("نشست شما پایان یافته است. دوباره وارد شوید.");
   return user;
 }
+
+/** Add a line to the record of who did what. Call before `write`. */
+function record(db: Db, actor: User, text: string, patientId?: string) {
+  db.log.push({ id: newId(), at: new Date().toISOString(), actorId: actor.id, actor: displayName(actor), role: actor.role, text, patientId });
+  if (db.log.length > LOG_LIMIT) db.log = db.log.slice(-LOG_LIMIT);
+}
+
+const DISABLED = "این حساب غیرفعال شده است. با کلینیک تماس بگیرید.";
 
 const isStaff = (u: User) => u.role !== "patient";
 
@@ -295,6 +346,12 @@ function requireCoordinator(db: Db, patientId: string): User {
   return actor;
 }
 
+function requireAdmin(db: Db): User {
+  const actor = me(db);
+  if (actor.role !== "admin") throw new ApiError("این بخش فقط برای مدیر کلینیک است.");
+  return actor;
+}
+
 function requireDoctor(db: Db): User {
   const actor = me(db);
   if (actor.role !== "doctor") throw new ApiError("این بخش فقط برای پزشکان است.");
@@ -311,6 +368,7 @@ export async function requestOtp(mobileInput: string): Promise<{ mobile: string;
   const mobile = normalizeMobile(mobileInput);
   if (!mobile) throw new ApiError("شماره موبایل را به شکل ۰۹۱۲۳۴۵۶۷۸۹ وارد کنید.");
   const db = read();
+  if (db.users.some((u) => u.mobile === mobile && u.disabledAt)) throw new ApiError(DISABLED);
   const now = Date.now();
   if (db.otp && db.otp.mobile === mobile && now - db.otp.sentAt < OTP_RESEND_SECONDS * 1000) {
     const wait = Math.ceil((OTP_RESEND_SECONDS * 1000 - (now - db.otp.sentAt)) / 1000);
@@ -337,6 +395,7 @@ export async function verifyOtp(mobile: string, codeInput: string): Promise<User
     throw new ApiError("کد واردشده درست نیست.");
   }
   let user = db.users.find((u) => u.mobile === mobile);
+  if (user?.disabledAt) throw new ApiError(DISABLED);
   if (!user) {
     user = { id: newId(), mobile, role: "patient", createdAt: new Date().toISOString() };
     db.users.push(user);
@@ -349,7 +408,7 @@ export async function verifyOtp(mobile: string, codeInput: string): Promise<User
 
 export async function getCurrentUser(): Promise<User | null> {
   const db = read();
-  return db.users.find((u) => u.id === db.sessionUserId) ?? null;
+  return db.users.find((u) => u.id === db.sessionUserId && !u.disabledAt) ?? null;
 }
 
 /** Save the basic details and place the patient in the consultant queue. */
@@ -364,6 +423,7 @@ export async function completeProfile(input: ProfileInput): Promise<User> {
   if (nationalId && !isValidNationalId(nationalId)) throw new ApiError("کد ملی واردشده معتبر نیست.");
   const now = new Date().toISOString();
   Object.assign(user, { firstName, lastName, birthDate: input.birthDate, gender: input.gender, nationalId: nationalId || undefined, profileCompletedAt: now, queuedAt: user.queuedAt ?? now });
+  record(db, user, "ثبت‌نام خود را کامل کرد و وارد صف مشاوره شد", user.id);
   write(db);
   return user;
 }
@@ -423,7 +483,7 @@ function requireConsultant(db: Db): User {
 export async function listQueue(): Promise<User[]> {
   const db = read();
   requireConsultant(db);
-  return db.users.filter((u) => u.role === "patient" && u.profileCompletedAt && !u.consultantId).sort((a, b) => (a.queuedAt ?? "").localeCompare(b.queuedAt ?? ""));
+  return db.users.filter((u) => u.role === "patient" && u.profileCompletedAt && !u.consultantId && !u.disabledAt).sort((a, b) => (a.queuedAt ?? "").localeCompare(b.queuedAt ?? ""));
 }
 
 export async function claimPatient(patientId: string): Promise<User> {
@@ -435,6 +495,7 @@ export async function claimPatient(patientId: string): Promise<User> {
   if (patient.consultantId && patient.consultantId !== actor.id) throw new ApiError("این بیمار را مشاور دیگری پذیرفته است.");
   patient.consultantId = actor.id;
   patient.claimedAt = patient.claimedAt ?? new Date().toISOString();
+  record(db, actor, "بیمار را از صف انتظار پذیرفت", patient.id);
   write(db);
   return patient;
 }
@@ -503,14 +564,18 @@ export async function addToothMark(patientId: string, input: MarkInput): Promise
     by: displayName(actor),
   };
   db.marks[patientId] = [...(db.marks[patientId] ?? []), mark];
+  record(db, actor, `روی دندان ${toFa(mark.fdi)} «${STATE_BY_ID[mark.state]?.label ?? mark.state}» را ثبت کرد`, patientId);
   write(db);
   return mark;
 }
 
 export async function removeToothMark(patientId: string, markId: string): Promise<void> {
   const db = read();
-  requireAccess(db, patientId, true);
+  const actor = requireAccess(db, patientId, true);
+  const gone = (db.marks[patientId] ?? []).find((m) => m.id === markId);
+  if (!gone) return;
   db.marks[patientId] = (db.marks[patientId] ?? []).filter((m) => m.id !== markId);
+  record(db, actor, `«${STATE_BY_ID[gone.state]?.label ?? gone.state}» را از دندان ${toFa(gone.fdi)} حذف کرد`, patientId);
   write(db);
 }
 
@@ -557,6 +622,7 @@ export async function createCase(patientId: string, input: CaseInput): Promise<C
     marks.push({ id: newId(), fdi, state: "complaint", layer: "reported", note: c.text.trim() || undefined, caseId: created.id, date: created.createdAt, by: created.createdBy });
   }
   db.marks[patientId] = marks;
+  record(db, actor, `پروندهٔ «${created.title}» را باز کرد`, patientId);
   write(db);
   return created;
 }
@@ -566,12 +632,13 @@ export async function setCaseTeam(caseId: string, doctorIds: string[], leadDocto
   const db = read();
   const found = db.cases.find((c) => c.id === caseId);
   if (!found) throw new ApiError("پرونده پیدا نشد.");
-  requireCoordinator(db, found.patientId);
+  const actor = requireCoordinator(db, found.patientId);
   const booked = db.appointments.filter((a) => a.caseId === caseId && a.status === "booked" && new Date(a.start) > new Date()).map((a) => a.doctorId);
   const missing = booked.find((id) => !doctorIds.includes(id));
   if (missing) throw new ApiError("پزشکی که نوبت فعال دارد را نمی‌توان از پرونده حذف کرد. ابتدا نوبت را لغو کنید.");
   found.doctorIds = doctorIds;
   found.leadDoctorId = doctorIds.includes(leadDoctorId ?? "") ? leadDoctorId : doctorIds[0];
+  record(db, actor, `تیم درمان پروندهٔ «${found.title}» را تغییر داد`, found.patientId);
   write(db);
   return found;
 }
@@ -594,7 +661,7 @@ export async function getAvailableSlots(doctorId: string, day: string): Promise<
 }
 
 function freeSlots(db: Db, doctorId: string, day: string): Slot[] {
-  const doctor = db.users.find((u) => u.id === doctorId && u.role === "doctor");
+  const doctor = db.users.find((u) => u.id === doctorId && u.role === "doctor" && !u.disabledAt);
   const weekday = new Date(`${day}T00:00:00`).getDay();
   const ranges = (doctor?.hours ?? []).filter((h) => h.day === weekday).sort((a, b) => a.from.localeCompare(b.from));
   const taken = new Set(db.appointments.filter((a) => a.doctorId === doctorId && a.status === "booked").map((a) => new Date(a.start).getTime()));
@@ -635,6 +702,7 @@ export async function bookAppointment(input: { caseId: string; doctorId: string;
     createdBy: displayName(actor),
   };
   db.appointments.push(appointment);
+  record(db, actor, `برای ${formatDateTime(appointment.start)} با ${displayName(doctor)} نوبت رزرو کرد`, found.patientId);
   write(db);
   return appointment;
 }
@@ -649,6 +717,7 @@ export async function cancelAppointment(id: string): Promise<void> {
   if (a.status !== "booked") throw new ApiError("این نوبت دیگر فعال نیست.");
   a.status = "cancelled";
   a.cancelledBy = displayName(actor);
+  record(db, actor, `نوبت ${formatDateTime(a.start)} را لغو کرد`, a.patientId);
   write(db);
 }
 
@@ -690,6 +759,7 @@ export async function uploadFile(patientId: string, file: File, kind: FileKind, 
   // read again: other writes may have happened while the file was being stored
   const fresh = read();
   fresh.files.push(meta);
+  record(fresh, actor, `فایل «${meta.name}» را بارگذاری کرد`, patientId);
   write(fresh);
   return meta;
 }
@@ -706,8 +776,9 @@ export async function deleteFile(fileId: string): Promise<void> {
   const db = read();
   const meta = db.files.find((f) => f.id === fileId);
   if (!meta) return;
-  requireAccess(db, meta.patientId, true);
+  const actor = requireAccess(db, meta.patientId, true);
   db.files = db.files.filter((f) => f.id !== fileId);
+  record(db, actor, `فایل «${meta.name}» را حذف کرد`, meta.patientId);
   write(db);
   await deleteBlob(fileId).catch(() => {});
 }
@@ -729,6 +800,7 @@ export async function addPayment(patientId: string, input: { amount: number; des
   if (!input.description.trim()) throw new ApiError("بنویسید این پرداخت بابت چیست.");
   const payment: Payment = { id: newId(), patientId, caseId: input.caseId, amount: Math.round(input.amount), description: input.description.trim(), method: input.method, paidAt: new Date().toISOString(), recordedBy: displayName(actor) };
   db.payments.push(payment);
+  record(db, actor, `پرداخت ${formatToman(payment.amount)} را بابت «${payment.description}» ثبت کرد`, patientId);
   write(db);
   return payment;
 }
@@ -737,8 +809,9 @@ export async function removePayment(id: string): Promise<void> {
   const db = read();
   const p = db.payments.find((x) => x.id === id);
   if (!p) return;
-  requireCoordinator(db, p.patientId);
+  const actor = requireCoordinator(db, p.patientId);
   db.payments = db.payments.filter((x) => x.id !== id);
+  record(db, actor, `پرداخت ${formatToman(p.amount)} را از سوابق حذف کرد`, p.patientId);
   write(db);
 }
 
@@ -771,6 +844,7 @@ export async function completeAppointment(id: string, summary: string): Promise<
   a.status = "completed";
   a.completedAt = a.completedAt ?? new Date().toISOString();
   a.summary = summary.trim() || undefined;
+  record(db, actor, `نتیجهٔ مشاورهٔ ${formatDateTime(a.start)} را ثبت کرد`, a.patientId);
   write(db);
   return a;
 }
@@ -789,6 +863,7 @@ export async function setMyHours(hours: DayHours[]): Promise<User> {
     if (clean[i].day === clean[i - 1].day && clean[i].from < clean[i - 1].to) throw new ApiError("بازه‌های یک روز نباید با هم تداخل داشته باشند.");
   }
   actor.hours = clean;
+  record(db, actor, "ساعات کاری خود را تغییر داد");
   write(db);
   return actor;
 }
@@ -849,6 +924,7 @@ export async function createReferral(input: { caseId: string; toDoctorId: string
   if (!note && input.teeth.length === 0) throw new ApiError("بنویسید از همکار خود چه می‌خواهید، یا دندان‌های موردنظر را مشخص کنید.");
   const referral: Referral = { id: newId(), caseId: c.id, patientId: c.patientId, fromDoctorId: actor.id, toDoctorId: target.id, teeth: [...input.teeth].sort((a, b) => a - b), note, createdAt: new Date().toISOString(), colleague: "pending", patient: "pending" };
   db.referrals.push(referral);
+  record(db, actor, `پروندهٔ «${c.title}» را به ${displayName(target)} ارجاع داد`, c.patientId);
   write(db);
   return referral;
 }
@@ -876,6 +952,7 @@ export async function answerReferral(id: string, accept: boolean): Promise<Refer
     const c = db.cases.find((x) => x.id === r.caseId);
     if (c && !c.doctorIds.includes(r.toDoctorId)) c.doctorIds.push(r.toDoctorId);
   }
+  record(db, actor, actor.id === r.toDoctorId ? `ارجاع همکار را ${accept ? "پذیرفت" : "نپذیرفت"}` : `از طرف بیمار، ارجاع به ${displayName(db.users.find((u) => u.id === r.toDoctorId))} را ${accept ? "پذیرفت" : "رد کرد"}`, r.patientId);
   write(db);
   return r;
 }
@@ -889,6 +966,7 @@ export async function cancelReferral(id: string): Promise<void> {
   if (r.fromDoctorId !== actor.id && actor.role !== "admin") throw new ApiError("فقط پزشک ارجاع‌دهنده می‌تواند آن را پس بگیرد.");
   if (referralStatus(r) !== "pending") throw new ApiError("این ارجاع دیگر در انتظار پاسخ نیست.");
   r.cancelledAt = new Date().toISOString();
+  record(db, actor, "ارجاع خود را پس گرفت", r.patientId);
   write(db);
 }
 
@@ -932,7 +1010,7 @@ export interface PlanItemInput {
 export async function addPlanItem(caseId: string, input: PlanItemInput): Promise<TreatmentPlan> {
   const db = read();
   const plan = editablePlan(db, caseId);
-  const treatment = TREATMENT_BY_ID[input.treatment];
+  const treatment = catalogOf(db).find((t) => t.id === input.treatment && t.active);
   if (!treatment) throw new ApiError("نوع درمان را انتخاب کنید.");
   const title = input.title?.trim() || (treatment.id === "other" ? "" : treatment.label);
   if (!title) throw new ApiError("عنوان درمان را بنویسید.");
@@ -940,6 +1018,7 @@ export async function addPlanItem(caseId: string, input: PlanItemInput): Promise
   if (input.fdi && !toothByFdi(input.fdi)) throw new ApiError("شمارهٔ دندان درست نیست.");
   if (!Number.isFinite(input.price) || input.price < 0) throw new ApiError("هزینه را به تومان وارد کنید.");
   plan.items.push({ id: newId(), treatment: treatment.id, title, fdi: input.fdi || undefined, surfaces: input.fdi && input.surfaces?.length ? input.surfaces : undefined, price: Math.round(input.price), status: "proposed", note: input.note?.trim() || undefined });
+  record(db, me(db), `«${title}» را به طرح درمان افزود`, plan.patientId);
   write(db);
   return plan;
 }
@@ -947,7 +1026,9 @@ export async function addPlanItem(caseId: string, input: PlanItemInput): Promise
 export async function removePlanItem(caseId: string, itemId: string): Promise<TreatmentPlan> {
   const db = read();
   const plan = editablePlan(db, caseId);
+  const gone = plan.items.find((i) => i.id === itemId);
   plan.items = plan.items.filter((i) => i.id !== itemId);
+  if (gone) record(db, me(db), `«${gone.title}» را از طرح درمان حذف کرد`, plan.patientId);
   write(db);
   return plan;
 }
@@ -960,6 +1041,7 @@ export async function setPlanItemStatus(caseId: string, itemId: string, status: 
   if (!item) throw new ApiError("این مورد در طرح درمان نیست.");
   item.status = status;
   item.completedAt = status === "completed" ? new Date().toISOString() : undefined;
+  record(db, me(db), status === "completed" ? `«${item.title}» را انجام‌شده ثبت کرد` : `«${item.title}» را به درمان‌های پیشنهادی برگرداند`, plan.patientId);
   write(db);
   return plan;
 }
@@ -978,9 +1060,226 @@ export async function submitPlan(caseId: string): Promise<TreatmentPlan> {
   const db = read();
   const plan = editablePlan(db, caseId);
   if (plan.items.length === 0) throw new ApiError("دست‌کم یک درمان به طرح اضافه کنید.");
+  if (!plan.submittedAt) record(db, me(db), "طرح درمان را برای بیمار ارسال کرد", plan.patientId);
   plan.submittedAt = plan.submittedAt ?? new Date().toISOString();
   write(db);
   return plan;
+}
+
+/* ------------------------------------------------------------------ */
+/* Treatment and price list                                            */
+/* ------------------------------------------------------------------ */
+
+function catalogOf(db: Db): CatalogItem[] {
+  const builtIn = TREATMENTS.filter((t) => t.id !== "other").map((t) => ({ ...t, custom: false }));
+  const custom = db.catalog.custom.map((c) => ({ ...c, state: undefined, custom: true }));
+  const listed = [...builtIn, ...custom].map((t) => ({ ...t, price: db.catalog.prices[t.id], active: !db.catalog.hidden.includes(t.id) }));
+  // "other" lets a doctor name a treatment that is not on the list; it has no usual price
+  return [...listed, { ...TREATMENT_BY_ID.other, custom: false, active: true }];
+}
+
+/** The clinic's treatments with their usual prices. Doctors pick from the active ones. */
+export async function listTreatments(): Promise<CatalogItem[]> {
+  const db = read();
+  me(db);
+  return catalogOf(db);
+}
+
+/** Set or clear the usual price of a treatment, or stop offering it. */
+export async function setTreatment(id: string, change: { price?: number | null; active?: boolean }): Promise<CatalogItem[]> {
+  const db = read();
+  const actor = requireAdmin(db);
+  const item = catalogOf(db).find((t) => t.id === id && t.id !== "other");
+  if (!item) throw new ApiError("این درمان در فهرست نیست.");
+  if (change.price !== undefined) {
+    if (change.price === null) delete db.catalog.prices[id];
+    else if (!Number.isFinite(change.price) || change.price < 0) throw new ApiError("تعرفه را به تومان وارد کنید.");
+    else db.catalog.prices[id] = Math.round(change.price);
+    record(db, actor, change.price === null ? `تعرفهٔ «${item.label}» را پاک کرد` : `تعرفهٔ «${item.label}» را ${formatToman(Math.round(change.price))} تعیین کرد`);
+  }
+  if (change.active !== undefined) {
+    db.catalog.hidden = db.catalog.hidden.filter((x) => x !== id);
+    if (!change.active) db.catalog.hidden.push(id);
+    record(db, actor, `«${item.label}» را ${change.active ? "به فهرست درمان‌ها برگرداند" : "از فهرست درمان‌های قابل انتخاب برداشت"}`);
+  }
+  write(db);
+  return catalogOf(db);
+}
+
+/** Add a treatment of the clinic's own to the list. */
+export async function addTreatment(input: { label: string; price?: number; tooth: boolean }): Promise<CatalogItem[]> {
+  const db = read();
+  const actor = requireAdmin(db);
+  const label = input.label.trim();
+  if (label.length < 2) throw new ApiError("نام درمان را بنویسید.");
+  if (catalogOf(db).some((t) => t.label === label)) throw new ApiError("درمانی با این نام در فهرست هست.");
+  if (input.price !== undefined && (!Number.isFinite(input.price) || input.price < 0)) throw new ApiError("تعرفه را به تومان وارد کنید.");
+  const id = `custom-${newId()}`;
+  db.catalog.custom.push({ id, label, tooth: input.tooth });
+  if (input.price) db.catalog.prices[id] = Math.round(input.price);
+  record(db, actor, `درمان «${label}» را به فهرست افزود`);
+  write(db);
+  return catalogOf(db);
+}
+
+/** Remove a treatment the clinic added. Plans that already contain it keep their line. */
+export async function removeTreatment(id: string): Promise<CatalogItem[]> {
+  const db = read();
+  const actor = requireAdmin(db);
+  const item = db.catalog.custom.find((c) => c.id === id);
+  if (!item) throw new ApiError("فقط درمان‌هایی که کلینیک اضافه کرده حذف می‌شوند.");
+  db.catalog.custom = db.catalog.custom.filter((c) => c.id !== id);
+  delete db.catalog.prices[id];
+  db.catalog.hidden = db.catalog.hidden.filter((x) => x !== id);
+  record(db, actor, `درمان «${item.label}» را از فهرست حذف کرد`);
+  write(db);
+  return catalogOf(db);
+}
+
+/* ------------------------------------------------------------------ */
+/* Admin: people, patients, clinic details, activity                   */
+/* ------------------------------------------------------------------ */
+
+export async function listUsers(): Promise<User[]> {
+  const db = read();
+  requireAdmin(db);
+  return db.users;
+}
+
+export interface UserInput {
+  firstName: string;
+  lastName: string;
+  mobile: string;
+  // doctors only
+  specialty?: string;
+  fee?: number;
+}
+
+function checkedUser(db: Db, input: UserInput, role: Role, selfId?: string) {
+  const firstName = input.firstName.trim();
+  const lastName = input.lastName.trim();
+  if (firstName.length < 2 || lastName.length < 2) throw new ApiError("نام و نام خانوادگی را کامل وارد کنید.");
+  const mobile = normalizeMobile(input.mobile);
+  if (!mobile) throw new ApiError("شماره موبایل را به شکل ۰۹۱۲۳۴۵۶۷۸۹ وارد کنید.");
+  if (db.users.some((u) => u.mobile === mobile && u.id !== selfId)) throw new ApiError("این شماره موبایل برای شخص دیگری ثبت شده است.");
+  if (role !== "doctor") return { firstName, lastName, mobile };
+  const specialty = input.specialty?.trim() ?? "";
+  if (!specialty) throw new ApiError("تخصص پزشک را بنویسید.");
+  if (input.fee === undefined || !Number.isFinite(input.fee) || input.fee < 0) throw new ApiError("هزینهٔ مشاورهٔ پزشک را به تومان وارد کنید.");
+  return { firstName, lastName, mobile, specialty, fee: Math.round(input.fee) };
+}
+
+const ROLE_NAME: Record<Role, string> = { admin: "مدیر", consultant: "مشاور", doctor: "پزشک", patient: "بیمار" };
+
+/** Add a person. Staff can log in straight away; a patient completes their details on first login. */
+export async function createUser(role: Role, input: UserInput): Promise<User> {
+  await delay();
+  const db = read();
+  const actor = requireAdmin(db);
+  const now = new Date().toISOString();
+  const user: User = { id: newId(), role, createdAt: now, ...checkedUser(db, input, role), ...(role === "patient" ? {} : { profileCompletedAt: now }), ...(role === "doctor" ? { hours: [] } : {}) };
+  db.users.push(user);
+  record(db, actor, `${displayName(user)} را با نقش ${ROLE_NAME[role]} اضافه کرد`, role === "patient" ? user.id : undefined);
+  write(db);
+  return user;
+}
+
+export async function updateUser(id: string, input: UserInput): Promise<User> {
+  await delay();
+  const db = read();
+  const actor = requireAdmin(db);
+  const user = db.users.find((u) => u.id === id);
+  if (!user) throw new ApiError("این شخص پیدا نشد.");
+  Object.assign(user, checkedUser(db, input, user.role, user.id));
+  record(db, actor, `مشخصات ${displayName(user)} را ویرایش کرد`, user.role === "patient" ? user.id : undefined);
+  write(db);
+  return user;
+}
+
+/** Stop or restore a person's access. Their records stay as they are. */
+export async function setUserActive(id: string, active: boolean): Promise<User> {
+  const db = read();
+  const actor = requireAdmin(db);
+  const user = db.users.find((u) => u.id === id);
+  if (!user) throw new ApiError("این شخص پیدا نشد.");
+  if (user.id === actor.id) throw new ApiError("نمی‌توانید حساب خودتان را غیرفعال کنید.");
+  user.disabledAt = active ? undefined : new Date().toISOString();
+  record(db, actor, `حساب ${displayName(user)} را ${active ? "دوباره فعال" : "غیرفعال"} کرد`, user.role === "patient" ? user.id : undefined);
+  write(db);
+  return user;
+}
+
+/** Every patient, newest first. */
+export async function listAllPatients(): Promise<User[]> {
+  const db = read();
+  requireAdmin(db);
+  return db.users.filter((u) => u.role === "patient").sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/** Give a patient to a consultant, from the queue or from another consultant. */
+export async function assignConsultant(patientId: string, consultantId: string): Promise<User> {
+  const db = read();
+  const actor = requireAdmin(db);
+  const patient = db.users.find((u) => u.id === patientId && u.role === "patient");
+  if (!patient) throw new ApiError("بیمار پیدا نشد.");
+  const consultant = db.users.find((u) => u.id === consultantId && u.role === "consultant" && !u.disabledAt);
+  if (!consultant) throw new ApiError("یک مشاور فعال را انتخاب کنید.");
+  if (patient.consultantId === consultant.id) return patient;
+  const before = db.users.find((u) => u.id === patient.consultantId);
+  patient.consultantId = consultant.id;
+  patient.claimedAt = patient.claimedAt ?? new Date().toISOString();
+  record(db, actor, before ? `بیمار را از ${displayName(before)} به ${displayName(consultant)} منتقل کرد` : `بیمار را به ${displayName(consultant)} واگذار کرد`, patient.id);
+  write(db);
+  return patient;
+}
+
+/** The whole clinic at a glance. */
+export interface Overview {
+  patients: number;
+  /** patients waiting for a consultant, longest wait first */
+  queue: User[];
+  openCases: number;
+  upcoming: Appointment[];
+  submittedPlans: number;
+  /** toman */
+  paid: number;
+}
+
+export async function getOverview(): Promise<Overview> {
+  const db = read();
+  requireAdmin(db);
+  const patients = db.users.filter((u) => u.role === "patient");
+  return {
+    patients: patients.length,
+    queue: patients.filter((u) => u.profileCompletedAt && !u.consultantId && !u.disabledAt).sort((a, b) => (a.queuedAt ?? "").localeCompare(b.queuedAt ?? "")),
+    openCases: db.cases.filter((c) => !c.closedAt).length,
+    upcoming: upcoming(db.appointments).sort((a, b) => a.start.localeCompare(b.start)),
+    submittedPlans: db.plans.filter((p) => p.submittedAt).length,
+    paid: db.payments.reduce((sum, p) => sum + p.amount, 0),
+  };
+}
+
+/** Who did what, newest first. */
+export async function listActivity(): Promise<Activity[]> {
+  const db = read();
+  requireAdmin(db);
+  const name = (id?: string) => (id ? displayName(db.users.find((u) => u.id === id)) : undefined);
+  return [...db.log].reverse().map((a) => ({ ...a, patient: name(a.patientId) }));
+}
+
+/** Clinic contact details. Anyone may read them; they are shown on the login page. */
+export async function getClinicInfo(): Promise<ClinicInfo> {
+  return read().clinic;
+}
+
+export async function setClinicInfo(input: ClinicInfo): Promise<ClinicInfo> {
+  await delay();
+  const db = read();
+  const actor = requireAdmin(db);
+  db.clinic = { phone: input.phone.trim(), address: input.address.trim(), licence: input.licence.trim(), hours: input.hours.trim() };
+  record(db, actor, "اطلاعات تماس کلینیک را ویرایش کرد");
+  write(db);
+  return db.clinic;
 }
 
 /* ------------------------------------------------------------------ */

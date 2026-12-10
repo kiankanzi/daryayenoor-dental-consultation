@@ -10,7 +10,7 @@ const DAYS_AHEAD = 14;
 
 /** Book a call for a case from the free hours of one of its doctors. */
 export default function BookingForm({ c, doctors, onBooked, onCancel }: { c: Case; doctors: User[]; onBooked: () => void; onCancel: () => void }) {
-  const team = doctors.filter((d) => c.doctorIds.includes(d.id));
+  const team = doctors.filter((d) => c.doctorIds.includes(d.id) && !d.disabledAt);
   const [doctorId, setDoctorId] = useState(c.leadDoctorId ?? team[0]?.id ?? "");
   const doctor = team.find((d) => d.id === doctorId);
   const days = useMemo(() => Array.from({ length: DAYS_AHEAD }, (_, i) => new Date(Date.now() + i * 86_400_000)), []);

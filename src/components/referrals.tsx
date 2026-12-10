@@ -110,7 +110,7 @@ interface FormProps {
 
 /** A doctor on the case asks a colleague to join it, pointing at the teeth in question. */
 export function ReferralForm({ c, doctors, marks, dentition, onDone, onCancel }: FormProps) {
-  const others = doctors.filter((d) => !c.doctorIds.includes(d.id));
+  const others = doctors.filter((d) => !c.doctorIds.includes(d.id) && !d.disabledAt);
   const [to, setTo] = useState("");
   const [teeth, setTeeth] = useState<number[]>([]);
   const [note, setNote] = useState("");

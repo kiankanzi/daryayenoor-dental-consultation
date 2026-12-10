@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ApiError, OTP_LENGTH, displayName, listDemoAccounts, requestOtp, verifyOtp, type Role } from "@/lib/api";
+import { ApiError, OTP_LENGTH, displayName, getClinicInfo, listDemoAccounts, requestOtp, verifyOtp, type ClinicInfo, type Role } from "@/lib/api";
 import { formatMobile, toEn, toFa } from "@/lib/format";
 import { AREA_HOME, areaOf, useArea, useSession } from "@/components/SessionProvider";
 import { ArchDrawing, BetaTag, CLINIC_NAME, CLINIC_SITE, Logo } from "@/components/Brand";
@@ -114,6 +114,7 @@ export default function LoginPage() {
             ))}
           </ol>
         </div>
+        <ClinicContact className="relative hidden lg:block" />
       </aside>
 
       {/* form side */}
@@ -149,6 +150,7 @@ export default function LoginPage() {
                 {busy ? "در حال ارسال…" : "دریافت کد تأیید"}
               </button>
               <p className="mt-6 text-sm leading-7 text-muted">اگر قبلاً ثبت‌نام کرده‌اید، با همین شماره وارد پروندهٔ خود می‌شوید.</p>
+              <ClinicContact className="mt-6 lg:hidden" />
               <DemoAccounts onPick={setMobileInput} />
             </form>
           ) : (
@@ -269,5 +271,46 @@ function DemoAccounts({ onPick }: { onPick: (mobile: string) => void }) {
       </ul>
       <p className="px-4 pb-3 text-xs leading-6">این شماره‌ها موقت‌اند. روی هر نام بزنید تا شماره در کادر بالا قرار بگیرد.</p>
     </details>
+  );
+}
+
+/** The clinic's contact details, once an admin has entered them. */
+function ClinicContact({ className }: { className: string }) {
+  const [info, setInfo] = useState<ClinicInfo | null>(null);
+  useEffect(() => {
+    getClinicInfo().then(setInfo);
+  }, []);
+  if (!info || !(info.phone || info.address || info.licence || info.hours)) return null;
+  return (
+    <dl className={`space-y-1 text-sm leading-7 text-muted ${className}`} data-clinic-contact>
+      {info.phone && (
+        <div className="flex gap-2">
+          <dt className="shrink-0 font-semibold text-ink">تلفن:</dt>
+          <dd dir="ltr">
+            <a href={`tel:${info.phone.replace(/[^0-9+]/g, "")}`} className="hover:text-brand-600">
+              {toFa(info.phone)}
+            </a>
+          </dd>
+        </div>
+      )}
+      {info.hours && (
+        <div className="flex gap-2">
+          <dt className="shrink-0 font-semibold text-ink">ساعات پاسخ‌گویی:</dt>
+          <dd>{info.hours}</dd>
+        </div>
+      )}
+      {info.address && (
+        <div className="flex gap-2">
+          <dt className="shrink-0 font-semibold text-ink">نشانی:</dt>
+          <dd>{info.address}</dd>
+        </div>
+      )}
+      {info.licence && (
+        <div className="flex gap-2">
+          <dt className="shrink-0 font-semibold text-ink">شمارهٔ پروانه:</dt>
+          <dd>{toFa(info.licence)}</dd>
+        </div>
+      )}
+    </dl>
   );
 }

@@ -52,14 +52,31 @@ Everything runs as a **static demo** (no server).
 - Working hours: one or more time ranges per weekday. Booking offers only these hours. The fee is shown
   but set by the clinic.
 
+**Admin** (`/admin`), on phone and desktop:
+
+- Overview: counts (patients, waiting queue, open cases, upcoming appointments, submitted plans, recorded
+  payments), the waiting queue with the option to hand a patient to a consultant, upcoming appointments,
+  and the latest activity.
+- Patients: every patient, with search. Add a patient, edit name and mobile number, change the patient's
+  consultant, deactivate or reactivate the account, and open the patient's file with the same tools a
+  consultant has (cases, care team, booking, chart, documents, payments; the treatment plan is read-only).
+- Staff: doctors, consultants and admins. Add a person, edit name, mobile number, a doctor's specialty
+  and consultation fee, and deactivate or reactivate. A deactivated person cannot log in, is not offered
+  for new cases or appointments, and keeps their history. An admin cannot deactivate themselves.
+- Price list: the treatments a plan can contain, the clinic's usual price for each, switching a treatment
+  off, and adding the clinic's own treatments. The doctor's plan form offers the active treatments and
+  fills in the clinic price, which the doctor can change for that patient.
+- Settings: the clinic's phone, address, licence number and answering hours, shown on the login page
+  once filled in; and a button that clears all demo data in this browser.
+- Activity: who did what and for which patient, newest first, searchable. The latest 500 entries are kept.
+
 **Referral rule.** A referred colleague joins the case, and gets access to the patient's file, only after
 both the colleague and the patient accept. In the beta the patient's consultant answers for the patient.
 
 **Accounts.** The demo starts with the clinic's people: one admin, two consultants, three doctors and two
 patients. Their mobile numbers, the doctors' fees and working hours are placeholders. The login page
 lists them under "حساب‌های آزمایشی"; choosing one fills in the number. The two patients are known by name
-only and complete their details on first login. The admin has no panel of their own yet and uses the
-consultant screens with access to every patient.
+only and complete their details on first login.
 
 **Trying the whole flow.** Demo data lives in the browser (`localStorage`, uploaded files in IndexedDB),
 so each browser has its own data. In one browser: log in as a patient and complete the details; log in
@@ -70,10 +87,11 @@ accept the referral; log back in as the patient to see the result.
 `src/lib/api.ts` is the only place that touches storage; the server version replaces its function
 bodies with real calls (sms.ir, PostgreSQL). It also holds the access rules: a patient reads only their
 own data; a consultant reaches only patients they accepted; a doctor only patients with a case they are
-on; opening cases, booking and payments belong to the consultant; a plan to the case's lead doctor.
+on; opening cases, booking and payments belong to the consultant (or an admin); a plan to the case's lead
+doctor; people, prices, clinic details and the activity list to the admin, who can open any patient.
 
-Not built yet: the admin panel, chat, video calls and recordings, rescheduling, closing a case,
-patient self-service, a price list for treatments, a mixed (child and adult teeth) chart, and the real server.
+Not built yet: chat, video calls and recordings, rescheduling, closing a case, patient self-service,
+a mixed (child and adult teeth) chart, and the real server.
 
 ## Run locally
 
@@ -105,8 +123,8 @@ In the repository settings, set **Pages → Build and deployment → Source** to
 | `src/lib/tooth-states.ts` | Tooth states, record layers, sample records |
 | `src/lib/chart-geometry.ts` | Layout and outlines for both chart views |
 | `src/components/ToothChart.tsx` | The interactive chart and tooth detail panel |
-| `src/lib/api.ts` | Demo data layer: login, people, queue, cases, appointments, working hours, referrals, treatment plans, chart records, files, payments, access rules |
-| `src/lib/treatments.ts` | Treatments a plan can contain and how each is drawn on the chart |
+| `src/lib/api.ts` | Demo data layer: login, people, queue, cases, appointments, working hours, referrals, treatment plans, chart records, files, payments, price list, clinic details, activity list, access rules |
+| `src/lib/treatments.ts` | Built-in treatments a plan can contain and how each is drawn on the chart |
 | `src/lib/files.ts` | Uploaded file contents (IndexedDB) |
 | `src/lib/case-meta.ts` | Fixed lists: complaint tags, call types, file kinds, slot length, size limit |
 | `src/lib/format.ts` | Persian digits, Jalali dates, toman, mobile and national ID validation |
@@ -114,10 +132,12 @@ In the repository settings, set **Pages → Build and deployment → Source** to
 | `src/app/(app)/*` | Patient pages: home, chart, cases, documents, account |
 | `src/app/consultant/*` | Consultant pages: queue, patients, appointments, patient workspace |
 | `src/app/doctor/*` | Doctor pages: home, patients, patient file, appointments, working hours |
+| `src/app/admin/*` | Admin pages: overview, patients, patient file, staff, price list, settings, activity |
+| `src/components/admin/*` | Form for a person's details; activity list |
 | `src/components/doctor/*` | The doctor's appointment rows and referral invitations |
 | `src/components/plan.tsx`, `referrals.tsx` | Treatment plan (view and editor) and referrals (list and form) |
 | `src/components/workspace.tsx` | Parts of a patient file shared by consultant and doctor: header, chart editor, documents |
-| `src/components/consultant/*` | Case form, care-team picker, booking form |
+| `src/components/consultant/*` | Patient file used by consultant and admin, case form, care-team picker, booking form |
 | `src/components/records.tsx` | Case, appointment, file and payment lists shared by both roles |
 | `src/components/Shell.tsx`, `SessionProvider.tsx` | Signed-in frame with the menu; session and role routing |
 | `src/components/ui.tsx`, `Segmented.tsx` | Shared interface pieces |
