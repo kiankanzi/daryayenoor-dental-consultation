@@ -6,7 +6,7 @@ import { useArea } from "@/components/SessionProvider";
 
 const NAV: NavItem[] = [
   ["/admin", "نمای کلی", LayoutDashboard],
-  ["/admin/patients", "بیماران", UsersRound, ["/admin/patient"]],
+  ["/admin/patients", "بیماران", UsersRound, ["/admin/patient", "/admin/messages"]],
   ["/admin/users", "کارکنان", IdCard],
   ["/admin/prices", "تعرفه‌ها", Tags],
   ["/admin/settings", "تنظیمات", Settings],

@@ -51,16 +51,22 @@ const TABS = [
 type Tab = (typeof TABS)[number][0];
 
 /** A patient's whole file, for the people who coordinate their care: the consultant and the admin. */
-export default function PatientWorkspace({ back }: { back: { href: string; label: string } }) {
+interface Props {
+  back: { href: string; label: string };
+  /** address of the messages page of the same area */
+  messages: string;
+}
+
+export default function PatientWorkspace({ back, messages }: Props) {
   // the patient is named in the address (?id=…), which is only known in the browser
   return (
     <Suspense fallback={null}>
-      <Workspace back={back} />
+      <Workspace back={back} messages={messages} />
     </Suspense>
   );
 }
 
-function Workspace({ back }: { back: { href: string; label: string } }) {
+function Workspace({ back, messages }: Props) {
   const id = useSearchParams().get("id") ?? "";
   const [patient, setPatient] = useState<User | null>(null);
   const [missing, setMissing] = useState(false);
@@ -109,7 +115,7 @@ function Workspace({ back }: { back: { href: string; label: string } }) {
         {back.label}
       </Link>
 
-      <PatientHeader patient={patient} />
+      <PatientHeader patient={patient} messagesHref={`${messages}?p=${patient.id}`} />
 
       <Segmented label="بخش‌های پروندهٔ بیمار" options={TABS} value={tab} onChange={setTab} className="sm:inline-grid sm:min-w-[36rem]" />
 

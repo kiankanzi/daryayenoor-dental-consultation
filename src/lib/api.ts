@@ -169,6 +169,49 @@ export interface MediaFile {
   uploadedBy: string;
 }
 
+/** One message in a conversation between a patient and their consultant or one of their doctors. */
+export interface Message {
+  id: string;
+  patientId: string;
+  /** "consultant", or the id of the doctor the patient is talking to */
+  peer: string;
+  senderId: string;
+  text: string;
+  /** a file sent with the message; it is also kept in the patient's documents */
+  fileId?: string;
+  at: string;
+}
+
+export interface ChatMessage extends Message {
+  sender: string;
+  senderRole: Role;
+  mine: boolean;
+  fromPatient: boolean;
+  /** null when the file has since been removed from the patient's documents */
+  file?: MediaFile | null;
+}
+
+export interface Thread {
+  /** `${patientId}:${peer}` */
+  key: string;
+  patientId: string;
+  peer: string;
+  kind: "consultant" | "doctor";
+  title: string;
+  subtitle: string;
+  /** the other side, for someone who takes part; empty for someone who only reads */
+  counterpartId?: string;
+  /** takes part in the conversation, as opposed to only being allowed to read it */
+  participant: boolean;
+  canWrite: boolean;
+  /** why writing is not possible, when it is not */
+  closed?: string;
+  /** who else can read the conversation */
+  visibleTo: string;
+  last?: { text: string; at: string; mine: boolean };
+  unread: number;
+}
+
 export interface Payment {
   id: string;
   patientId: string;
@@ -238,6 +281,9 @@ interface Db {
   referrals: Referral[];
   plans: TreatmentPlan[];
   log: Activity[];
+  messages: Message[];
+  /** when each person last read each conversation: `${userId}|${threadKey}` → time */
+  reads: Record<string, string>;
   catalog: { prices: Record<string, number>; hidden: string[]; custom: { id: string; label: string; tooth: boolean }[] };
   clinic: ClinicInfo;
 }
@@ -245,7 +291,7 @@ interface Db {
 const LOG_LIMIT = 500;
 const KEY = "daryayenoor-demo-v2";
 const OLD_KEYS = ["daryayenoor-demo-v1"];
-const empty = (): Db => ({ users: [], sessionUserId: null, otp: null, marks: {}, cases: [], appointments: [], files: [], payments: [], referrals: [], plans: [], log: [], catalog: { prices: {}, hidden: [], custom: [] }, clinic: { phone: "", address: "", licence: "", hours: "" } });
+const empty = (): Db => ({ users: [], sessionUserId: null, otp: null, marks: {}, cases: [], appointments: [], files: [], payments: [], referrals: [], plans: [], log: [], messages: [], reads: {}, catalog: { prices: {}, hidden: [], custom: [] }, clinic: { phone: "", address: "", licence: "", hours: "" } });
 
 // The clinic's people, so every panel can be tried before the admin panel exists.
 // Mobile numbers, fees and working hours are placeholders until the real ones are entered.
@@ -1280,6 +1326,158 @@ export async function setClinicInfo(input: ClinicInfo): Promise<ClinicInfo> {
   record(db, actor, "اطلاعات تماس کلینیک را ویرایش کرد");
   write(db);
   return db.clinic;
+}
+
+/* ------------------------------------------------------------------ */
+/* Messages                                                            */
+/* ------------------------------------------------------------------ */
+
+export const MAX_MESSAGE_LENGTH = 2000;
+
+const threadKey = (patientId: string, peer: string) => `${patientId}:${peer}`;
+const inThread = (patientId: string, peer: string) => (m: Message) => m.patientId === patientId && m.peer === peer;
+
+/**
+ * The conversations a patient has: one with their consultant, from the moment a consultant takes them on,
+ * and one with each doctor they have an appointment with. A conversation stays once it has messages.
+ */
+function peersOf(db: Db, patient: User): string[] {
+  const peers = new Set<string>();
+  if (patient.consultantId) peers.add("consultant");
+  for (const a of db.appointments) if (a.patientId === patient.id && a.status !== "cancelled") peers.add(a.doctorId);
+  for (const m of db.messages) if (m.patientId === patient.id) peers.add(m.peer);
+  return [...peers];
+}
+
+/**
+ * What a person may do with a conversation. The patient and the staff member they talk to write;
+ * the patient's consultant reads the conversations with doctors; an admin reads all of them.
+ */
+function describeThread(db: Db, actor: User, patient: User, peer: string): Thread | null {
+  if (!canAccess(db, actor, patient.id) || !peersOf(db, patient).includes(peer)) return null;
+  const kind = peer === "consultant" ? "consultant" : "doctor";
+  const staff = db.users.find((u) => u.id === (kind === "consultant" ? patient.consultantId : peer));
+  const isPatient = actor.id === patient.id;
+  const isStaffSide = !!staff && actor.id === staff.id;
+  if (actor.role === "doctor" && !isStaffSide) return null;
+  const participant = isPatient || isStaffSide;
+  const staffName = staff ? displayName(staff) : kind === "consultant" ? "مشاور" : "پزشک";
+  const staffRole = kind === "consultant" ? "مشاور" : staff?.specialty || "پزشک";
+
+  let closed: string | undefined;
+  if (!staff) closed = "هنوز مشاوری برای این بیمار تعیین نشده است.";
+  else if (staff.disabledAt) closed = `${staffName} دیگر در کلینیک فعال نیست و این گفت‌وگو بسته شده است.`;
+  else if (patient.disabledAt) closed = "حساب این بیمار غیرفعال است.";
+  else if (kind === "doctor" && !db.cases.some((c) => c.patientId === patient.id && c.doctorIds.includes(peer))) closed = `${staffName} دیگر در تیم درمان این بیمار نیست و این گفت‌وگو بسته شده است.`;
+  else if (!participant) closed = "شما این گفت‌وگو را فقط می‌بینید.";
+
+  const key = threadKey(patient.id, peer);
+  const messages = db.messages.filter(inThread(patient.id, peer));
+  const last = messages[messages.length - 1];
+  const readAt = db.reads[`${actor.id}|${key}`] ?? "";
+  return {
+    key,
+    patientId: patient.id,
+    peer,
+    kind,
+    title: isPatient ? staffName : isStaffSide ? displayName(patient) : staffName,
+    subtitle: isPatient ? (kind === "consultant" ? "مشاور شما" : staffRole) : isStaffSide ? "بیمار" : `${staffRole}، گفت‌وگو با ${displayName(patient)}`,
+    counterpartId: isPatient ? staff?.id : isStaffSide ? patient.id : undefined,
+    participant,
+    canWrite: participant && !closed,
+    closed,
+    visibleTo: kind === "consultant" ? "مدیر کلینیک نیز می‌تواند این گفت‌وگو را ببیند." : "مشاور بیمار و مدیر کلینیک نیز می‌توانند این گفت‌وگو را ببینند.",
+    last: last && { text: last.text || "فایل پیوست", at: last.at, mine: last.senderId === actor.id },
+    unread: participant ? messages.filter((m) => m.senderId !== actor.id && m.at > readAt).length : 0,
+  };
+}
+
+function threadsFor(db: Db, actor: User, patientId?: string): Thread[] {
+  let patients: User[];
+  if (actor.role === "patient") patients = [actor];
+  else if (patientId) patients = db.users.filter((u) => u.id === patientId && u.role === "patient");
+  else if (actor.role === "admin") patients = [];
+  else patients = db.users.filter((u) => u.role === "patient" && canAccess(db, actor, u.id));
+  const threads = patients.flatMap((p) => peersOf(db, p).map((peer) => describeThread(db, actor, p, peer))).filter((t): t is Thread => !!t);
+  // across all patients a staff member sees only their own conversations; the rest are reached from a patient's file
+  const shown = patientId || actor.role === "patient" ? threads : threads.filter((t) => t.participant);
+  // a person's own conversations come first, then the most recent
+  return shown.sort((a, b) => Number(b.participant) - Number(a.participant) || (b.last?.at ?? "").localeCompare(a.last?.at ?? "") || a.title.localeCompare(b.title, "fa"));
+}
+
+/** The signed-in person's conversations; with a patient given, every conversation of that patient they may see. */
+export async function listThreads(patientId?: string): Promise<Thread[]> {
+  const db = read();
+  return threadsFor(db, me(db), patientId);
+}
+
+/** Number of messages waiting for the signed-in person. */
+export async function countUnread(): Promise<number> {
+  const db = read();
+  const actor = db.users.find((u) => u.id === db.sessionUserId);
+  if (!actor || actor.disabledAt || actor.role === "admin") return 0;
+  return threadsFor(db, actor).reduce((sum, t) => sum + t.unread, 0);
+}
+
+function openThread(db: Db, patientId: string, peer: string): { actor: User; thread: Thread } {
+  const actor = me(db);
+  const patient = db.users.find((u) => u.id === patientId && u.role === "patient");
+  const thread = patient && describeThread(db, actor, patient, peer);
+  if (!thread) throw new ApiError("این گفت‌وگو در دسترس شما نیست.");
+  return { actor, thread };
+}
+
+export async function getThread(patientId: string, peer: string): Promise<{ thread: Thread; messages: ChatMessage[] }> {
+  const db = read();
+  const { actor, thread } = openThread(db, patientId, peer);
+  const messages = db.messages.filter(inThread(patientId, peer)).map((m): ChatMessage => {
+    const sender = db.users.find((u) => u.id === m.senderId);
+    return { ...m, sender: displayName(sender), senderRole: sender?.role ?? "patient", mine: m.senderId === actor.id, fromPatient: m.senderId === patientId, file: m.fileId ? (db.files.find((f) => f.id === m.fileId) ?? null) : undefined };
+  });
+  return { thread, messages };
+}
+
+/** Remember that the signed-in person has seen the conversation up to now. */
+export async function markThreadRead(patientId: string, peer: string): Promise<void> {
+  const db = read();
+  const { actor, thread } = openThread(db, patientId, peer);
+  if (!thread.participant || thread.unread === 0) return;
+  db.reads[`${actor.id}|${thread.key}`] = new Date().toISOString();
+  write(db);
+}
+
+/** Send a text, a file, or both. A file sent here is also kept in the patient's documents. */
+export async function sendMessage(patientId: string, peer: string, input: { text: string; file?: File | null }): Promise<Message> {
+  const db = read();
+  const { actor, thread } = openThread(db, patientId, peer);
+  if (!thread.canWrite) throw new ApiError(thread.closed ?? "در این گفت‌وگو نمی‌توانید پیام بفرستید.");
+  const text = input.text.trim();
+  const file = input.file ?? null;
+  if (!text && !file) throw new ApiError("پیام خالی است.");
+  if (text.length > MAX_MESSAGE_LENGTH) throw new ApiError(`پیام بلندتر از ${toFa(MAX_MESSAGE_LENGTH)} نویسه است. آن را کوتاه‌تر کنید یا در چند پیام بفرستید.`);
+  let meta: MediaFile | undefined;
+  if (file) {
+    if (file.size > MAX_FILE_BYTES) throw new ApiError(`حجم «${file.name}» بیشتر از ۱۰ مگابایت است.`);
+    if (file.size === 0) throw new ApiError(`فایل «${file.name}» خالی است.`);
+    const mime = file.type || "application/octet-stream";
+    meta = { id: newId(), patientId, name: file.name, mime, size: file.size, kind: mime.startsWith("image/") ? "photo" : "document", uploadedAt: new Date().toISOString(), uploadedBy: displayName(actor) };
+    try {
+      await putBlob(meta.id, file);
+    } catch {
+      throw new ApiError("ذخیرهٔ فایل در این مرورگر انجام نشد.");
+    }
+  }
+  // read again: other writes may have happened while the file was being stored
+  const fresh = read();
+  const message: Message = { id: newId(), patientId, peer, senderId: actor.id, text, fileId: meta?.id, at: new Date().toISOString() };
+  fresh.messages.push(message);
+  fresh.reads[`${actor.id}|${thread.key}`] = message.at;
+  if (meta) {
+    fresh.files.push(meta);
+    record(fresh, actor, `فایل «${meta.name}» را در گفت‌وگو فرستاد`, patientId);
+  }
+  write(fresh);
+  return message;
 }
 
 /* ------------------------------------------------------------------ */

@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Images, Phone, Upload } from "lucide-react";
+import Link from "next/link";
+import { Images, MessageCircle, Phone, Upload } from "lucide-react";
 import ToothChart, { ChartLegend, type ChartView } from "@/components/ToothChart";
 import Segmented from "@/components/Segmented";
 import { FileGrid } from "@/components/records";
@@ -26,7 +27,7 @@ const DENTITIONS = [
 export const defaultDentition = (p: User): Dentition => (p.birthDate && ageFromIso(p.birthDate) < 6 ? "primary" : "permanent");
 
 /** Who the patient is, with their number to call. */
-export function PatientHeader({ patient }: { patient: User }) {
+export function PatientHeader({ patient, messagesHref }: { patient: User; messagesHref?: string }) {
   const age = patient.birthDate ? ageFromIso(patient.birthDate) : null;
   return (
     <section className="card flex flex-wrap items-center gap-x-5 gap-y-4 p-5 sm:p-6">
@@ -45,10 +46,18 @@ export function PatientHeader({ patient }: { patient: User }) {
           )}
         </p>
       </div>
-      <a href={`tel:${patient.mobile}`} dir="ltr" className="btn mr-auto border border-line bg-white !py-2.5 text-sm hover:border-brand-300 hover:text-brand-600">
-        <Phone size={16} />
-        {formatMobile(patient.mobile)}
-      </a>
+      <div className="mr-auto flex flex-wrap items-center gap-2">
+        {messagesHref && (
+          <Link href={messagesHref} className="btn border border-line bg-white !py-2.5 text-sm hover:border-brand-300 hover:text-brand-600">
+            <MessageCircle size={16} />
+            پیام‌ها
+          </Link>
+        )}
+        <a href={`tel:${patient.mobile}`} dir="ltr" className="btn border border-line bg-white !py-2.5 text-sm hover:border-brand-300 hover:text-brand-600">
+          <Phone size={16} />
+          {formatMobile(patient.mobile)}
+        </a>
+      </div>
     </section>
   );
 }

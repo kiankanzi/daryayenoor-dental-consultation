@@ -144,7 +144,7 @@ export function AppointmentList({ appointments, doctors, cases, patients, onCanc
 }
 
 /** Loads a stored file and hands back a temporary address for it. */
-function useObjectUrl(fileId: string, enabled: boolean): string | null {
+export function useObjectUrl(fileId: string, enabled: boolean): string | null {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     if (!enabled) return;
@@ -163,7 +163,7 @@ function useObjectUrl(fileId: string, enabled: boolean): string | null {
   return url;
 }
 
-async function openFile(f: MediaFile) {
+export async function openFile(f: MediaFile) {
   const blob = await getFileBlob(f.id);
   if (!blob) return;
   const url = URL.createObjectURL(new Blob([blob], { type: f.mime }));

@@ -81,7 +81,7 @@ function Workspace() {
         <ArrowRight size={16} />
         بیماران
       </Link>
-      <PatientHeader patient={patient} />
+      <PatientHeader patient={patient} messagesHref={`/doctor/messages?p=${patient.id}`} />
       <Segmented label="بخش‌های پروندهٔ بیمار" options={TABS} value={tab} onChange={setTab} className="sm:inline-grid sm:min-w-[30rem]" />
 
       <section key={tab} className="card fade p-5 sm:p-7" style={{ "--i": 2 } as CSSProperties}>

@@ -70,6 +70,23 @@ Everything runs as a **static demo** (no server).
   once filled in; and a button that clears all demo data in this browser.
 - Activity: who did what and for which patient, newest first, searchable. The latest 500 entries are kept.
 
+**Messages** (patient `/messages`, consultant `/consultant/messages`, doctor `/doctor/messages`):
+
+- A patient has one conversation with their consultant, from the moment a consultant takes them on, and
+  one with each doctor they have an appointment with. If the patient moves to another consultant, the
+  conversation and its history move too.
+- Text and one file per message (any type, up to 10 MB). A file sent in a conversation is also kept in the
+  patient's documents. Enter sends on a computer; on a phone it starts a new line.
+- The menu shows the number of unread messages; opening a conversation marks it read.
+- Who can see what: the two people in a conversation write in it. The patient's consultant can read the
+  patient's conversations with doctors, and an admin can read all of a patient's conversations, both
+  from the "پیام‌ها" button in the patient's file. Each conversation says so at the top. A doctor sees
+  only their own conversations.
+- A conversation closes for writing when the staff member is deactivated or the doctor leaves the care
+  team; the history stays readable.
+- In the demo, messages are stored in the browser, so "the other side" is the same browser after logging
+  in as the other person. Screens refresh every few seconds, as they will against the real server.
+
 **Referral rule.** A referred colleague joins the case, and gets access to the patient's file, only after
 both the colleague and the patient accept. In the beta the patient's consultant answers for the patient.
 
@@ -90,7 +107,7 @@ own data; a consultant reaches only patients they accepted; a doctor only patien
 on; opening cases, booking and payments belong to the consultant (or an admin); a plan to the case's lead
 doctor; people, prices, clinic details and the activity list to the admin, who can open any patient.
 
-Not built yet: chat, video calls and recordings, rescheduling, closing a case, patient self-service,
+Not built yet: video calls and recordings, rescheduling, closing a case, patient self-service,
 a mixed (child and adult teeth) chart, and the real server.
 
 ## Run locally
@@ -123,17 +140,18 @@ In the repository settings, set **Pages → Build and deployment → Source** to
 | `src/lib/tooth-states.ts` | Tooth states, record layers, sample records |
 | `src/lib/chart-geometry.ts` | Layout and outlines for both chart views |
 | `src/components/ToothChart.tsx` | The interactive chart and tooth detail panel |
-| `src/lib/api.ts` | Demo data layer: login, people, queue, cases, appointments, working hours, referrals, treatment plans, chart records, files, payments, price list, clinic details, activity list, access rules |
+| `src/lib/api.ts` | Demo data layer: login, people, queue, cases, appointments, working hours, referrals, treatment plans, chart records, files, payments, price list, clinic details, activity list, messages, access rules |
 | `src/lib/treatments.ts` | Built-in treatments a plan can contain and how each is drawn on the chart |
 | `src/lib/files.ts` | Uploaded file contents (IndexedDB) |
 | `src/lib/case-meta.ts` | Fixed lists: complaint tags, call types, file kinds, slot length, size limit |
 | `src/lib/format.ts` | Persian digits, Jalali dates, toman, mobile and national ID validation |
 | `src/app/*` | Pages: login, onboarding, welcome |
-| `src/app/(app)/*` | Patient pages: home, chart, cases, documents, account |
-| `src/app/consultant/*` | Consultant pages: queue, patients, appointments, patient workspace |
-| `src/app/doctor/*` | Doctor pages: home, patients, patient file, appointments, working hours |
-| `src/app/admin/*` | Admin pages: overview, patients, patient file, staff, price list, settings, activity |
+| `src/app/(app)/*` | Patient pages: home, chart, cases, messages, documents, account |
+| `src/app/consultant/*` | Consultant pages: queue, patients, messages, appointments, patient workspace |
+| `src/app/doctor/*` | Doctor pages: home, patients, patient file, messages, appointments, working hours |
+| `src/app/admin/*` | Admin pages: overview, patients, patient file and its messages, staff, price list, settings, activity |
 | `src/components/admin/*` | Form for a person's details; activity list |
+| `src/components/chat/*` | Messages: conversation list, one conversation with its writing box, unread count |
 | `src/components/doctor/*` | The doctor's appointment rows and referral invitations |
 | `src/components/plan.tsx`, `referrals.tsx` | Treatment plan (view and editor) and referrals (list and form) |
 | `src/components/workspace.tsx` | Parts of a patient file shared by consultant and doctor: header, chart editor, documents |

@@ -7,12 +7,14 @@ import { LogOut } from "lucide-react";
 import { BetaTag, CLINIC_SHORT, Logo } from "@/components/Brand";
 import { useSession } from "@/components/SessionProvider";
 import { displayName, logout } from "@/lib/api";
+import { toFa } from "@/lib/format";
 
 /** `also` lists other addresses that belong to the same section of the menu */
 export type NavItem = readonly [href: string, label: string, icon: ComponentType<{ size?: number }>, also?: readonly string[]];
 
 /** The frame around every signed-in page: a side menu on wide screens, a tab bar on phones. */
-export default function Shell({ nav, subtitle, children }: { nav: readonly NavItem[]; subtitle: string; children: React.ReactNode }) {
+/** `badges` puts a count beside a menu entry, by its address: unread messages, for example. */
+export default function Shell({ nav, subtitle, badges = {}, children }: { nav: readonly NavItem[]; subtitle: string; badges?: Record<string, number>; children: React.ReactNode }) {
   const { user, setUser } = useSession();
   const router = useRouter();
   const path = (usePathname() ?? "").replace(/\/$/, "") || "/";
@@ -42,6 +44,12 @@ export default function Shell({ nav, subtitle, children }: { nav: readonly NavIt
             <Link key={href} href={href} aria-current={active === href ? "page" : undefined} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 font-semibold transition-colors ${active === href ? "bg-brand-50 text-brand-700" : "text-muted hover:bg-brand-50/60 hover:text-ink"}`}>
               <Icon size={20} />
               {label}
+              {badges[href] > 0 && (
+                <span className="mr-auto rounded-full bg-brand-600 px-2 py-0.5 text-xs font-bold text-white" data-badge>
+                  {toFa(badges[href])}
+                  <span className="sr-only"> مورد تازه</span>
+                </span>
+              )}
             </Link>
           ))}
         </nav>
@@ -80,7 +88,15 @@ export default function Shell({ nav, subtitle, children }: { nav: readonly NavIt
         {nav.map(([href, label, Icon]) => (
           <Link key={href} href={href} aria-current={active === href ? "page" : undefined} className={`relative flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors ${active === href ? "text-brand-600" : "text-faint"}`}>
             <span className={`absolute top-0 h-0.5 w-8 rounded-full bg-brand-600 transition-opacity duration-300 ${active === href ? "opacity-100" : "opacity-0"}`} />
-            <Icon size={21} />
+            <span className="relative">
+              <Icon size={21} />
+              {badges[href] > 0 && (
+                <span className="absolute -left-2.5 -top-1.5 min-w-[1.1rem] rounded-full bg-brand-600 px-1 text-center text-[10px] font-bold leading-[1.1rem] text-white ring-2 ring-white" data-badge>
+                  {toFa(badges[href])}
+                  <span className="sr-only"> مورد تازه</span>
+                </span>
+              )}
+            </span>
             {label}
           </Link>
         ))}

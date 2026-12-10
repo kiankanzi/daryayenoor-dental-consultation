@@ -1,20 +1,23 @@
 "use client";
 
-import { CalendarClock, Inbox, UsersRound } from "lucide-react";
+import { CalendarClock, Inbox, MessageCircle, UsersRound } from "lucide-react";
+import { useUnread } from "@/components/chat/useUnread";
 import Shell, { type NavItem } from "@/components/Shell";
 import { useArea } from "@/components/SessionProvider";
 
 const NAV: NavItem[] = [
   ["/consultant", "صف انتظار", Inbox],
   ["/consultant/patients", "بیماران من", UsersRound, ["/consultant/patient"]],
+  ["/consultant/messages", "پیام‌ها", MessageCircle],
   ["/consultant/appointments", "نوبت‌ها", CalendarClock],
 ];
 
 export default function ConsultantLayout({ children }: { children: React.ReactNode }) {
   const ready = useArea("consultant");
+  const unread = useUnread();
   if (!ready) return null;
   return (
-    <Shell nav={NAV} subtitle="پنل مشاور">
+    <Shell nav={NAV} subtitle="پنل مشاور" badges={{ "/consultant/messages": unread }}>
       {children}
     </Shell>
   );
