@@ -1,0 +1,135 @@
+// Tooth catalogue using FDI (ISO 3950) two-digit notation.
+// Permanent teeth: quadrants 1-4, positions 1-8. Primary teeth: quadrants 5-8, positions 1-5.
+// Dimensions are average anatomical values in millimetres and only drive the drawing.
+
+export type Dentition = "permanent" | "primary";
+export type Arch = "upper" | "lower";
+export type Side = "right" | "left"; // the patient's right / left
+export type ToothGroup = "incisor" | "canine" | "premolar" | "molar";
+export type Surface = "mesial" | "distal" | "buccal" | "lingual" | "occlusal";
+
+export interface Tooth {
+  fdi: number;
+  dentition: Dentition;
+  arch: Arch;
+  side: Side;
+  /** 1 = next to the midline, counting backwards */
+  pos: number;
+  group: ToothGroup;
+  /** short Persian name without arch/side */
+  name: string;
+  /** mesiodistal crown width */
+  width: number;
+  /** buccolingual crown depth */
+  depth: number;
+  crown: number;
+  root: number;
+  roots: 1 | 2 | 3;
+  /** roots usually fused (third molars) */
+  fused?: boolean;
+}
+
+type Row = [name: string, group: ToothGroup, width: number, depth: number, crown: number, root: number, roots: 1 | 2 | 3, fused?: boolean];
+
+const PERMANENT: Record<Arch, Row[]> = {
+  upper: [
+    ["پیشین میانی", "incisor", 8.5, 7, 10.5, 13, 1],
+    ["پیشین کناری", "incisor", 6.5, 6, 9, 13, 1],
+    ["نیش", "canine", 7.5, 8, 10, 17, 1],
+    ["آسیای کوچک اول", "premolar", 7, 9, 8.5, 14, 2],
+    ["آسیای کوچک دوم", "premolar", 7, 9, 8.5, 14, 1],
+    ["آسیای بزرگ اول", "molar", 10, 11, 7.5, 12.5, 3],
+    ["آسیای بزرگ دوم", "molar", 9, 11, 7, 11.5, 3],
+    ["آسیای بزرگ سوم (عقل)", "molar", 8.5, 10, 6.5, 11, 3, true],
+  ],
+  lower: [
+    ["پیشین میانی", "incisor", 5, 6, 9, 12.5, 1],
+    ["پیشین کناری", "incisor", 5.5, 6.5, 9.5, 14, 1],
+    ["نیش", "canine", 7, 7.5, 11, 16, 1],
+    ["آسیای کوچک اول", "premolar", 7, 7.5, 8.5, 14, 1],
+    ["آسیای کوچک دوم", "premolar", 7, 8, 8, 14.5, 1],
+    ["آسیای بزرگ اول", "molar", 11, 10.5, 7.5, 14, 2],
+    ["آسیای بزرگ دوم", "molar", 10.5, 10, 7, 13, 2],
+    ["آسیای بزرگ سوم (عقل)", "molar", 10, 9.5, 7, 11, 2, true],
+  ],
+};
+
+const PRIMARY: Record<Arch, Row[]> = {
+  upper: [
+    ["پیشین میانی شیری", "incisor", 6.5, 5, 6, 10, 1],
+    ["پیشین کناری شیری", "incisor", 5.1, 4.8, 5.6, 11.4, 1],
+    ["نیش شیری", "canine", 7, 7, 6.5, 13.5, 1],
+    ["آسیای اول شیری", "molar", 7.3, 8.5, 5.1, 10, 3],
+    ["آسیای دوم شیری", "molar", 8.2, 10, 5.7, 11.7, 3],
+  ],
+  lower: [
+    ["پیشین میانی شیری", "incisor", 4.2, 4, 5, 9, 1],
+    ["پیشین کناری شیری", "incisor", 4.1, 4, 5.2, 10, 1],
+    ["نیش شیری", "canine", 5, 4.8, 6, 11.5, 1],
+    ["آسیای اول شیری", "molar", 7.7, 7, 6, 9.8, 2],
+    ["آسیای دوم شیری", "molar", 9.9, 8.7, 5.5, 11.3, 2],
+  ],
+};
+
+function build(dentition: Dentition): Tooth[] {
+  const table = dentition === "permanent" ? PERMANENT : PRIMARY;
+  const base = dentition === "permanent" ? 0 : 4;
+  const quadrants: [number, Arch, Side][] = [
+    [1, "upper", "right"],
+    [2, "upper", "left"],
+    [3, "lower", "left"],
+    [4, "lower", "right"],
+  ];
+  const out: Tooth[] = [];
+  for (const [q, arch, side] of quadrants) {
+    table[arch].forEach(([name, group, width, depth, crown, root, roots, fused], i) => {
+      out.push({ fdi: (q + base) * 10 + i + 1, dentition, arch, side, pos: i + 1, group, name, width, depth, crown, root, roots, fused });
+    });
+  }
+  return out;
+}
+
+export const PERMANENT_TEETH = build("permanent");
+export const PRIMARY_TEETH = build("primary");
+export const ALL_TEETH = [...PERMANENT_TEETH, ...PRIMARY_TEETH];
+
+export function teethOf(dentition: Dentition): Tooth[] {
+  return dentition === "permanent" ? PERMANENT_TEETH : PRIMARY_TEETH;
+}
+
+export function toothByFdi(fdi: number): Tooth | undefined {
+  return ALL_TEETH.find((t) => t.fdi === fdi);
+}
+
+export function isAnterior(t: Tooth): boolean {
+  return t.group === "incisor" || t.group === "canine";
+}
+
+export function fullName(t: Tooth): string {
+  return `${t.name} ${t.arch === "upper" ? "بالا" : "پایین"}، سمت ${t.side === "right" ? "راست" : "چپ"}`;
+}
+
+export const GROUP_LABEL: Record<ToothGroup, string> = {
+  incisor: "دندان پیشین (برنده)",
+  canine: "دندان نیش",
+  premolar: "آسیای کوچک (پرمولر)",
+  molar: "آسیای بزرگ (مولر)",
+};
+
+/** Surface names depend on where the tooth sits in the mouth. */
+export function surfaceLabel(t: Tooth, s: Surface): { name: string; hint: string } {
+  switch (s) {
+    case "mesial":
+      return { name: "مزیال", hint: "سطح رو به خط میانی صورت" };
+    case "distal":
+      return { name: "دیستال", hint: "سطح رو به انتهای فک" };
+    case "buccal":
+      return isAnterior(t) ? { name: "لبیال", hint: "سطح رو به لب" } : { name: "باکال", hint: "سطح رو به گونه" };
+    case "lingual":
+      return t.arch === "upper" ? { name: "پالاتال", hint: "سطح رو به کام" } : { name: "لینگوال", hint: "سطح رو به زبان" };
+    case "occlusal":
+      return isAnterior(t) ? { name: "اینسایزال", hint: "لبهٔ برنده" } : { name: "اکلوزال", hint: "سطح جونده" };
+  }
+}
+
+export const SURFACES: Surface[] = ["mesial", "distal", "buccal", "lingual", "occlusal"];
