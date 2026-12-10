@@ -66,13 +66,13 @@ export default function OnboardingPage() {
     ) : null;
 
   return (
-    <div className="min-h-screen bg-plum-50 px-5 py-8 sm:py-14">
-      <div className="mx-auto max-w-xl">
+    <div className="min-h-screen px-5 py-8 sm:py-14">
+      <div className="page-in mx-auto max-w-xl">
         <div className="flex items-center gap-3">
           <Logo size={44} />
           <p className="font-bold">{CLINIC_NAME}</p>
         </div>
-        <form onSubmit={submit} noValidate className="mt-6 rounded-3xl bg-white p-6 sm:p-9">
+        <form onSubmit={submit} noValidate className="card mt-6 p-6 sm:p-9">
           <h1 className="text-2xl font-extrabold">اطلاعات پایه</h1>
           <p className="mt-2 text-muted">مشاور و دندانپزشک برای تشکیل پرونده به این اطلاعات نیاز دارند.</p>
 
@@ -133,7 +133,7 @@ export default function OnboardingPage() {
                   ["male", "مرد"],
                 ] as const
               ).map(([value, label]) => (
-                <label key={value} className={`cursor-pointer rounded-[0.875rem] border-[1.5px] px-4 py-3 text-center font-semibold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-plum-600 ${gender === value ? "border-plum-600 bg-plum-50 text-plum-600" : "border-line text-muted hover:border-plum-300"}`}>
+                <label key={value} className={`cursor-pointer rounded-[0.875rem] border-[1.5px] px-4 py-3 text-center font-semibold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-600 ${gender === value ? "border-brand-600 bg-brand-50 text-brand-600" : "border-line text-muted hover:border-brand-300"}`}>
                   <input type="radio" name="gender" value={value} checked={gender === value} onChange={() => setGender(value)} className="sr-only" />
                   {label}
                 </label>

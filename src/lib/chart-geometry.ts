@@ -300,7 +300,7 @@ export interface FrontalLayout {
 
 export function layoutFrontal(dentition: Dentition): FrontalLayout {
   const teeth = teethOf(dentition);
-  const scale = dentition === "permanent" ? 5 : 8.4;
+  const scale = dentition === "permanent" ? 5 : 6.6;
   const between = 1.4; // contact gap between neighbours
   const bite = 7; // half the gap between upper and lower biting edges
   const label = 24;

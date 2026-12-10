@@ -62,9 +62,9 @@ export const CATEGORY_LABEL: Record<StateCategory, string> = {
 export type Layer = "reported" | "existing" | "proposed" | "completed" | "referral";
 
 export const LAYERS: { id: Layer; label: string; hint: string; color: string }[] = [
-  { id: "reported", label: "گزارش بیمار", hint: "آنچه بیمار یا مشاور به‌عنوان مشکل ثبت کرده است", color: "#C9A24D" },
-  { id: "existing", label: "وضعیت موجود", hint: "یافته‌های تأییدشده توسط دندانپزشک", color: "#2A0F33" },
-  { id: "proposed", label: "درمان پیشنهادی", hint: "مواردی که در طرح درمان پیشنهاد شده است", color: "#702080" },
+  { id: "reported", label: "گزارش بیمار", hint: "آنچه بیمار یا مشاور به‌عنوان مشکل ثبت کرده است", color: "#C98A1B" },
+  { id: "existing", label: "وضعیت موجود", hint: "یافته‌های تأییدشده توسط دندانپزشک", color: "#1E1B2E" },
+  { id: "proposed", label: "درمان پیشنهادی", hint: "مواردی که در طرح درمان پیشنهاد شده است", color: "#6B4FBB" },
   { id: "completed", label: "درمان انجام‌شده", hint: "درمان‌های پیشنهادی که انجام شده‌اند", color: "#2E8B57" },
   { id: "referral", label: "ارجاع برای بررسی", hint: "دندان‌هایی که پزشک برای نظر همکار مشخص کرده است", color: "#D9488B" },
 ];

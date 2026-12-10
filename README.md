@@ -12,9 +12,10 @@ First slice, running as a **static demo** (no server):
 - Login with mobile number and a one-time code. The demo shows the code on screen instead of sending an SMS.
 - Basic details form: name, last name, Jalali birth date, gender, optional national ID (checksum validated).
 - Confirmation that a consultant will call within 30 minutes, with a live countdown on the home page.
-- Patient home page: process steps, interactive tooth chart, and empty panels for cases, next appointment,
-  treatment plans, media and documents, messages, payments and account details.
-- Tooth chart: top-down and frontal views, permanent (32) and primary (20) teeth, FDI numbering,
+- Signed-in area with a side menu (tab bar on phones) and separate pages: overview with the consultant
+  countdown and process steps, tooth chart, cases (cases, appointments, treatment plans, messages),
+  documents, and account (details and payments). Sections without data show what will appear there.
+- Tooth chart: switchable top-down and frontal views, permanent (32) and primary (20) teeth, FDI numbering,
   five selectable surfaces per tooth, 28 tooth states and five record layers. A "sample" switch shows a filled chart.
 
 Demo data is stored in the browser's `localStorage`, so each browser has its own data and roles cannot
@@ -55,4 +56,6 @@ In the repository settings, set **Pages → Build and deployment → Source** to
 | `src/components/ToothChart.tsx` | The interactive chart and tooth detail panel |
 | `src/lib/api.ts` | Demo data layer (login code, profile, session) |
 | `src/lib/format.ts` | Persian digits, Jalali dates, toman, mobile and national ID validation |
-| `src/app/*` | Pages: login, onboarding, welcome, home |
+| `src/app/*` | Pages: login, onboarding, welcome |
+| `src/app/(app)/*` | Signed-in pages and their shared menu: home, chart, cases, documents, account |
+| `src/components/ui.tsx`, `Segmented.tsx` | Shared interface pieces |

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, OTP_LENGTH, requestOtp, verifyOtp } from "@/lib/api";
 import { formatMobile, toEn, toFa } from "@/lib/format";
@@ -21,6 +21,9 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [resendIn, setResendIn] = useState(0);
   const codeRef = useRef<HTMLInputElement>(null);
+  const [focused, setFocused] = useState(false);
+  // counts failed checks so the code boxes shake again on every wrong attempt
+  const [shakes, setShakes] = useState(0);
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -58,12 +61,16 @@ export default function LoginPage() {
       router.replace(user.profileCompletedAt ? "/home" : "/onboarding");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "ورود انجام نشد. دوباره تلاش کنید.");
+      setShakes((n) => n + 1);
+      setCode("");
       setBusy(false);
+      requestAnimationFrame(() => codeRef.current?.focus());
     }
   }
 
   function onCodeChange(raw: string) {
     const v = toEn(raw).replace(/\D/g, "").slice(0, OTP_LENGTH);
+    if (v) setError(null);
     setCode(v);
     if (v.length === OTP_LENGTH && !busy) verify(v);
   }
@@ -80,42 +87,40 @@ export default function LoginPage() {
   if (!ready) return null;
 
   return (
-    <div className="grid min-h-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    <div className="grid min-h-screen grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:grid-rows-1">
       {/* brand side */}
-      <aside className="relative overflow-hidden bg-plum-800 px-6 py-8 text-white sm:px-10 lg:flex lg:flex-col lg:px-14 lg:py-12">
-        <ArchDrawing className="pointer-events-none absolute -left-24 top-1/2 hidden h-[125%] -translate-y-1/2 text-gold-300/15 lg:block" />
+      <aside className="relative overflow-hidden bg-brand-50 px-6 py-7 sm:px-10 lg:flex lg:flex-col lg:px-14 lg:py-12">
+        <ArchDrawing className="pointer-events-none absolute -left-44 top-1/2 hidden h-[94%] -translate-y-1/2 text-brand-200 lg:block" />
         <div className="relative flex items-center gap-3">
-          <span className="grid h-14 w-16 place-items-center rounded-2xl bg-white">
-            <Logo size={48} />
-          </span>
+          <Logo size={48} />
           <div>
             <p className="text-lg font-bold leading-7">{CLINIC_NAME}</p>
-            <a href={`https://${CLINIC_SITE}`} target="_blank" rel="noreferrer" dir="ltr" className="text-sm text-plum-200 underline-offset-4 hover:underline">
+            <a href={`https://${CLINIC_SITE}`} target="_blank" rel="noreferrer" dir="ltr" className="text-sm text-muted underline-offset-4 hover:text-brand-600 hover:underline">
               {CLINIC_SITE}
             </a>
           </div>
+          <span className="mr-auto">
+            <BetaTag />
+          </span>
         </div>
-        <div className="relative mt-8 max-w-md lg:my-auto">
-          <h1 className="text-3xl font-extrabold leading-[1.5] lg:text-[2.6rem] lg:leading-[1.45]">مشاورهٔ دندانپزشکی، بدون مراجعه به کلینیک</h1>
-          <ol className="mt-6 hidden space-y-4 lg:block">
+        <div className="relative mt-6 max-w-md lg:my-auto lg:max-w-sm">
+          <h1 className="rise text-2xl font-extrabold leading-[1.6] lg:text-[2.25rem] lg:leading-[1.55]">مشاورهٔ دندانپزشکی، بدون مراجعه به کلینیک</h1>
+          <ol className="mt-8 hidden space-y-5 lg:block">
             {STEPS.map((s, i) => (
-              <li key={i} className="flex gap-4">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-gold-300/60 text-sm font-bold text-gold-300">{toFa(i + 1)}</span>
-                <span className="leading-8 text-plum-100">{s}</span>
+              <li key={i} className="rise flex gap-4" style={{ "--i": i + 2 } as CSSProperties}>
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-sm font-bold text-brand-600 shadow-sm ring-1 ring-brand-100">{toFa(i + 1)}</span>
+                <span className="leading-8 text-muted">{s}</span>
               </li>
             ))}
           </ol>
         </div>
-        <div className="relative mt-6 hidden lg:block">
-          <BetaTag onDark />
-        </div>
       </aside>
 
       {/* form side */}
-      <main className="flex items-start justify-center px-6 py-10 sm:px-10 lg:items-center">
+      <main className="flex items-start justify-center bg-white px-6 py-10 sm:px-10 lg:items-center">
         <div className="w-full max-w-sm">
           {!mobile ? (
-            <form onSubmit={submitMobile} noValidate>
+            <form key="mobile" onSubmit={submitMobile} noValidate className="rise">
               <h2 className="text-2xl font-extrabold">ورود یا ثبت‌نام</h2>
               <p className="mt-2 text-muted">شماره موبایل خود را وارد کنید تا کد تأیید برایتان پیامک شود.</p>
               <label htmlFor="mobile" className="mt-7 block text-sm font-semibold">
@@ -146,7 +151,7 @@ export default function LoginPage() {
               <p className="mt-6 text-sm leading-7 text-muted">اگر قبلاً ثبت‌نام کرده‌اید، با همین شماره وارد پروندهٔ خود می‌شوید.</p>
             </form>
           ) : (
-            <form onSubmit={submitCode} noValidate>
+            <form key="code" onSubmit={submitCode} noValidate className="rise">
               <h2 className="text-2xl font-extrabold">کد تأیید را وارد کنید</h2>
               <p className="mt-2 text-muted">
                 کد {toFa(OTP_LENGTH)} رقمی به شمارهٔ{" "}
@@ -157,11 +162,11 @@ export default function LoginPage() {
               </p>
 
               {demoCode && (
-                <div className="mt-5 rounded-2xl border border-gold-300 bg-gold-100 p-4" role="status">
-                  <p className="text-xs font-semibold text-gold-600">پیامک شبیه‌سازی‌شده</p>
+                <div className="mt-5 rise rounded-2xl bg-note p-4" role="status">
+                  <p className="text-xs font-semibold text-note-ink">پیامک شبیه‌سازی‌شده</p>
                   <p className="mt-1 text-ink">
                     دریای نور: کد ورود شما{" "}
-                    <button type="button" className="rounded-md bg-white px-2 py-0.5 font-bold tracking-widest text-plum-600" onClick={() => onCodeChange(demoCode)} title="وارد کردن کد">
+                    <button type="button" className="rounded-md bg-white px-2 py-0.5 font-bold tracking-widest text-brand-600" onClick={() => onCodeChange(demoCode)} title="وارد کردن کد">
                       {toFa(demoCode)}
                     </button>
                   </p>
@@ -172,19 +177,36 @@ export default function LoginPage() {
               <label htmlFor="code" className="mt-6 block text-sm font-semibold">
                 کد تأیید
               </label>
-              <input
-                id="code"
-                ref={codeRef}
-                className="field mt-2 text-center text-2xl font-bold tracking-[0.5em]"
-                dir="ltr"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={OTP_LENGTH}
-                value={toFa(code)}
-                onChange={(e) => onCodeChange(e.target.value)}
-                aria-invalid={!!error}
-                aria-describedby={error ? "login-error" : undefined}
-              />
+              <div key={shakes} className={`relative mt-2 ${shakes ? "shake" : ""}`} dir="ltr">
+                <div className="grid grid-cols-5 gap-2.5" aria-hidden="true">
+                  {Array.from({ length: OTP_LENGTH }, (_, i) => {
+                    const active = focused && i === Math.min(code.length, OTP_LENGTH - 1);
+                    return (
+                      <span key={i} className={`grid h-14 place-items-center rounded-2xl border-[1.5px] bg-white text-2xl font-bold transition-[border-color,box-shadow] duration-200 ${error ? "border-danger" : active ? "border-brand-600 shadow-[0_0_0_4px_var(--color-brand-100)]" : code[i] ? "border-brand-300" : "border-line"}`}>
+                        {code[i] && (
+                          <span key={code[i] + i} className="pop">
+                            {toFa(code[i])}
+                          </span>
+                        )}
+                      </span>
+                    );
+                  })}
+                </div>
+                <input
+                  id="code"
+                  ref={codeRef}
+                  className="absolute inset-0 h-full w-full cursor-text opacity-0"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={OTP_LENGTH}
+                  value={code}
+                  onChange={(e) => onCodeChange(e.target.value)}
+                  onFocus={() => setFocused(true)}
+                  onBlur={() => setFocused(false)}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? "login-error" : undefined}
+                />
+              </div>
               {error && (
                 <p id="login-error" role="alert" className="mt-2 text-sm text-danger">
                   {error}
@@ -211,9 +233,6 @@ export default function LoginPage() {
               </div>
             </form>
           )}
-          <div className="mt-10 lg:hidden">
-            <BetaTag />
-          </div>
         </div>
       </main>
     </div>
