@@ -24,21 +24,23 @@ export function PageHeader({ title, text, children }: { title: string; text?: st
 }
 
 /** What a section looks like before it has any content: what will appear here and who adds it. */
-export function EmptyState({ icon: IconC, title, text }: { icon: Icon; title: string; text: string }) {
+/** `compact` is for an empty section inside a dashboard that has other content below it. */
+export function EmptyState({ icon: IconC, title, text, compact }: { icon: Icon; title: string; text: string; compact?: boolean }) {
   return (
-    <div className="fade flex flex-col items-center px-4 py-12 text-center sm:py-16">
-      <span className="grid h-16 w-16 place-items-center rounded-full bg-brand-50 text-brand-500 ring-8 ring-brand-50/50">
-        <IconC size={26} />
+    <div className={`fade flex flex-col items-center px-4 text-center ${compact ? "py-6" : "py-12 sm:py-16"}`}>
+      <span className={`grid place-items-center rounded-full bg-brand-50 text-brand-500 ${compact ? "h-12 w-12 ring-4 ring-brand-50/50" : "h-16 w-16 ring-8 ring-brand-50/50"}`}>
+        <IconC size={compact ? 20 : 26} />
       </span>
-      <p className="mt-5 text-lg font-bold">{title}</p>
+      <p className={`font-bold ${compact ? "mt-3 text-base" : "mt-5 text-lg"}`}>{title}</p>
       <p className="mt-1 max-w-sm text-sm leading-7 text-muted">{text}</p>
     </div>
   );
 }
 
-export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+/** `name` is what a screen reader announces when the visible label alone would be ambiguous, as in a list of rows. */
+export function Switch({ checked, onChange, label, name }: { checked: boolean; onChange: (v: boolean) => void; label: string; name?: string }) {
   return (
-    <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className="group flex items-center gap-2.5 text-sm font-semibold text-muted hover:text-ink">
+    <button type="button" role="switch" aria-checked={checked} aria-label={name} onClick={() => onChange(!checked)} className="group flex items-center gap-2.5 text-sm font-semibold text-muted hover:text-ink">
       <span className={`relative h-6 w-10 rounded-full transition-colors duration-300 ${checked ? "bg-brand-600" : "bg-line"}`}>
         <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-[inset-inline-start] duration-300 ease-(--ease-out) ${checked ? "start-[1.125rem]" : "start-0.5"}`} />
       </span>

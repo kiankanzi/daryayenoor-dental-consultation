@@ -1,77 +1,119 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { CalendarClock, Check, ChevronLeft, FolderOpen, Images } from "lucide-react";
+import { CalendarClock, Check, ChevronLeft, ClipboardList, FolderOpen, Images, MessageCircle, Phone, Video, Wallet } from "lucide-react";
+import ActivityList from "@/components/admin/ActivityList";
+import { useNow } from "@/components/appointments";
+import { usePolling, useUnread } from "@/components/chat/useUnread";
 import { useSession } from "@/components/SessionProvider";
 import { ToothIcon } from "@/components/ui";
-import { CONSULTANT_PROMISE_MINUTES, displayName, getPerson, getToothMarks, listAppointments, listCases, listDoctors, listFiles, listPlans, upcoming, type Appointment, type Case, type User } from "@/lib/api";
-import { formatDateTime, toFa } from "@/lib/format";
+import { CONSULTANT_PROMISE_MINUTES, appointmentPhase, displayName, getPerson, getToothMarks, listAppointments, listCases, listDoctors, listFiles, listPayments, listPlans, listTimeline, upcoming, type Activity, type Appointment, type Case, type Payment, type TreatmentPlan, type User } from "@/lib/api";
+import { CALL_OPENS_MINUTES_BEFORE } from "@/lib/case-meta";
+import { formatDateTime, formatToman, toFa } from "@/lib/format";
 
 const PROCESS = ["ثبت‌نام", "تماس مشاور", "تشکیل پرونده", "رزرو نوبت", "مشاوره با پزشک", "طرح درمان"];
 
+interface Data {
+  consultant: User | null;
+  cases: Case[];
+  appointments: Appointment[];
+  doctors: User[];
+  plans: TreatmentPlan[];
+  payments: Payment[];
+  timeline: Activity[];
+  files: number;
+  marks: number;
+}
+
 export default function HomePage() {
   const { user } = useSession();
-  const [consultant, setConsultant] = useState<User | null>(null);
-  const [cases, setCases] = useState<Case[]>([]);
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [doctors, setDoctors] = useState<User[]>([]);
-  const [fileCount, setFileCount] = useState(0);
-  const [markCount, setMarkCount] = useState(0);
-  const [planCount, setPlanCount] = useState(0);
-  const [loaded, setLoaded] = useState(false);
+  const [data, setData] = useState<Data | null>(null);
+  const unread = useUnread();
+  const now = useNow();
 
-  useEffect(() => {
+  const load = useCallback(() => {
     if (!user) return;
-    (async () => {
-      const [c, a, d, f, m, plans, person] = await Promise.all([listCases(user.id), listAppointments(user.id), listDoctors(), listFiles(user.id), getToothMarks(user.id), listPlans(user.id), user.consultantId ? getPerson(user.consultantId) : null]);
-      setPlanCount(plans.length);
-      setCases(c);
-      setAppointments(a);
-      setDoctors(d);
-      setFileCount(f.length);
-      setMarkCount(m.length);
-      setConsultant(person);
-      setLoaded(true);
-    })();
+    Promise.all([listCases(user.id), listAppointments(user.id), listDoctors(), listFiles(user.id), getToothMarks(user.id), listPlans(user.id), listPayments(user.id), listTimeline(user.id), user.consultantId ? getPerson(user.consultantId) : null])
+      .then(([cases, appointments, doctors, files, marks, plans, payments, timeline, consultant]) => setData({ cases, appointments, doctors, plans, payments, timeline, consultant, files: files.length, marks: marks.length }))
+      .catch(() => {});
   }, [user]);
+  // the consultant works on the file while the patient is looking: the page keeps up
+  usePolling(load, 10);
 
-  if (!user || !loaded) return null;
+  if (!user || !data) return null;
+  const { consultant, cases, appointments, doctors, plans, payments, timeline } = data;
   const next = upcoming(appointments)[0];
+  const plan = plans[plans.length - 1];
   // where the patient is on the path: waiting for the call, case being opened, booking, the call,
   // waiting for the treatment plan, or everything done
   const called = appointments.some((a) => a.status === "completed");
-  const step = !user.consultantId ? 1 : cases.length === 0 ? 2 : planCount ? 6 : next ? 4 : called ? 5 : 3;
+  const step = !user.consultantId ? 1 : cases.length === 0 ? 2 : plans.length ? 6 : next ? 4 : called ? 5 : 3;
   const links = [
-    ["/chart", "نمودار دندان", markCount ? `${toFa(markCount)} مورد ثبت‌شده` : "هنوز اطلاعاتی ثبت نشده است", ToothIcon],
-    ["/cases", "پرونده‌ها", planCount ? "طرح درمان شما آماده است" : cases.length ? `${toFa(cases.length)} پرونده` : "پرونده‌ای باز نشده است", FolderOpen],
-    ["/documents", "تصاویر و مدارک", fileCount ? `${toFa(fileCount)} فایل` : "فایلی بارگذاری نشده است", Images],
+    ["/chart", "نمودار دندان", data.marks ? `${toFa(data.marks)} مورد ثبت‌شده` : "هنوز اطلاعاتی ثبت نشده است", ToothIcon],
+    ["/cases", "پرونده‌ها", cases.length ? `${toFa(cases.length)} پرونده` : "پرونده‌ای باز نشده است", FolderOpen],
+    ["/documents", "تصاویر و مدارک", data.files ? `${toFa(data.files)} فایل` : "فایلی بارگذاری نشده است", Images],
   ] as const;
+  const planTotal = plan?.items.reduce((sum, i) => sum + i.price, 0) ?? 0;
+  const paid = payments.reduce((sum, p) => sum + p.amount, 0);
 
   return (
     <>
       <header>
         <h1 className="text-2xl font-extrabold sm:text-[1.75rem]">سلام {user.firstName}</h1>
-        <p className="mt-1 text-muted">{consultant ? "پروندهٔ شما در دست مشاور کلینیک است." : "خوش آمدید. مشاور کلینیک به‌زودی با شما تماس می‌گیرد."}</p>
+        <p className="mt-1 text-muted">{!consultant ? "خوش آمدید. مشاور کلینیک به‌زودی با شما تماس می‌گیرد." : next ? "نوبت مشاورهٔ شما رزرو شده است." : plan ? "طرح درمان شما آماده است." : "پروندهٔ شما در دست مشاور کلینیک است."}</p>
       </header>
 
-      {next && (
-        <section className="card flex flex-wrap items-center gap-4 border-emerald-200 bg-emerald-50/60 p-5 sm:p-6" style={{ "--i": 1 } as CSSProperties}>
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white text-emerald-700 shadow-sm">
-            <CalendarClock size={22} />
-          </span>
-          <div>
-            <p className="text-sm font-semibold text-emerald-700">نوبت بعدی شما</p>
-            <p className="text-lg font-extrabold">{formatDateTime(next.start)}</p>
-            <p className="text-sm text-muted">
-              {displayName(doctors.find((d) => d.id === next.doctorId))}، {next.type === "video" ? "تماس تصویری" : "تماس صوتی"}
-            </p>
-          </div>
-        </section>
+      {next && <NextAppointment a={next} doctor={doctors.find((d) => d.id === next.doctorId)} now={now} />}
+
+      {!consultant ? (
+        <ConsultantCard user={user} />
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-2" style={{ "--i": 1 } as CSSProperties}>
+          <AssignedCard consultant={consultant} hasCase={cases.length > 0} unread={unread} />
+          {plan ? (
+            <Link href="/cases?tab=plans" className="card group flex flex-col p-6 transition-[box-shadow,border-color] duration-300 hover:border-brand-200 hover:shadow-(--shadow-lift)">
+              <p className="flex items-center gap-2 text-sm font-semibold text-brand-700">
+                <ClipboardList size={17} />
+                طرح درمان
+              </p>
+              <p className="mt-2 text-2xl font-extrabold tabular-nums">{formatToman(planTotal)}</p>
+              <p className="text-sm text-muted">
+                برآورد {toFa(plan.items.length)} درمان پیشنهادی
+                {plan.items.some((i) => i.status === "completed") && <>، {toFa(plan.items.filter((i) => i.status === "completed").length)} مورد انجام شده</>}
+              </p>
+              <p className="mt-auto flex items-center gap-1 pt-4 text-sm font-semibold text-brand-600">
+                دیدن طرح درمان
+                <ChevronLeft size={16} className="transition-transform group-hover:-translate-x-1" />
+              </p>
+            </Link>
+          ) : (
+            <div className="card flex flex-col justify-center p-6">
+              <p className="flex items-center gap-2 text-sm font-semibold text-brand-700">
+                <ClipboardList size={17} />
+                گام بعدی
+              </p>
+              <p className="mt-2 text-lg font-extrabold leading-8">{cases.length === 0 ? "تشکیل پرونده توسط مشاور" : next ? "مشاوره با پزشک" : called ? "دریافت طرح درمان از پزشک" : "هماهنگی نوبت مشاوره"}</p>
+              <p className="mt-1 text-sm leading-7 text-muted">{cases.length === 0 ? "مشاور در تماس تلفنی مشکل شما را می‌پرسد و آن را در پرونده ثبت می‌کند." : next ? "در زمان نوبت، از همین صفحه وارد اتاق تماس شوید." : called ? "پزشک پس از مشاوره، درمان‌های پیشنهادی و هزینهٔ تقریبی آن‌ها را برای شما می‌فرستد." : "مشاور برای شما از ساعات کاری پزشک نوبت می‌گیرد. اگر زمان خاصی در نظر دارید به او پیام دهید."}</p>
+            </div>
+          )}
+        </div>
       )}
 
-      {consultant ? <AssignedCard consultant={consultant} hasCase={cases.length > 0} /> : <ConsultantCard user={user} />}
       <ProcessCard current={step} />
+
+      {payments.length > 0 && (
+        <Link href="/cases?tab=payments" className="card flex flex-wrap items-center gap-4 p-5 transition-[box-shadow,border-color] duration-300 hover:border-brand-200 hover:shadow-(--shadow-lift)" style={{ "--i": 3 } as CSSProperties}>
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600">
+            <Wallet size={22} />
+          </span>
+          <span>
+            <span className="block font-bold">پرداخت‌های ثبت‌شده</span>
+            <span className="block text-sm text-muted">{toFa(payments.length)} پرداخت</span>
+          </span>
+          <span className="mr-auto text-lg font-extrabold tabular-nums text-brand-700">{formatToman(paid)}</span>
+        </Link>
+      )}
 
       <section className="grid gap-4 sm:grid-cols-3" style={{ "--i": 3 } as CSSProperties}>
         {links.map(([href, title, status, Icon]) => (
@@ -87,19 +129,75 @@ export default function HomePage() {
           </Link>
         ))}
       </section>
+
+      {timeline.length > 0 && (
+        <section className="card p-5 sm:p-7" style={{ "--i": 4 } as CSSProperties}>
+          <div className="flex items-center gap-3">
+            <h2 className="text-lg font-extrabold">آخرین رویدادهای پرونده</h2>
+            {timeline.length > 4 && (
+              <Link href="/cases?tab=history" className="mr-auto text-sm font-semibold text-brand-600">
+                همهٔ تاریخچه
+              </Link>
+            )}
+          </div>
+          <ActivityList items={timeline.slice(0, 4)} own />
+        </section>
+      )}
     </>
   );
 }
 
-function AssignedCard({ consultant, hasCase }: { consultant: User; hasCase: boolean }) {
+function NextAppointment({ a, doctor, now }: { a: Appointment; doctor: User | undefined; now: number }) {
+  const open = appointmentPhase(a, now) === "open";
+  const minutes = Math.round((new Date(a.start).getTime() - now) / 60_000);
+  const wait = minutes <= 0 ? "زمان نوبت فرا رسیده است" : minutes < 60 ? `${toFa(minutes)} دقیقهٔ دیگر` : minutes < 48 * 60 ? `حدود ${toFa(Math.round(minutes / 60))} ساعت دیگر` : `${toFa(Math.round(minutes / 1440))} روز دیگر`;
   return (
-    <section className="card flex flex-wrap items-center gap-5 bg-linear-to-bl from-brand-50 to-white p-6 sm:p-8" style={{ "--i": 1 } as CSSProperties}>
-      <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-white text-2xl font-bold text-brand-700 shadow-sm ring-1 ring-brand-100">{consultant.firstName?.[0]}</span>
-      <div>
-        <p className="text-sm font-semibold text-brand-700">مشاور شما</p>
-        <h2 className="text-xl font-extrabold leading-9">{displayName(consultant)}</h2>
-        <p className="mt-1 text-sm leading-7 text-muted">{hasCase ? "مشاور پروندهٔ شما را تشکیل داده است و پیگیر نوبت‌ها و مدارک شماست." : "مشاور پروندهٔ شما را پذیرفته است و پس از تماس، مشکل شما را ثبت می‌کند."}</p>
+    <section className="card flex flex-wrap items-center gap-x-4 gap-y-4 border-emerald-200 bg-emerald-50/60 p-5 sm:p-6" style={{ "--i": 1 } as CSSProperties}>
+      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white text-emerald-700 shadow-sm">
+        <CalendarClock size={22} />
+      </span>
+      <div className="min-w-0 flex-1 basis-56">
+        <p className="text-sm font-semibold text-emerald-700">
+          {open ? "اتاق تماس باز است" : "نوبت بعدی شما"}، {wait}
+        </p>
+        <p className="text-lg font-extrabold">{formatDateTime(a.start)}</p>
+        <p className="text-sm text-muted">
+          {displayName(doctor)}، {a.type === "video" ? "تماس تصویری" : "تماس صوتی"}
+        </p>
       </div>
+      {open ? (
+        <Link href={`/call?id=${a.id}`} className="btn w-full bg-emerald-600 text-white hover:bg-emerald-700 sm:w-auto">
+          {a.type === "video" ? <Video size={18} /> : <Phone size={18} />}
+          ورود به اتاق تماس
+        </Link>
+      ) : (
+        <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 sm:w-auto sm:flex-col sm:items-end">
+          <Link href="/cases?tab=appointments" className="text-sm font-semibold text-emerald-700 hover:underline">
+            تغییر زمان یا لغو
+          </Link>
+          <span className="text-xs text-muted">اتاق تماس {toFa(CALL_OPENS_MINUTES_BEFORE)} دقیقه پیش از نوبت باز می‌شود</span>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function AssignedCard({ consultant, hasCase, unread }: { consultant: User; hasCase: boolean; unread: number }) {
+  return (
+    <section className="card flex flex-col bg-linear-to-bl from-brand-50 to-white p-6">
+      <div className="flex items-center gap-4">
+        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white text-xl font-bold text-brand-700 shadow-sm ring-1 ring-brand-100">{consultant.firstName?.[0]}</span>
+        <div>
+          <p className="text-sm font-semibold text-brand-700">مشاور شما</p>
+          <h2 className="text-xl font-extrabold leading-8">{displayName(consultant)}</h2>
+        </div>
+      </div>
+      <p className="mt-3 text-sm leading-7 text-muted">{hasCase ? "مشاور پیگیر نوبت‌ها و مدارک شماست. هر پرسشی دارید برای او بنویسید." : "مشاور پروندهٔ شما را پذیرفته است و پس از تماس، مشکل شما را ثبت می‌کند."}</p>
+      <Link href="/messages" className="btn btn-primary mt-4 self-start !py-2.5 text-sm">
+        <MessageCircle size={17} />
+        پیام به مشاور
+        {unread > 0 && <span className="rounded-full bg-white px-2 text-xs font-bold text-brand-700">{toFa(unread)} تازه</span>}
+      </Link>
     </section>
   );
 }

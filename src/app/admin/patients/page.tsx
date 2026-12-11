@@ -50,7 +50,7 @@ export default function AdminPatientsPage() {
   }
   function toggle(p: User) {
     const off = !p.disabledAt;
-    if (off && !window.confirm(`${displayName(p)} دیگر نمی‌تواند وارد برنامه شود. پرونده و سوابق او باقی می‌ماند. ادامه می‌دهید؟`)) return;
+    if (off && !window.confirm(`${displayName(p)} دیگر نمی‌تواند وارد برنامه شود. پرونده و سوابق او باقی می‌ماند و نوبت‌های پیش روی او لغو می‌شود. ادامه می‌دهید؟`)) return;
     act(() => setUserActive(p.id, !off));
   }
 
@@ -127,7 +127,13 @@ export default function AdminPatientsPage() {
                           ) : (
                             <span className="whitespace-nowrap rounded-full bg-note px-2.5 py-1 text-xs font-semibold text-note-ink">{p.consultantId ? "بدون پرونده" : "در صف انتظار"}</span>
                           )}
-                          <select aria-label={`مشاور ${displayName(p)}`} className="field !w-auto min-w-44 flex-1 !py-2 text-sm sm:flex-none" value={p.consultantId ?? ""} onChange={(e) => e.target.value && act(() => assignConsultant(p.id, e.target.value))}>
+                          <select aria-label={`مشاور ${displayName(p)}`} className="field !w-auto min-w-44 flex-1 !py-2 text-sm sm:flex-none" value={p.consultantId ?? ""} onChange={(e) => {
+                            const to = consultants.find((c) => c.id === e.target.value);
+                            if (!to) return;
+                            // moving a patient is announced to both sides, so it is never done on a slip of the hand
+                            if (p.consultantId && !window.confirm(`${displayName(p)} از این پس با ${displayName(to)} کار می‌کند و هر دو از این تغییر باخبر می‌شوند. ادامه می‌دهید؟`)) return;
+                            act(() => assignConsultant(p.id, to.id));
+                          }}>
                             {!p.consultantId && <option value="">بدون مشاور</option>}
                             {consultants
                               .filter((c) => !c.disabledAt || c.id === p.consultantId)

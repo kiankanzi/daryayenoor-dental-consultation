@@ -13,9 +13,8 @@ import { JALALI_MONTHS, formatFileSize, formatTime, isoDay, jalaliParts, toFa } 
 export function dayLabel(iso: string): string {
   const d = new Date(iso);
   const today = new Date();
-  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
   if (isoDay(d) === isoDay(today)) return "امروز";
-  if (isoDay(d) === isoDay(yesterday)) return "دیروز";
+  if (isoDay(d) === isoDay(new Date(today.getTime() - 86_400_000))) return "دیروز";
   const j = jalaliParts(d);
   return `${toFa(j.jd)} ${JALALI_MONTHS[j.jm - 1]}${j.jy === jalaliParts(today).jy ? "" : ` ${toFa(j.jy)}`}`;
 }
@@ -178,7 +177,7 @@ function Composer({ patientId, peer, onSent }: { patientId: string; peer: string
     const chosen = e.target.files?.[0] ?? null;
     e.target.value = "";
     if (!chosen) return;
-    if (chosen.size > MAX_FILE_BYTES) return setError(`حجم «${chosen.name}» بیشتر از ۱۰ مگابایت است.`);
+    if (chosen.size > MAX_FILE_BYTES) return setError(`حجم «${chosen.name}» بیشتر از ${toFa(MAX_FILE_BYTES / 1024 / 1024)} مگابایت است.`);
     setError(null);
     setFile(chosen);
   }
@@ -215,6 +214,7 @@ function Composer({ patientId, peer, onSent }: { patientId: string; peer: string
           </button>
         </p>
       )}
+      {file && <p className="mb-2 px-1 text-xs leading-6 text-muted">فایل در بخش مدارک بیمار هم نگه داشته می‌شود و مشاور و پزشکان تیم درمان آن را می‌بینند.</p>}
       {error && (
         <p role="alert" className="mb-2 px-1 text-sm text-danger">
           {error}
@@ -222,7 +222,7 @@ function Composer({ patientId, peer, onSent }: { patientId: string; peer: string
       )}
       <div className="flex items-end gap-2">
         <input ref={picker} type="file" className="hidden" onChange={pick} />
-        <button type="button" onClick={() => picker.current?.click()} aria-label="پیوست فایل" title="پیوست فایل (تا ۱۰ مگابایت)" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted hover:bg-brand-50 hover:text-brand-600">
+        <button type="button" onClick={() => picker.current?.click()} aria-label="پیوست فایل" title={`پیوست فایل (تا ${toFa(MAX_FILE_BYTES / 1024 / 1024)} مگابایت)`} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted hover:bg-brand-50 hover:text-brand-600">
           <Paperclip size={20} />
         </button>
         <textarea

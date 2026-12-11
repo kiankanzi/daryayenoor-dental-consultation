@@ -53,7 +53,7 @@ export default function SettingsPage() {
         <form onSubmit={save} noValidate className="mt-4 grid gap-4 sm:grid-cols-2">
           <label className="block text-sm font-semibold">
             تلفن کلینیک
-            <input className="field mt-2 text-left" dir="ltr" name="phone" inputMode="tel" value={info.phone} onChange={set("phone")} placeholder="021-12345678" />
+            <input className="field mt-2 text-left" dir="ltr" name="phone" inputMode="tel" value={info.phone} onChange={set("phone")} placeholder="۰۲۱-۱۲۳۴۵۶۷۸" />
           </label>
           <label className="block text-sm font-semibold">
             شمارهٔ پروانهٔ کلینیک

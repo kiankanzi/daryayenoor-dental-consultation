@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "test:e2e": "node tests/e2e/run.js",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "jalaali-js": "^2.0.1",

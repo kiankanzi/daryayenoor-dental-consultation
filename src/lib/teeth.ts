@@ -93,8 +93,39 @@ export const PERMANENT_TEETH = build("permanent");
 export const PRIMARY_TEETH = build("primary");
 export const ALL_TEETH = [...PERMANENT_TEETH, ...PRIMARY_TEETH];
 
+/** What a chart shows: one of the two sets, or a child's mouth between them. */
+export type ChartDentition = Dentition | "mixed";
+
+/** Usual age, in years, at which each permanent tooth comes in (positions 1 to 8). */
+const ERUPTION_AGE: Record<Arch, number[]> = {
+  upper: [7, 8, 11, 10, 11, 6, 12, 18],
+  lower: [6, 7, 10, 10, 11, 6, 12, 18],
+};
+
+/**
+ * The teeth of a child who is between the two sets. Each of the first five places of a quadrant
+ * holds either the primary tooth or the permanent one that replaces it: the one that has records,
+ * and with no records the one usual at the child's age. The first and second permanent molars
+ * follow; wisdom teeth appear only when something is recorded on them.
+ */
+export function mixedTeeth(age: number, recorded: ReadonlySet<number> = new Set()): Tooth[] {
+  return PERMANENT_TEETH.flatMap((permanent) => {
+    if (permanent.pos === 8) return recorded.has(permanent.fdi) ? [permanent] : [];
+    if (permanent.pos > 5) return [permanent];
+    const primary = PRIMARY_TEETH.find((t) => t.arch === permanent.arch && t.side === permanent.side && t.pos === permanent.pos)!;
+    if (recorded.has(permanent.fdi)) return [permanent];
+    if (recorded.has(primary.fdi)) return [primary];
+    return [age >= ERUPTION_AGE[permanent.arch][permanent.pos - 1] ? permanent : primary];
+  });
+}
+
 export function teethOf(dentition: Dentition): Tooth[] {
   return dentition === "permanent" ? PERMANENT_TEETH : PRIMARY_TEETH;
+}
+
+/** The view a chart opens on for a person of this age: children up to five have primary teeth only, up to twelve a mix. */
+export function dentitionAt(age: number | null): ChartDentition {
+  return age === null || age > 12 ? "permanent" : age < 6 ? "primary" : "mixed";
 }
 
 export function toothByFdi(fdi: number): Tooth | undefined {

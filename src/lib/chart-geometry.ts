@@ -1,4 +1,4 @@
-import { teethOf, isAnterior, type Dentition, type Tooth, type Surface, type Arch } from "./teeth";
+import { teethOf, isAnterior, type ChartDentition, type Tooth, type Surface, type Arch } from "./teeth";
 
 // Geometry for the two chart views. Everything is derived from the tooth dimensions in teeth.ts,
 // so the same code draws permanent and primary dentitions.
@@ -86,11 +86,11 @@ function archSide(teeth: Tooth[], scale: number, depthRatio: number, tMax: numbe
   });
 }
 
-export function layoutOcclusal(dentition: Dentition): OcclusalLayout {
-  const teeth = teethOf(dentition);
-  const scale = dentition === "permanent" ? 4.5 : 6.4;
+/** `teeth` is needed for a mixed dentition, whose set of teeth depends on the child. */
+export function layoutOcclusal(dentition: ChartDentition, teeth: Tooth[] = teethOf(dentition === "mixed" ? "permanent" : dentition)): OcclusalLayout {
+  const scale = dentition === "permanent" ? 4.5 : dentition === "mixed" ? 5.2 : 6.4;
   const shape: Record<Arch, [number, number]> =
-    dentition === "permanent" ? { upper: [1.62, 1.36], lower: [1.5, 1.34] } : { upper: [1.18, 1.42], lower: [1.1, 1.4] };
+    dentition === "permanent" ? { upper: [1.62, 1.36], lower: [1.5, 1.34] } : dentition === "mixed" ? { upper: [1.5, 1.38], lower: [1.4, 1.36] } : { upper: [1.18, 1.42], lower: [1.1, 1.4] };
   const labelGap = 13;
   const items: OcclusalItem[] = [];
   const extent: Record<Arch, number> = { upper: 0, lower: 0 };
@@ -298,9 +298,8 @@ export interface FrontalLayout {
   scale: number;
 }
 
-export function layoutFrontal(dentition: Dentition): FrontalLayout {
-  const teeth = teethOf(dentition);
-  const scale = dentition === "permanent" ? 5 : 6.6;
+export function layoutFrontal(dentition: ChartDentition, teeth: Tooth[] = teethOf(dentition === "mixed" ? "permanent" : dentition)): FrontalLayout {
+  const scale = dentition === "permanent" ? 5 : dentition === "mixed" ? 5.6 : 6.6;
   const between = 1.4; // contact gap between neighbours
   const bite = 7; // half the gap between upper and lower biting edges
   const label = 24;

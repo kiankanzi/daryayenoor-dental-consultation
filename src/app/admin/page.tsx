@@ -4,10 +4,10 @@ import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { CalendarClock, ClipboardList, FolderOpen, Inbox, UsersRound, Wallet } from "lucide-react";
 import ActivityList from "@/components/admin/ActivityList";
-import { AppointmentList } from "@/components/records";
+import { AppointmentList } from "@/components/appointments";
 import { useSession } from "@/components/SessionProvider";
 import { EmptyState } from "@/components/ui";
-import { ApiError, CONSULTANT_PROMISE_MINUTES, assignConsultant, cancelAppointment, displayName, getOverview, listActivity, listUsers, type Activity, type Appointment, type Overview, type User } from "@/lib/api";
+import { ApiError, CONSULTANT_PROMISE_MINUTES, assignConsultant, displayName, getOverview, listActivity, listUsers, type Activity, type Overview, type User } from "@/lib/api";
 import { ageFromIso, formatMobile, formatToman, toFa } from "@/lib/format";
 
 const LIMIT = CONSULTANT_PROMISE_MINUTES * 60;
@@ -29,7 +29,14 @@ export default function AdminHomePage() {
   useEffect(() => {
     load();
     const tick = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(tick);
+    // the queue is kept fresh, so a patient a consultant has just accepted is not handed to someone else
+    const refresh = setInterval(() => document.visibilityState === "visible" && load(), 8000);
+    window.addEventListener("storage", load);
+    return () => {
+      clearInterval(tick);
+      clearInterval(refresh);
+      window.removeEventListener("storage", load);
+    };
   }, [load]);
 
   if (!user || !overview) return null;
@@ -38,9 +45,9 @@ export default function AdminHomePage() {
   const patients = users.filter((u) => u.role === "patient");
   const tiles = [
     ["/admin/patients", "بیمار", toFa(overview.patients), UsersRound],
-    ["/admin", "در صف انتظار مشاور", toFa(overview.queue.length), Inbox],
+    ["/admin#queue", "در صف انتظار مشاور", toFa(overview.queue.length), Inbox],
     ["/admin/patients", "پروندهٔ باز", toFa(overview.openCases), FolderOpen],
-    ["/admin", "نوبت پیش رو", toFa(overview.upcoming.length), CalendarClock],
+    ["/admin#upcoming", "نوبت پیش رو", toFa(overview.upcoming.length), CalendarClock],
     ["/admin/patients", "طرح درمان ارسال‌شده", toFa(overview.submittedPlans), ClipboardList],
     ["/admin/patients", "پرداخت ثبت‌شده", formatToman(overview.paid), Wallet],
   ] as const;
@@ -53,11 +60,6 @@ export default function AdminHomePage() {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "واگذاری انجام نشد.");
     }
-    load();
-  }
-  async function cancel(a: Appointment) {
-    if (!window.confirm("این نوبت لغو می‌شود. ادامه می‌دهید؟")) return;
-    await cancelAppointment(a.id);
     load();
   }
 
@@ -75,14 +77,14 @@ export default function AdminHomePage() {
               <Icon size={22} />
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-xl font-extrabold tabular-nums sm:text-2xl">{value}</span>
+              <span className={`block font-extrabold tabular-nums ${value.length > 8 ? "text-base leading-8 sm:text-xl" : "text-xl sm:text-2xl"}`}>{value}</span>
               <span className="block text-xs text-muted sm:text-sm">{label}</span>
             </span>
           </Link>
         ))}
       </section>
 
-      <section className="card p-5 sm:p-7" style={{ "--i": 2 } as CSSProperties}>
+      <section id="queue" className="card scroll-mt-24 p-5 sm:p-7" style={{ "--i": 2 } as CSSProperties}>
         <h2 className="text-lg font-extrabold">صف انتظار مشاور</h2>
         <p className="mt-1 text-sm text-muted">بیمارانی که ثبت‌نام کرده‌اند و هنوز مشاوری آن‌ها را نپذیرفته است. می‌توانید خودتان بیمار را به یک مشاور واگذار کنید.</p>
         {error && (
@@ -91,7 +93,7 @@ export default function AdminHomePage() {
           </p>
         )}
         {overview.queue.length === 0 ? (
-          <EmptyState icon={Inbox} title="بیماری در صف نیست" text="همهٔ بیماران ثبت‌نام‌شده مشاور دارند." />
+          <EmptyState compact icon={Inbox} title="بیماری در صف نیست" text="همهٔ بیماران ثبت‌نام‌شده مشاور دارند." />
         ) : (
           <ul className="mt-2 divide-y divide-line">
             {overview.queue.map((p) => {
@@ -130,9 +132,9 @@ export default function AdminHomePage() {
       </section>
 
       {overview.upcoming.length > 0 && (
-        <section className="card p-5 sm:p-7" style={{ "--i": 3 } as CSSProperties}>
+        <section id="upcoming" className="card scroll-mt-24 p-5 sm:p-7" style={{ "--i": 3 } as CSSProperties}>
           <h2 className="text-lg font-extrabold">نوبت‌های پیش رو</h2>
-          <AppointmentList appointments={overview.upcoming.slice(0, 6)} doctors={doctors} patients={patients} onCancel={cancel} />
+          <AppointmentList appointments={overview.upcoming.slice(0, 6)} doctors={doctors} patients={patients} patientHref={(id) => `/admin/patient?id=${id}`} onChange={load} />
           {overview.upcoming.length > 6 && <p className="mt-2 text-sm text-muted">و {toFa(overview.upcoming.length - 6)} نوبت دیگر.</p>}
         </section>
       )}

@@ -3,21 +3,23 @@
 import { Suspense, useCallback, useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight, CalendarClock, ClipboardList, FolderOpen, Plus, UserPlus, Wallet } from "lucide-react";
+import { ArrowRight, CalendarClock, ClipboardList, FolderCheck, FolderOpen, Plus, UserPlus, Wallet } from "lucide-react";
 import BookingForm from "@/components/consultant/BookingForm";
 import CaseWizard from "@/components/consultant/CaseWizard";
 import TeamPicker from "@/components/consultant/TeamPicker";
 import { PlanView } from "@/components/plan";
-import { AppointmentList, CaseCard, PaymentList } from "@/components/records";
+import { AppointmentList } from "@/components/appointments";
+import { CaseCard, PaymentList } from "@/components/records";
 import { ReferralList } from "@/components/referrals";
 import Segmented from "@/components/Segmented";
 import { EmptyState } from "@/components/ui";
-import { ChartTab, FilesTab, PatientHeader, defaultDentition } from "@/components/workspace";
+import { attempt } from "@/components/Toast";
+import { ChartTab, FilesTab, PatientHeader } from "@/components/workspace";
 import {
   ApiError,
   addPayment,
   answerReferral,
-  cancelAppointment,
+  closeReferral,
   getPatient,
   getToothMarks,
   listAppointments,
@@ -28,6 +30,7 @@ import {
   listPlans,
   listReferrals,
   removePayment,
+  setCaseClosed,
   setCaseTeam,
   type Appointment,
   type Case,
@@ -38,7 +41,7 @@ import {
   type User,
 } from "@/lib/api";
 import { PAYMENT_METHODS } from "@/lib/case-meta";
-import { formatToman, toEn, toFa } from "@/lib/format";
+import { amountDigits, formatAmount, formatToman } from "@/lib/format";
 import type { ToothMark } from "@/lib/tooth-states";
 
 const TABS = [
@@ -151,9 +154,8 @@ function CasesTab({ patient, cases, appointments, doctors, referrals, plans, onC
       <>
         <h2 className="mb-6 text-lg font-extrabold">پروندهٔ جدید برای {patient.firstName}</h2>
         <CaseWizard
-          patientId={patient.id}
+          patient={patient}
           doctors={doctors}
-          dentition={defaultDentition(patient)}
           onCancel={() => setCreating(false)}
           onDone={() => {
             setCreating(false);
@@ -163,15 +165,18 @@ function CasesTab({ patient, cases, appointments, doctors, referrals, plans, onC
       </>
     );
 
-  async function cancel(a: Appointment) {
-    if (!window.confirm("این نوبت لغو می‌شود. ادامه می‌دهید؟")) return;
-    await cancelAppointment(a.id);
-    onChange();
-  }
   async function answer(r: Referral, accept: boolean) {
     if (!accept && !window.confirm("این ارجاع از طرف بیمار رد می‌شود. ادامه می‌دهید؟")) return;
-    await answerReferral(r.id, accept);
-    onChange();
+    await attempt(() => answerReferral(r.id, accept), onChange);
+  }
+  async function finish(r: Referral) {
+    if (!window.confirm("بررسی این ارجاع پایان‌یافته ثبت می‌شود. ادامه می‌دهید؟")) return;
+    await attempt(() => closeReferral(r.id), onChange);
+  }
+  async function setClosed(c: Case, closed: boolean) {
+    if (closed && !window.confirm(`پروندهٔ «${c.title}» بسته می‌شود: دیگر نوبت، ارجاع یا طرح درمانی در آن ثبت نمی‌شود و بیمار و پزشکان از آن باخبر می‌شوند. هر زمان بخواهید می‌توانید آن را بازگشایی کنید. ادامه می‌دهید؟`)) return;
+    setOpen(null);
+    await attempt(() => setCaseClosed(c.id, closed), onChange);
   }
 
   return (
@@ -190,6 +195,13 @@ function CasesTab({ patient, cases, appointments, doctors, referrals, plans, onC
           {cases.map((c) => (
             <div key={c.id}>
               <CaseCard c={c} appointments={appointments} doctors={doctors} plans={plans}>
+                {c.closedAt ? (
+                  <button type="button" className="btn btn-quiet !py-2 text-sm" onClick={() => setClosed(c, false)}>
+                    <FolderOpen size={16} />
+                    بازگشایی پرونده
+                  </button>
+                ) : (
+                  <>
                 <button type="button" className="btn btn-quiet !py-2 text-sm" aria-expanded={open?.id === c.id && open.panel === "team"} onClick={() => setOpen(open?.id === c.id && open.panel === "team" ? null : { id: c.id, panel: "team" })}>
                   <UserPlus size={16} />
                   تیم درمان
@@ -198,6 +210,12 @@ function CasesTab({ patient, cases, appointments, doctors, referrals, plans, onC
                   <CalendarClock size={16} />
                   رزرو نوبت
                 </button>
+                <button type="button" className="btn !py-2 text-sm text-muted hover:bg-brand-50 hover:text-ink sm:mr-auto" onClick={() => setClosed(c, true)}>
+                  <FolderCheck size={16} />
+                  بستن پرونده
+                </button>
+                  </>
+                )}
               </CaseCard>
               {open?.id === c.id && (
                 <div className="fade mx-2 rounded-b-2xl border border-t-0 border-line bg-canvas p-5">
@@ -226,7 +244,7 @@ function CasesTab({ patient, cases, appointments, doctors, referrals, plans, onC
               {referrals.some((r) => r.caseId === c.id) && (
                 <div className="mx-2 mt-3">
                   <p className="mb-2 text-sm font-semibold text-muted">ارجاع‌های این پرونده</p>
-                  <ReferralList referrals={referrals.filter((r) => r.caseId === c.id)} doctors={doctors} onAnswerForPatient={answer} />
+                  <ReferralList referrals={referrals.filter((r) => r.caseId === c.id)} doctors={doctors} onAnswerForPatient={answer} onClose={finish} />
                 </div>
               )}
             </div>
@@ -237,7 +255,7 @@ function CasesTab({ patient, cases, appointments, doctors, referrals, plans, onC
       {appointments.length > 0 && (
         <div className="mt-8">
           <h2 className="text-lg font-extrabold">نوبت‌ها</h2>
-          <AppointmentList appointments={[...appointments].reverse()} doctors={doctors} cases={cases} onCancel={cancel} />
+          <AppointmentList appointments={[...appointments].reverse()} doctors={doctors} cases={cases} onChange={onChange} />
         </div>
       )}
     </>
@@ -286,7 +304,7 @@ function PaymentsTab({ patient, payments, onChange }: { patient: User; payments:
   const [description, setDescription] = useState("");
   const [method, setMethod] = useState(PAYMENT_METHODS[0]);
   const [error, setError] = useState<string | null>(null);
-  const value = Number(toEn(amount).replace(/\D/g, ""));
+  const value = Number(amountDigits(amount));
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -302,8 +320,7 @@ function PaymentsTab({ patient, payments, onChange }: { patient: User; payments:
   }
   async function remove(p: Payment) {
     if (!window.confirm("این پرداخت از سوابق بیمار حذف می‌شود. ادامه می‌دهید؟")) return;
-    await removePayment(p.id);
-    onChange();
+    await attempt(() => removePayment(p.id), onChange);
   }
 
   return (
@@ -313,7 +330,7 @@ function PaymentsTab({ patient, payments, onChange }: { patient: User; payments:
       <form onSubmit={submit} noValidate className="mt-4 grid gap-3 rounded-2xl border border-line bg-canvas p-4 sm:grid-cols-[1fr_1.4fr_auto_auto] sm:items-end">
         <label className="block text-sm font-semibold">
           مبلغ (تومان)
-          <input className="field mt-2 text-left tabular-nums" dir="ltr" inputMode="numeric" value={value ? toFa(value.toLocaleString("en-US")) : ""} onChange={(e) => setAmount(e.target.value)} placeholder="350,000" />
+          <input className="field mt-2 text-left tabular-nums" dir="ltr" inputMode="numeric" value={value ? formatAmount(value) : ""} onChange={(e) => setAmount(e.target.value)} placeholder="۳۵۰٬۰۰۰" />
         </label>
         <label className="block text-sm font-semibold">
           بابت

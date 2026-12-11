@@ -4,10 +4,9 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { PageHeader, Switch } from "@/components/ui";
 import { ApiError, addTreatment, listTreatments, removeTreatment, setTreatment, type CatalogItem } from "@/lib/api";
-import { formatToman, toEn, toFa } from "@/lib/format";
+import { amountDigits as digits, formatAmount, formatToman, toFa } from "@/lib/format";
 
-const digits = (v: string) => toEn(v).replace(/\D/g, "");
-const shown = (d: string) => (d === "" ? "" : toFa(Number(d).toLocaleString("en-US")));
+const shown = (d: string) => (d === "" ? "" : formatAmount(Number(d)));
 
 export default function PricesPage() {
   const [items, setItems] = useState<CatalogItem[] | null>(null);
@@ -81,7 +80,7 @@ function PriceRow({ item, onPrice, onActive, onRemove }: { item: CatalogItem; on
         </button>
       </div>
       <div className="order-2 sm:order-3">
-        <Switch label="فعال" checked={item.active} onChange={onActive} />
+        <Switch label="فعال" name={`نمایش «${item.label}» در فهرست درمان‌ها`} checked={item.active} onChange={onActive} />
       </div>
       {item.custom ? (
         <button type="button" aria-label={`حذف ${item.label}`} onClick={onRemove} className="order-2 grid h-8 w-8 place-items-center rounded-full text-faint hover:bg-brand-50 hover:text-danger sm:order-4">

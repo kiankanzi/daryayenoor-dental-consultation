@@ -1,13 +1,14 @@
 "use client";
 
-import type { ComponentType } from "react";
+import { useCallback, useEffect, useState, type ComponentType } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { Bell, LogOut, X } from "lucide-react";
 import { BetaTag, CLINIC_SHORT, Logo } from "@/components/Brand";
 import { useSession } from "@/components/SessionProvider";
-import { displayName, logout } from "@/lib/api";
-import { toFa } from "@/lib/format";
+import { usePolling } from "@/components/chat/useUnread";
+import { countUnreadNotices, displayName, listNotices, logout, markNoticesRead, type Notice } from "@/lib/api";
+import { formatAgo, toFa } from "@/lib/format";
 
 /** `also` lists other addresses that belong to the same section of the menu */
 export type NavItem = readonly [href: string, label: string, icon: ComponentType<{ size?: number }>, also?: readonly string[]];
@@ -18,7 +19,38 @@ export default function Shell({ nav, subtitle, badges = {}, children }: { nav: r
   const { user, setUser } = useSession();
   const router = useRouter();
   const path = (usePathname() ?? "").replace(/\/$/, "") || "/";
+  const [news, setNews] = useState(0);
+  const [notices, setNotices] = useState<Notice[] | null>(null);
+  const count = useCallback(() => {
+    countUnreadNotices()
+      .then(setNews)
+      .catch(() => {});
+  }, []);
+  usePolling(count, 5);
+  useEffect(() => setNotices(null), [path]);
   if (!user) return null;
+
+  async function toggleNotices() {
+    if (notices) return setNotices(null);
+    try {
+      // the list keeps its "new" marks while it is open; the count is cleared right away
+      setNotices(await listNotices());
+      await markNoticesRead();
+      setNews(0);
+    } catch {
+      setNotices(null);
+    }
+  }
+  const bell = (
+    <button type="button" onClick={toggleNotices} aria-expanded={!!notices} aria-label={news > 0 ? `اعلان‌ها، ${toFa(news)} اعلان تازه` : "اعلان‌ها"} data-bell className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-brand-50 hover:text-brand-600">
+      <Bell size={19} />
+      {news > 0 && (
+        <span className="pop absolute -left-0.5 -top-0.5 min-w-[1.1rem] rounded-full bg-brand-600 px-1 text-center text-[10px] font-bold leading-[1.1rem] text-white ring-2 ring-white" data-bell-count>
+          {toFa(news)}
+        </span>
+      )}
+    </button>
+  );
   // the longest matching address wins, so a section stays highlighted on its inner pages
   const under = (href: string) => path === href || path.startsWith(href + "/");
   const active = (nav.find(([, , , also]) => also?.some(under)) ?? [...nav].sort((a, b) => b[0].length - a[0].length).find(([href]) => under(href)))?.[0];
@@ -38,6 +70,7 @@ export default function Shell({ nav, subtitle, badges = {}, children }: { nav: r
             <p className="font-bold leading-6">{CLINIC_SHORT}</p>
             <p className="text-xs text-muted">{subtitle}</p>
           </div>
+          <span className="mr-auto">{bell}</span>
         </div>
         <nav className="mt-8 space-y-1" aria-label="بخش‌های برنامه">
           {nav.map(([href, label, Icon]) => (
@@ -75,10 +108,13 @@ export default function Shell({ nav, subtitle, badges = {}, children }: { nav: r
           <p className="truncate text-xs text-muted">{subtitle}</p>
         </div>
         <BetaTag />
-        <button type="button" onClick={signOut} aria-label="خروج" className="mr-auto grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-brand-50">
+        <span className="mr-auto">{bell}</span>
+        <button type="button" onClick={signOut} aria-label="خروج" className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-brand-50">
           <LogOut size={18} className="-scale-x-100" />
         </button>
       </header>
+
+      {notices && <NoticePanel notices={notices} onClose={() => setNotices(null)} />}
 
       <main key={path} className="page-in mx-auto max-w-5xl space-y-6 px-4 pb-28 pt-6 sm:px-8 lg:ms-64 lg:pb-12 lg:pt-10 xl:px-12">
         {children}
@@ -102,5 +138,57 @@ export default function Shell({ nav, subtitle, badges = {}, children }: { nav: r
         ))}
       </nav>
     </div>
+  );
+}
+
+function NoticePanel({ notices, onClose }: { notices: Notice[]; onClose: () => void }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [onClose]);
+  return (
+    <>
+      <button type="button" aria-label="بستن اعلان‌ها" className="fade fixed inset-0 z-30 cursor-default bg-ink/10" onClick={onClose} />
+      <section role="dialog" aria-label="اعلان‌ها" className="fade fixed inset-x-3 top-16 z-30 flex max-h-[min(32rem,calc(100dvh-10rem))] flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-(--shadow-lift) lg:inset-x-auto lg:start-[17rem] lg:top-5 lg:w-96">
+        <header className="flex items-center gap-3 border-b border-line px-4 py-3">
+          <h2 className="font-extrabold">اعلان‌ها</h2>
+          <button type="button" onClick={onClose} aria-label="بستن" className="mr-auto grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-brand-50">
+            <X size={17} />
+          </button>
+        </header>
+        {notices.length === 0 ? (
+          <p className="px-5 py-10 text-center text-sm leading-7 text-muted">اعلانی ندارید. رزرو و تغییر نوبت، ارجاع، طرح درمان و پرداخت‌ها اینجا به شما خبر داده می‌شود.</p>
+        ) : (
+          <ul className="divide-y divide-line overflow-y-auto">
+            {notices.map((n) => {
+              const body = (
+                <>
+                  <span className={`mt-2.5 h-2 w-2 shrink-0 rounded-full ${n.readAt ? "bg-transparent" : "bg-brand-600"}`} aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className={`block text-sm leading-7 ${n.readAt ? "" : "font-semibold"}`}>
+                      {!n.readAt && <span className="sr-only">تازه: </span>}
+                      {n.text}
+                    </span>
+                    <span className="block text-xs text-muted">{formatAgo(n.at)}</span>
+                  </span>
+                </>
+              );
+              return (
+                <li key={n.id}>
+                  {n.href ? (
+                    <Link href={n.href} onClick={onClose} className="flex gap-3 px-4 py-3 transition-colors hover:bg-brand-50/60">
+                      {body}
+                    </Link>
+                  ) : (
+                    <div className="flex gap-3 px-4 py-3">{body}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </>
   );
 }

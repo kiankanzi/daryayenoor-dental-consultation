@@ -4,7 +4,8 @@ import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type K
 import { Trash2, X } from "lucide-react";
 import type { MarkInput } from "@/lib/api";
 import { layoutFrontal, layoutOcclusal, occlusalFissures, occlusalOutline, occlusalSurfaces, type FrontalItem, type OcclusalItem } from "@/lib/chart-geometry";
-import { GROUP_LABEL, SURFACES, fullName, surfaceLabel, toothByFdi, type Dentition, type Surface, type Tooth } from "@/lib/teeth";
+import { errorText } from "@/components/Toast";
+import { GROUP_LABEL, SURFACES, fullName, mixedTeeth, surfaceLabel, teethOf, toothByFdi, type ChartDentition, type Surface, type Tooth } from "@/lib/teeth";
 import { CATEGORY_LABEL, LAYERS, LAYER_BY_ID, STATE_BY_ID, TOOTH_STATES, type Layer, type StateCategory, type ToothMark } from "@/lib/tooth-states";
 import { formatJalali, toFa } from "@/lib/format";
 
@@ -51,22 +52,34 @@ const paint = (m: ToothMark) => ({
 interface ToothProps {
   marks: ToothMark[];
   selected: boolean;
-  onSelect: () => void;
+  /** `byKeyboard` moves the focus on to the details, where the keyboard user continues */
+  onSelect: (byKeyboard?: boolean) => void;
+  /** the one tooth the Tab key stops on; the arrow keys move between teeth from there */
+  tabbable: boolean;
   uid: string;
 }
 
-function interactive(t: Tooth, selected: boolean, onSelect: () => void, count: number) {
+function interactive(t: Tooth, selected: boolean, onSelect: (byKeyboard?: boolean) => void, count: number, tabbable: boolean) {
   return {
     role: "button" as const,
-    tabIndex: 0,
+    tabIndex: tabbable ? 0 : -1,
     "aria-pressed": selected,
     "aria-label": `دندان ${toFa(t.fdi)}، ${fullName(t)}${count ? `، ${toFa(count)} مورد ثبت‌شده` : ""}`,
-    onClick: onSelect,
-    onKeyDown: (e: KeyboardEvent) => {
+    onClick: () => onSelect(),
+    onKeyDown: (e: KeyboardEvent<SVGGElement>) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        onSelect();
+        onSelect(true);
       }
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      const teeth = Array.from(e.currentTarget.ownerSVGElement?.querySelectorAll<SVGGElement>(".tooth") ?? []);
+      teeth[(teeth.indexOf(e.currentTarget) + step + teeth.length) % teeth.length]?.focus();
+    },
+    onFocus: (e: React.FocusEvent<SVGGElement>) => {
+      // the tooth that has the focus becomes the Tab stop, so leaving and coming back returns to it
+      e.currentTarget.ownerSVGElement?.querySelectorAll(".tooth").forEach((el) => el.setAttribute("tabindex", el === e.currentTarget ? "0" : "-1"));
     },
     className: "tooth",
     "data-selected": selected || undefined,
@@ -76,7 +89,7 @@ function interactive(t: Tooth, selected: boolean, onSelect: () => void, count: n
 
 /* ---------- occlusal view ---------- */
 
-function OcclusalTooth({ item, marks, selected, onSelect, uid }: ToothProps & { item: OcclusalItem }) {
+function OcclusalTooth({ item, marks, selected, onSelect, tabbable, uid }: ToothProps & { item: OcclusalItem }) {
   const { tooth: t, w, d } = item;
   const a = analyse(marks);
   const outline = occlusalOutline(t, w, d);
@@ -84,7 +97,7 @@ function OcclusalTooth({ item, marks, selected, onSelect, uid }: ToothProps & { 
   const surfaces = occlusalSurfaces(t, w, d);
   const ghost = a.absent || a.remnant;
   return (
-    <g {...interactive(t, selected, onSelect, marks.length)}>
+    <g {...interactive(t, selected, onSelect, marks.length, tabbable)}>
       <g transform={`matrix(${item.ux} ${item.uy} ${item.vx} ${item.vy} ${item.cx} ${item.cy})`}>
         <path d={occlusalOutline(t, w, d, 1.22, 1.22)} fill="transparent" />
         {a.overlay && (
@@ -138,7 +151,7 @@ function OcclusalTooth({ item, marks, selected, onSelect, uid }: ToothProps & { 
 
 /* ---------- frontal view ---------- */
 
-function FrontalTooth({ item, marks, selected, onSelect, uid, labelY }: ToothProps & { item: FrontalItem; labelY: number }) {
+function FrontalTooth({ item, marks, selected, onSelect, tabbable, uid, labelY }: ToothProps & { item: FrontalItem; labelY: number }) {
   const { tooth: t, shape: s } = item;
   const a = analyse(marks);
   const clip = `${uid}-f-${t.fdi}`;
@@ -161,7 +174,7 @@ function FrontalTooth({ item, marks, selected, onSelect, uid, labelY }: ToothPro
   const iw = s.neck * 0.3;
   const extra = [a.impacted ? "rotate(24)" : "", a.partial ? `translate(0 ${-s.h * 0.35})` : ""].join(" ");
   return (
-    <g {...interactive(t, selected, onSelect, marks.length)}>
+    <g {...interactive(t, selected, onSelect, marks.length, tabbable)}>
       <g transform={`translate(${item.x} ${item.y}) scale(1 ${item.dir}) ${extra}`}>
         <rect x={-s.w / 2} y={-s.rootLen} width={s.w} height={s.rootLen + s.h} fill="transparent" />
         {a.overlay && (
@@ -303,10 +316,14 @@ function SurfaceMap({ tooth, marks }: { tooth: Tooth; marks: ToothMark[] }) {
   );
 }
 
-function ToothDetail({ tooth, marks, wide, editor }: { tooth: Tooth; marks: ToothMark[]; wide: boolean; editor?: ChartEditor }) {
+function ToothDetail({ tooth, marks, wide, editor, focus }: { tooth: Tooth; marks: ToothMark[]; wide: boolean; editor?: ChartEditor; focus: boolean }) {
+  const top = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focus) top.current?.focus();
+  }, [focus]);
   return (
     <div className={`fade ${wide ? "lg:grid lg:grid-cols-[1fr_260px_1fr] lg:items-start lg:gap-8" : ""}`}>
-      <div className="flex items-start gap-4 pl-10 lg:pl-0">
+      <div ref={top} tabIndex={-1} className="flex items-start gap-4 rounded-2xl pl-10 outline-offset-4 lg:pl-0">
         <div className="pop grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-brand-600 text-2xl font-bold text-white">{toFa(tooth.fdi)}</div>
         <div>
           <h3 className="text-lg font-bold leading-7 text-ink">{fullName(tooth)}</h3>
@@ -333,7 +350,7 @@ function ToothDetail({ tooth, marks, wide, editor }: { tooth: Tooth; marks: Toot
                   {LAYER_BY_ID[m.layer].label}
                 </span>
                 {editor && !m.locked && (
-                  <button type="button" onClick={() => editor.onRemove(m.id)} aria-label={`حذف ${STATE_BY_ID[m.state].label}`} className="grid h-7 w-7 place-items-center rounded-full text-faint hover:bg-brand-50 hover:text-danger">
+                  <button type="button" onClick={() => window.confirm(`«${STATE_BY_ID[m.state].label}» از سوابق دندان ${toFa(tooth.fdi)} حذف می‌شود. ادامه می‌دهید؟`) && editor.onRemove(m.id)} aria-label={`حذف ${STATE_BY_ID[m.state].label}`} className="-my-1 grid h-9 w-9 shrink-0 place-items-center rounded-full text-faint hover:bg-brand-50 hover:text-danger">
                     <Trash2 size={15} />
                   </button>
                 )}
@@ -377,7 +394,12 @@ function MarkForm({ tooth, editor }: { tooth: Tooth; editor: ChartEditor }) {
       return;
     }
     setError(null);
-    await editor.onAdd({ fdi: tooth.fdi, state, layer, surfaces: needsSurface ? surfaces : undefined, note });
+    try {
+      await editor.onAdd({ fdi: tooth.fdi, state, layer, surfaces: needsSurface ? surfaces : undefined, note });
+    } catch (err) {
+      setError(errorText(err, "ثبت انجام نشد. دوباره تلاش کنید."));
+      return;
+    }
     setSurfaces([]);
     setNote("");
   }
@@ -445,7 +467,9 @@ export type ChartView = "occlusal" | "frontal";
 
 export interface ToothChartProps {
   marks: ToothMark[];
-  dentition: Dentition;
+  dentition: ChartDentition;
+  /** the patient's age, which decides the teeth of a mixed dentition */
+  age?: number | null;
   view: ChartView;
   /** lets staff add and remove records on the selected tooth */
   editor?: ChartEditor;
@@ -453,11 +477,15 @@ export interface ToothChartProps {
   picker?: { selected: number[]; onToggle: (fdi: number) => void };
 }
 
-export default function ToothChart({ marks, dentition, view, editor, picker }: ToothChartProps) {
+export default function ToothChart({ marks, dentition, age, view, editor, picker }: ToothChartProps) {
   const uid = useId().replace(/:/g, "");
   const [selected, setSelected] = useState<number | null>(null);
-  const occlusal = useMemo(() => layoutOcclusal(dentition), [dentition]);
-  const frontal = useMemo(() => layoutFrontal(dentition), [dentition]);
+  const [byKeyboard, setByKeyboard] = useState(false);
+  // which teeth a mixed dentition shows depends on what is recorded, so it is worked out from the records
+  const recorded = marks.map((m) => m.fdi).sort().join();
+  const teeth = useMemo(() => (dentition === "mixed" ? mixedTeeth(age ?? 9, new Set(recorded.split(",").map(Number))) : teethOf(dentition)), [dentition, age, recorded]);
+  const occlusal = useMemo(() => layoutOcclusal(dentition, teeth), [dentition, teeth]);
+  const frontal = useMemo(() => layoutFrontal(dentition, teeth), [dentition, teeth]);
   const byTooth = useMemo(() => {
     const map = new Map<number, ToothMark[]>();
     for (const m of marks) map.set(m.fdi, [...(map.get(m.fdi) ?? []), m]);
@@ -465,9 +493,8 @@ export default function ToothChart({ marks, dentition, view, editor, picker }: T
   }, [marks]);
   const scroller = useRef<HTMLDivElement>(null);
 
-  // a tooth of the other dentition cannot stay selected
-  const selectedTooth = selected ? toothByFdi(selected) ?? null : null;
-  const current = selectedTooth && selectedTooth.dentition === dentition ? selectedTooth : null;
+  // a tooth that is not on the chart being shown cannot stay selected
+  const current = (selected && teeth.find((t) => t.fdi === selected)) || null;
 
   // on narrow screens the frontal view scrolls sideways; start it centred on the front teeth
   useEffect(() => {
@@ -481,7 +508,13 @@ export default function ToothChart({ marks, dentition, view, editor, picker }: T
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const pick = (fdi: number) => (picker ? picker.onToggle(fdi) : setSelected((s) => (s === fdi ? null : fdi)));
+  const pick = (fdi: number, keyboard = false) => {
+    if (picker) return picker.onToggle(fdi);
+    setByKeyboard(keyboard);
+    setSelected((s) => (s === fdi ? null : fdi));
+  };
+  // the Tab key stops on one tooth only: the chosen one, or the first
+  const tabStop = (picker ? picker.selected.find((f) => teeth.some((t) => t.fdi === f)) : current?.fdi) ?? occlusal.items[0]?.tooth.fdi;
   const isOn = (fdi: number) => (picker ? picker.selected.includes(fdi) : current?.fdi === fdi);
   const none: ToothMark[] = [];
   const currentMarks = current ? byTooth.get(current.fdi) ?? none : none;
@@ -492,20 +525,20 @@ export default function ToothChart({ marks, dentition, view, editor, picker }: T
     <div className={picker ? "" : wide ? "lg:space-y-6" : "lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-8"}>
       <div className="min-w-0">
         {view === "occlusal" ? (
-          <svg key={`o-${dentition}`} viewBox={`0 0 ${occlusal.width} ${occlusal.height}`} className="chart mx-auto block w-full max-w-[440px]" direction="ltr" role="group" aria-label="نمودار دندان‌ها، نمای بالا">
+          <svg key={`o-${dentition}-${teeth.length}`} viewBox={`0 0 ${occlusal.width} ${occlusal.height}`} className="chart mx-auto block w-full max-w-[440px]" direction="ltr" role="group" aria-label="نمودار دندان‌ها، نمای بالا">
             <line x1={occlusal.width / 2} y1={22} x2={occlusal.width / 2} y2={occlusal.height - 22} stroke="#EBE8F1" strokeDasharray="2 4" />
             <text x={occlusal.width / 2} y={occlusal.upperLabelY} textAnchor="middle" className="chart-caption">فک بالا</text>
             <text x={occlusal.width / 2} y={occlusal.lowerLabelY} textAnchor="middle" className="chart-caption">فک پایین</text>
             <text x={6} y={occlusal.upperLabelY} textAnchor="start" className="chart-side">راست بیمار</text>
             <text x={occlusal.width - 6} y={occlusal.upperLabelY} textAnchor="end" className="chart-side">چپ بیمار</text>
             {occlusal.items.map((it) => (
-              <OcclusalTooth key={it.tooth.fdi} item={it} marks={byTooth.get(it.tooth.fdi) ?? none} selected={isOn(it.tooth.fdi)} onSelect={() => pick(it.tooth.fdi)} uid={uid} />
+              <OcclusalTooth key={it.tooth.fdi} item={it} marks={byTooth.get(it.tooth.fdi) ?? none} selected={isOn(it.tooth.fdi)} onSelect={(k) => pick(it.tooth.fdi, k)} tabbable={it.tooth.fdi === tabStop} uid={uid} />
             ))}
           </svg>
         ) : (
           <>
             <div ref={scroller} dir="ltr" className="overflow-x-auto pb-2">
-              <svg key={`f-${dentition}`} viewBox={`0 0 ${frontal.width} ${frontal.height}`} className={`chart mx-auto block w-full ${dentition === "permanent" ? "min-w-[640px] max-w-[860px]" : "max-w-[560px]"}`} direction="ltr" role="group" aria-label="نمودار دندان‌ها، نمای روبه‌رو">
+              <svg key={`f-${dentition}-${teeth.length}`} viewBox={`0 0 ${frontal.width} ${frontal.height}`} className={`chart mx-auto block w-full ${dentition === "primary" ? "max-w-[560px]" : "min-w-[640px] max-w-[860px]"}`} direction="ltr" role="group" aria-label="نمودار دندان‌ها، نمای روبه‌رو">
                 <line x1={frontal.width / 2} y1={26} x2={frontal.width / 2} y2={frontal.height - 26} stroke="#EBE8F1" strokeDasharray="2 4" />
                 <text x={4} y={frontal.planeY} textAnchor="start" dominantBaseline="central" className="chart-side">راست بیمار</text>
                 <text x={frontal.width - 4} y={frontal.planeY} textAnchor="end" dominantBaseline="central" className="chart-side">چپ بیمار</text>
@@ -516,15 +549,17 @@ export default function ToothChart({ marks, dentition, view, editor, picker }: T
                     labelY={it.tooth.arch === "upper" ? frontal.upperLabelY : frontal.lowerLabelY}
                     marks={byTooth.get(it.tooth.fdi) ?? none}
                     selected={isOn(it.tooth.fdi)}
-                    onSelect={() => pick(it.tooth.fdi)}
+                    onSelect={(k) => pick(it.tooth.fdi, k)}
+                    tabbable={it.tooth.fdi === tabStop}
                     uid={uid}
                   />
                 ))}
               </svg>
             </div>
-            {dentition === "permanent" && <p className="text-center text-xs text-faint lg:hidden">برای دیدن همهٔ دندان‌ها، نمودار را به چپ و راست بکشید.</p>}
+            {dentition !== "primary" && <p className="text-center text-xs text-faint lg:hidden">برای دیدن همهٔ دندان‌ها، نمودار را به چپ و راست بکشید.</p>}
           </>
         )}
+        {dentition === "mixed" && !picker && <p className="mt-3 text-center text-xs leading-6 text-muted">در دورهٔ دندانی مخلوط، هر جایگاه دندانی را نشان می‌دهد که برای آن سابقه ثبت شده است؛ اگر سابقه‌ای نباشد، دندان معمول در سن بیمار نمایش داده می‌شود. برای دیدن همهٔ دندان‌های یک مجموعه، «دائمی» یا «شیری» را انتخاب کنید.</p>}
       </div>
 
       {/* details: a side panel on wide screens, a sheet that slides up on phones */}
@@ -535,10 +570,13 @@ export default function ToothChart({ marks, dentition, view, editor, picker }: T
       >
         {current ? (
           <>
-            <button type="button" onClick={() => setSelected(null)} aria-label="بستن" className="absolute left-4 top-4 z-10 grid h-9 w-9 place-items-center rounded-full bg-brand-50 text-muted lg:hidden">
-              <X size={16} />
-            </button>
-            <ToothDetail key={current.fdi} tooth={current} marks={currentMarks} wide={wide} editor={editor} />
+            {/* stays in reach while the sheet is scrolled */}
+            <div className="sticky top-0 z-10 flex h-0 justify-end lg:hidden">
+              <button type="button" onClick={() => setSelected(null)} aria-label="بستن" className="-ml-1 -mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-50 text-muted shadow-sm">
+                <X size={17} />
+              </button>
+            </div>
+            <ToothDetail key={current.fdi} tooth={current} marks={currentMarks} wide={wide} editor={editor} focus={byKeyboard} />
           </>
         ) : (
           <div className={`hidden h-full flex-col items-center justify-center px-4 text-center lg:flex ${wide ? "py-6" : "min-h-64"}`}>
@@ -586,5 +624,38 @@ export function ChartLegend() {
       </div>
       <p className="mt-4 text-xs leading-6 text-muted">موارد تأییدشده و انجام‌شده پررنگ، و موارد گزارش‌شده، پیشنهادی یا ارجاعی کم‌رنگ و خط‌چین نمایش داده می‌شوند. شماره‌گذاری دندان‌ها بر اساس استاندارد جهانی FDI است.</p>
     </div>
+  );
+}
+
+/** Every record on the chart in the order it was made, newest first: the mouth's history across all cases. */
+export function ChartHistory({ marks }: { marks: ToothMark[] }) {
+  const sorted = [...marks].sort((a, b) => b.date.localeCompare(a.date) || a.fdi - b.fdi);
+  if (sorted.length === 0) return <p className="fade text-sm text-muted">هنوز چیزی روی نمودار ثبت نشده است.</p>;
+  return (
+    <ol className="fade relative space-y-4 border-r-2 border-brand-100 pr-5">
+      {sorted.map((m) => {
+        const tooth = toothByFdi(m.fdi);
+        return (
+          <li key={m.id} className="relative text-sm">
+            <span className="absolute -right-[1.7rem] top-1.5 h-3 w-3 rounded-full border-2 border-white" style={{ background: STATE_BY_ID[m.state]?.color ?? PLUM }} aria-hidden="true" />
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="font-bold text-ink">{STATE_BY_ID[m.state]?.label ?? m.state}</span>
+              <span className="text-muted">
+                دندان {toFa(m.fdi)}
+                {tooth && <>، {fullName(tooth)}</>}
+              </span>
+              <span className="rounded-full px-2 py-0.5 text-xs" style={{ color: LAYER_BY_ID[m.layer].color, background: LAYER_BY_ID[m.layer].color + "1A" }}>
+                {LAYER_BY_ID[m.layer].label}
+              </span>
+            </p>
+            {m.surfaces && tooth && <p className="mt-0.5 text-muted">سطوح: {m.surfaces.map((x) => surfaceLabel(tooth, x).name).join("، ")}</p>}
+            {m.note && <p className="mt-0.5 leading-7 text-ink">{m.note}</p>}
+            <p className="mt-0.5 text-xs text-muted">
+              {formatJalali(m.date)}، {m.by}
+            </p>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

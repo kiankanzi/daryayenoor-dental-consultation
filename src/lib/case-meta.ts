@@ -33,3 +33,7 @@ export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const SLOT_MINUTES = 30;
 /** How long after the start time a call can still be joined. */
 export const LATE_WINDOW_MINUTES = 10;
+/** How long before the start time the call room opens. */
+export const CALL_OPENS_MINUTES_BEFORE = 5;
+/** How far ahead an appointment can be booked. */
+export const BOOKING_DAYS_AHEAD = 14;

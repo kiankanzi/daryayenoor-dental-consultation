@@ -15,15 +15,62 @@ const Ctx = createContext<Session>({ user: null, loading: true, setUser: () => {
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [user, setUserState] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+
   useEffect(() => {
-    getCurrentUser().then((u) => {
-      setUserState(u);
-      setLoading(false);
-    });
+    // The session can end outside this page: signing out in another tab, or the clinic closing
+    // the account. Looking again when the stored data changes sends the person back to login
+    // instead of leaving empty screens behind.
+    let current: string | null | undefined;
+    const check = () =>
+      getCurrentUser()
+        .then((u) => {
+          setLoading(false);
+          const id = u?.id ?? null;
+          if (current !== undefined && id === current) return;
+          current = id;
+          setUserState(u);
+        })
+        .catch(() => {
+          setLoading(false);
+          if (current === undefined) setFailed(true);
+        });
+    check();
+    const visible = () => document.visibilityState === "visible" && check();
+    window.addEventListener("storage", check);
+    document.addEventListener("visibilitychange", visible);
+    const sync = (e: Event) => {
+      current = (e as CustomEvent<string | null>).detail;
+    };
+    window.addEventListener(SESSION_SET, sync);
+    return () => {
+      window.removeEventListener("storage", check);
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener(SESSION_SET, sync);
+    };
   }, []);
-  const setUser = useCallback((u: User | null) => setUserState(u), []);
+
+  const setUser = useCallback((u: User | null) => {
+    window.dispatchEvent(new CustomEvent(SESSION_SET, { detail: u?.id ?? null }));
+    setUserState(u);
+  }, []);
+
+  if (failed)
+    return (
+      <main className="mx-auto grid min-h-screen max-w-md place-items-center px-6 text-center">
+        <div>
+          <h1 className="text-xl font-extrabold">برنامه باز نشد</h1>
+          <p className="mt-3 leading-8 text-muted">این نسخهٔ آزمایشی اطلاعات را در حافظهٔ همین مرورگر نگه می‌دارد و مرورگر اجازهٔ دسترسی به آن را نداد. حالت مرور خصوصی را ببندید یا ذخیره‌سازی سایت را در تنظیمات مرورگر مجاز کنید و صفحه را دوباره باز کنید.</p>
+          <button type="button" className="btn btn-primary mt-6" onClick={() => window.location.reload()}>
+            تلاش دوباره
+          </button>
+        </div>
+      </main>
+    );
   return <Ctx.Provider value={{ user, loading, setUser }}>{children}</Ctx.Provider>;
 }
+
+const SESSION_SET = "session-set";
 
 export function useSession() {
   return useContext(Ctx);

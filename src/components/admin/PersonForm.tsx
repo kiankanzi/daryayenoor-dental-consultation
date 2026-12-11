@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ApiError, type Role, type User, type UserInput } from "@/lib/api";
-import { formatToman, toEn, toFa } from "@/lib/format";
+import { amountDigits, formatAmount, formatToman, toEn } from "@/lib/format";
 
 interface Props {
   role: Role;
@@ -22,7 +22,7 @@ export default function PersonForm({ role, person, submitLabel, onSubmit, onCanc
   const [fee, setFee] = useState(person?.fee !== undefined ? String(person.fee) : "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const feeDigits = toEn(fee).replace(/\D/g, "");
+  const feeDigits = amountDigits(fee);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -49,7 +49,7 @@ export default function PersonForm({ role, person, submitLabel, onSubmit, onCanc
         </label>
         <label className="block text-sm font-semibold">
           شماره موبایل
-          <input className="field mt-2 text-left tracking-wider" name="mobile" dir="ltr" type="tel" inputMode="numeric" placeholder="09123456789" value={mobile} onChange={(e) => setMobile(e.target.value)} />
+          <input className="field mt-2 text-left tracking-wider" name="mobile" dir="ltr" type="tel" inputMode="numeric" placeholder="۰۹۱۲۳۴۵۶۷۸۹" value={mobile} onChange={(e) => setMobile(e.target.value)} />
         </label>
         {role === "doctor" && (
           <>
@@ -59,7 +59,7 @@ export default function PersonForm({ role, person, submitLabel, onSubmit, onCanc
             </label>
             <label className="block text-sm font-semibold">
               هزینهٔ مشاوره (تومان)
-              <input className="field mt-2 text-left tabular-nums" name="fee" dir="ltr" inputMode="numeric" value={feeDigits === "" ? "" : toFa(Number(feeDigits).toLocaleString("en-US"))} onChange={(e) => setFee(e.target.value)} placeholder="350,000" />
+              <input className="field mt-2 text-left tabular-nums" name="fee" dir="ltr" inputMode="numeric" value={feeDigits === "" ? "" : formatAmount(Number(feeDigits))} onChange={(e) => setFee(e.target.value)} placeholder="۳۵۰٬۰۰۰" />
             </label>
           </>
         )}

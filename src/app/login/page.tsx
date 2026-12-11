@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ApiError, OTP_LENGTH, displayName, getClinicInfo, listDemoAccounts, requestOtp, verifyOtp, type ClinicInfo, type Role } from "@/lib/api";
+import { ApiError, CONSULTANT_PROMISE_MINUTES, OTP_LENGTH, displayName, getClinicInfo, listDemoAccounts, requestOtp, verifyOtp, type ClinicInfo, type Role } from "@/lib/api";
 import { formatMobile, toEn, toFa } from "@/lib/format";
 import { AREA_HOME, areaOf, useArea, useSession } from "@/components/SessionProvider";
 import { ArchDrawing, BetaTag, CLINIC_NAME, CLINIC_SITE, Logo } from "@/components/Brand";
 
-const STEPS = ["با شماره موبایل ثبت‌نام می‌کنید.", "مشاور کلینیک حداکثر تا ۳۰ دقیقه با شما تماس می‌گیرد و پرونده‌تان را تشکیل می‌دهد.", "با دندانپزشک متخصص تماس تصویری می‌گیرید و طرح درمان خود را دریافت می‌کنید."];
+const STEPS = ["با شماره موبایل ثبت‌نام می‌کنید.", `مشاور کلینیک حداکثر تا ${toFa(CONSULTANT_PROMISE_MINUTES)} دقیقه با شما تماس می‌گیرد و پرونده‌تان را تشکیل می‌دهد.`, "با دندانپزشک متخصص تماس تصویری می‌گیرید و طرح درمان خود را دریافت می‌کنید."];
 
 export default function LoginPage() {
   const ready = useArea("guest");
@@ -134,7 +134,7 @@ export default function LoginPage() {
                 type="tel"
                 inputMode="numeric"
                 autoComplete="tel"
-                placeholder="09123456789"
+                placeholder="۰۹۱۲۳۴۵۶۷۸۹"
                 value={mobileInput}
                 onChange={(e) => setMobileInput(e.target.value)}
                 aria-invalid={!!error}

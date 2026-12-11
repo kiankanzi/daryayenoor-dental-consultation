@@ -156,16 +156,17 @@ body {
 }
 
 /* page content eases in when the route changes; children can stagger with --i */
+/* fill is `backwards` only: a transform that stays applied would turn the element into the frame of any fixed sheet inside it */
 .page-in > * {
-  animation: rise 0.5s var(--ease-out) both;
+  animation: rise 0.5s var(--ease-out) backwards;
   animation-delay: calc(var(--i, 0) * 70ms);
 }
 .rise {
-  animation: rise 0.5s var(--ease-out) both;
+  animation: rise 0.5s var(--ease-out) backwards;
   animation-delay: calc(var(--i, 0) * 70ms);
 }
 .fade {
-  animation: fade 0.35s ease both;
+  animation: fade 0.35s ease backwards;
 }
 .pop {
   animation: pop 0.25s var(--ease-out);

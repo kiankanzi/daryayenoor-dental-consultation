@@ -28,7 +28,7 @@ export default function UsersPage() {
 
   async function toggle(u: User) {
     const off = !u.disabledAt;
-    if (off && !window.confirm(`${displayName(u)} دیگر نمی‌تواند وارد برنامه شود. سوابق او باقی می‌ماند. ادامه می‌دهید؟`)) return;
+    if (off && !window.confirm(`${displayName(u)} دیگر نمی‌تواند وارد برنامه شود و سوابق او باقی می‌ماند. ${u.role === "doctor" ? "نوبت‌های پیش روی او لغو می‌شود و به بیماران و مشاوران خبر داده می‌شود. " : u.role === "consultant" ? "بیماران او به صف انتظار مشاور برمی‌گردند. " : ""}ادامه می‌دهید؟`)) return;
     try {
       await setUserActive(u.id, !off);
       setError(null);

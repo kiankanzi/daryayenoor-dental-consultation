@@ -186,7 +186,24 @@ apps, languages other than Persian.
   as the primary colour on white, with the logo's gold `#E0C080` as a sparing accent.
 - **Legal text:** no terms or privacy pages in the beta.
 
-## 11. Still needed later
+## 11. Build status
+
+The browser demo (see the README) now covers the whole brief except the parts that need a server.
+
+| Part of the brief | In the demo |
+|---|---|
+| Login, onboarding, 30-minute promise, consultant queue | Built. The code is shown on screen instead of sent by SMS. |
+| Patient home (section 5) | Built: chart, consultant, cases, next appointment with join button, plans, documents, messages, payments, history, notices. |
+| Tooth chart (section 6) | Built: both views, permanent, primary and mixed dentition, surfaces, states, layers, who recorded what and when, and a dated history list. The history is a list, not a slider that redraws the chart at a past date. |
+| Case process (section 7) | Built, with the consultant acting for the patient. Closing and reopening a case included. |
+| Staff screens (section 8) | Built for consultant, doctor and admin. |
+| Appointments (section 10) | Built: 30-minute slots, 10-minute lateness allowance, missed state, cancel and move by patient, doctor and consultant, with notices to the others. |
+| Referrals | Built: both sides accept; the consultant accepts for the patient; a finished review can be ended. |
+| Calls | The call room, its opening window and the entry record are built. Sound and picture between two people, and the 7-day recording, need the server. |
+| SMS | Not connected. Notices are in-app only. |
+| Data | Kept in each browser. One shared database needs the server. |
+
+## 12. Still needed later
 
 1. A larger or vector (SVG) version of the logo — the supplied file is 80×60 px and will
    look soft at large sizes.

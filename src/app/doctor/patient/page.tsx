@@ -4,15 +4,16 @@ import { Suspense, useCallback, useEffect, useState, type CSSProperties } from "
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, ClipboardList, FolderOpen, Forward } from "lucide-react";
-import AppointmentRows from "@/components/doctor/AppointmentRows";
+import { AppointmentList } from "@/components/appointments";
 import { PlanEditor, PlanView } from "@/components/plan";
-import { AppointmentList, CaseCard } from "@/components/records";
+import { CaseCard } from "@/components/records";
 import { ReferralForm, ReferralList } from "@/components/referrals";
 import Segmented from "@/components/Segmented";
 import { useSession } from "@/components/SessionProvider";
+import { attempt } from "@/components/Toast";
 import { EmptyState } from "@/components/ui";
-import { ChartTab, FilesTab, PatientHeader, defaultDentition } from "@/components/workspace";
-import { cancelReferral, displayName, getPatient, getToothMarks, listAppointments, listCases, listDoctors, listFiles, listPlans, listReferrals, type Appointment, type Case, type MediaFile, type Referral, type TreatmentPlan, type User } from "@/lib/api";
+import { ChartTab, FilesTab, PatientHeader } from "@/components/workspace";
+import { cancelReferral, closeReferral, displayName, getPatient, getToothMarks, listAppointments, listCases, listDoctors, listFiles, listPlans, listReferrals, type Appointment, type Case, type MediaFile, type Referral, type TreatmentPlan, type User } from "@/lib/api";
 import type { ToothMark } from "@/lib/tooth-states";
 
 const TABS = [
@@ -125,8 +126,11 @@ function CasesTab({ data, me, onChange, onOpenPlan }: { data: Data; me: User; on
 
   async function withdraw(r: Referral) {
     if (!window.confirm("این ارجاع پس گرفته می‌شود. ادامه می‌دهید؟")) return;
-    await cancelReferral(r.id);
-    onChange();
+    await attempt(() => cancelReferral(r.id), onChange);
+  }
+  async function finish(r: Referral) {
+    if (!window.confirm("بررسی این ارجاع پایان‌یافته ثبت می‌شود. ادامه می‌دهید؟")) return;
+    await attempt(() => closeReferral(r.id), onChange);
   }
 
   return (
@@ -139,7 +143,9 @@ function CasesTab({ data, me, onChange, onOpenPlan }: { data: Data; me: User; on
           return (
             <div key={c.id}>
               <CaseCard c={c} appointments={appointments} doctors={doctors} plans={plans}>
-                {onTeam ? (
+                {c.closedAt ? (
+                  <p className="text-sm text-muted">این پرونده بسته شده است و تغییری در آن ثبت نمی‌شود.</p>
+                ) : onTeam ? (
                   <>
                     <button type="button" className="btn btn-quiet !py-2 text-sm" aria-expanded={referring === c.id} onClick={() => setReferring(referring === c.id ? null : c.id)}>
                       <Forward size={16} className="-scale-x-100" />
@@ -160,7 +166,7 @@ function CasesTab({ data, me, onChange, onOpenPlan }: { data: Data; me: User; on
                     c={c}
                     doctors={doctors}
                     marks={marks}
-                    dentition={defaultDentition(patient)}
+                    patient={patient}
                     onCancel={() => setReferring(null)}
                     onDone={() => {
                       setReferring(null);
@@ -172,7 +178,7 @@ function CasesTab({ data, me, onChange, onOpenPlan }: { data: Data; me: User; on
               {ofCase.length > 0 && (
                 <div className="mx-2 mt-3">
                   <p className="mb-2 text-sm font-semibold text-muted">ارجاع‌های این پرونده</p>
-                  <ReferralList referrals={ofCase} doctors={doctors} viewerId={me.id} onCancel={withdraw} />
+                  <ReferralList referrals={ofCase} doctors={doctors} viewerId={me.id} onCancel={withdraw} onClose={finish} />
                 </div>
               )}
             </div>
@@ -183,7 +189,7 @@ function CasesTab({ data, me, onChange, onOpenPlan }: { data: Data; me: User; on
       {myAppointments.length > 0 && (
         <div className="mt-8">
           <h2 className="text-lg font-extrabold">نوبت‌های شما با این بیمار</h2>
-          <AppointmentRows appointments={myAppointments} patients={[patient]} cases={cases} onChange={onChange} />
+          <AppointmentList appointments={myAppointments} cases={cases} onChange={onChange} />
         </div>
       )}
       {others.length > 0 && (

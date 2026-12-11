@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Download, FileText, Phone, Star, Trash2, Video } from "lucide-react";
+import { Download, FileText, Star, Trash2 } from "lucide-react";
 import { CASE_STATUS_LABEL, caseStatus, displayName, getFileBlob, upcoming, type Appointment, type Case, type CaseStatus, type MediaFile, type Payment, type TreatmentPlan, type User } from "@/lib/api";
 import { FILE_KIND_LABEL, SEVERITIES } from "@/lib/case-meta";
 import { formatDateTime, formatFileSize, formatJalali, formatToman, toFa } from "@/lib/format";
@@ -33,6 +33,7 @@ export function CaseCard({ c, appointments, doctors, plans, children }: { c: Cas
           <h3 className="text-lg font-bold">{c.title}</h3>
           <p className="text-xs text-muted">
             ثبت در {formatJalali(c.createdAt)} توسط {c.createdBy}
+            {c.closedAt && <>، بسته‌شده در {formatJalali(c.closedAt)}</>}
           </p>
         </div>
         <span className="mr-auto">
@@ -101,45 +102,6 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
       <dt className="text-muted">{label}</dt>
       <dd>{children}</dd>
     </div>
-  );
-}
-
-export function AppointmentList({ appointments, doctors, cases, patients, onCancel }: { appointments: Appointment[]; doctors: User[]; cases?: Case[]; patients?: User[]; onCancel?: (a: Appointment) => void }) {
-  const now = Date.now();
-  return (
-    <ul className="divide-y divide-line">
-      {appointments.map((a) => {
-        const past = new Date(a.start).getTime() < now;
-        const cancelled = a.status === "cancelled";
-        const done = a.status === "completed";
-        const patient = patients?.find((p) => p.id === a.patientId);
-        const title = cases?.find((c) => c.id === a.caseId)?.title;
-        return (
-          <li key={a.id} className={`rise flex flex-wrap items-center gap-x-4 gap-y-2 py-4 ${cancelled ? "opacity-55" : ""}`}>
-            <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${done ? "bg-emerald-50 text-emerald-700" : cancelled || past ? "bg-line text-muted" : "bg-brand-50 text-brand-600"}`}>{a.type === "video" ? <Video size={20} /> : <Phone size={20} />}</span>
-            <div className="min-w-0">
-              <p className={`font-bold ${cancelled ? "line-through" : ""}`}>{formatDateTime(a.start)}</p>
-              <p className="text-sm text-muted">
-                {patient && <>{displayName(patient)}، </>}
-                {displayName(doctors.find((d) => d.id === a.doctorId))}، {a.type === "video" ? "تماس تصویری" : "تماس صوتی"}
-                {title && <>، {title}</>}
-              </p>
-              <p className="text-xs text-muted">
-                هزینهٔ مشاوره: {formatToman(a.fee)}
-                {cancelled && <>، لغو شده توسط {a.cancelledBy}</>}
-                {done && <span className="font-semibold text-emerald-700">، انجام شد</span>}
-              </p>
-              {done && a.summary && <p className="mt-1 max-w-prose text-sm leading-7">{a.summary}</p>}
-            </div>
-            {onCancel && a.status === "booked" && !past && (
-              <button type="button" onClick={() => onCancel(a)} className="mr-auto rounded-lg px-3 py-1.5 text-sm font-semibold text-muted hover:bg-brand-50 hover:text-danger">
-                لغو نوبت
-              </button>
-            )}
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 

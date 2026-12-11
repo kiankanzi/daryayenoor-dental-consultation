@@ -9,17 +9,10 @@ import BookingForm from "@/components/consultant/BookingForm";
 import { ApiError, createCase, type Case, type User } from "@/lib/api";
 import { COMPLAINT_TAGS, DURATIONS, GOAL_SUGGESTIONS, SEVERITIES, type Severity } from "@/lib/case-meta";
 import { toFa } from "@/lib/format";
-import type { Dentition } from "@/lib/teeth";
+import type { ChartDentition } from "@/lib/teeth";
+import { VIEWS, ageOf, defaultDentition, dentitionOptions } from "@/components/chart-options";
 
 const STEPS = ["مشکل بیمار", "انتظار بیمار", "تیم درمان", "رزرو نوبت"];
-const VIEWS = [
-  ["occlusal", "نمای بالا"],
-  ["frontal", "نمای روبه‌رو"],
-] as const;
-const DENTITIONS = [
-  ["permanent", "دائمی"],
-  ["primary", "شیری"],
-] as const;
 
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -30,7 +23,8 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 }
 
 /** Opens a case on the patient's behalf: the problem, what they hope for, who treats it, and the first call. */
-export default function CaseWizard({ patientId, doctors, dentition: initialDentition, onDone, onCancel }: { patientId: string; doctors: User[]; dentition: Dentition; onDone: () => void; onCancel: () => void }) {
+export default function CaseWizard({ patient, doctors, onDone, onCancel }: { patient: User; doctors: User[]; onDone: () => void; onCancel: () => void }) {
+  const patientId = patient.id;
   const [step, setStep] = useState(0);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
@@ -40,7 +34,7 @@ export default function CaseWizard({ patientId, doctors, dentition: initialDenti
   const [teeth, setTeeth] = useState<number[]>([]);
   const [unsure, setUnsure] = useState(false);
   const [view, setView] = useState<ChartView>("occlusal");
-  const [dentition, setDentition] = useState<Dentition>(initialDentition);
+  const [dentition, setDentition] = useState<ChartDentition>(defaultDentition(patient));
   const [fullCheckup, setFullCheckup] = useState(false);
   const [goal, setGoal] = useState("");
   const [team, setTeam] = useState<string[]>([]);
@@ -136,7 +130,7 @@ export default function CaseWizard({ patientId, doctors, dentition: initialDenti
               </Chip>
               {!unsure && (
                 <div className="mr-auto flex flex-wrap gap-2">
-                  <Segmented label="نوع دندان‌ها" options={DENTITIONS} value={dentition} onChange={setDentition} />
+                  <Segmented label="نوع دندان‌ها" options={dentitionOptions(ageOf(patient))} value={dentition} onChange={setDentition} />
                   <Segmented label="نمای نمودار" options={VIEWS} value={view} onChange={setView} />
                 </div>
               )}
@@ -144,7 +138,7 @@ export default function CaseWizard({ patientId, doctors, dentition: initialDenti
             {!unsure && (
               <div className="mt-3 rounded-2xl border border-line p-4">
                 <p className="mb-2 text-center text-sm text-muted">{teeth.length ? `دندان‌های انتخاب‌شده: ${[...teeth].sort().map((f) => toFa(f)).join("، ")}` : "روی دندان‌هایی که بیمار از آن‌ها شکایت دارد بزنید."}</p>
-                <ToothChart marks={[]} dentition={dentition} view={view} picker={{ selected: teeth, onToggle: (fdi) => setTeeth((v) => toggle(v, fdi)) }} />
+                <ToothChart marks={[]} dentition={dentition} age={ageOf(patient)} view={view} picker={{ selected: teeth, onToggle: (fdi) => setTeeth((v) => toggle(v, fdi)) }} />
               </div>
             )}
           </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, X } from "lucide-react";
+import { attempt } from "@/components/Toast";
 import { answerReferral, referralStatus, type Invitation } from "@/lib/api";
 import { formatJalali, toFa } from "@/lib/format";
 
@@ -8,8 +9,7 @@ import { formatJalali, toFa } from "@/lib/format";
 export default function Invitations({ invitations, onChange }: { invitations: Invitation[]; onChange: () => void }) {
   async function answer(id: string, accept: boolean) {
     if (!accept && !window.confirm("این ارجاع را رد می‌کنید؟")) return;
-    await answerReferral(id, accept);
-    onChange();
+    await attempt(() => answerReferral(id, accept), onChange);
   }
   return (
     <ul className="space-y-3">
@@ -31,7 +31,7 @@ export default function Invitations({ invitations, onChange }: { invitations: In
               </div>
               {!mine && (
                 <span className={`mr-auto rounded-full px-2.5 py-1 text-xs font-semibold ${status === "active" ? "bg-emerald-50 text-emerald-700" : status === "pending" ? "bg-note text-note-ink" : "bg-line text-muted"}`}>
-                  {status === "active" ? "به پرونده اضافه شدید" : status === "pending" ? "در انتظار پذیرش بیمار" : r.colleague === "declined" ? "رد کردید" : "بیمار نپذیرفت"}
+                  {status === "active" ? "به پرونده اضافه شدید" : status === "closed" ? "بررسی پایان یافت" : status === "pending" ? "در انتظار پذیرش بیمار" : r.colleague === "declined" ? "رد کردید" : "بیمار نپذیرفت"}
                 </span>
               )}
             </div>
