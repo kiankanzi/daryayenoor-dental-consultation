@@ -259,7 +259,7 @@ const KEY = 'daryayenoor-demo-v2';
     await onboard(P2, '1396');
     await nav('chart'); await page.waitForSelector('.tooth');
     ok('child chart opens on mixed dentition', await page.locator('[aria-label="نوع دندان‌ها"] button[aria-pressed=true]').textContent() === 'مخلوط');
-    ok('mixed dentition shows 28 teeth', await page.locator('.tooth').count() === 28);
+    ok('nine-year-old has 24 teeth: no second molars yet', await page.locator('.tooth').count() === 24);
     const labels = await page.locator('.tooth').evaluateAll(els => els.map(e => e.getAttribute('aria-label')));
     ok('mixed dentition has both sets', labels.some(l => l.includes('شیری')) && labels.some(l => l.includes('آسیای بزرگ اول')));
     await shot('01-mixed-occlusal', 1200);

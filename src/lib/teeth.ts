@@ -105,13 +105,16 @@ const ERUPTION_AGE: Record<Arch, number[]> = {
 /**
  * The teeth of a child who is between the two sets. Each of the first five places of a quadrant
  * holds either the primary tooth or the permanent one that replaces it: the one that has records,
- * and with no records the one usual at the child's age. The first and second permanent molars
- * follow; wisdom teeth appear only when something is recorded on them.
+ * and with no records the one usual at the child's age. The permanent molars behind them replace
+ * nothing, so each is drawn once it has usually come in (the first at about 6, the second at about
+ * 12) or as soon as something is recorded on it; wisdom teeth only when recorded.
  */
 export function mixedTeeth(age: number, recorded: ReadonlySet<number> = new Set()): Tooth[] {
   return PERMANENT_TEETH.flatMap((permanent) => {
-    if (permanent.pos === 8) return recorded.has(permanent.fdi) ? [permanent] : [];
-    if (permanent.pos > 5) return [permanent];
+    if (permanent.pos > 5) {
+      const erupted = permanent.pos < 8 && age >= ERUPTION_AGE[permanent.arch][permanent.pos - 1];
+      return erupted || recorded.has(permanent.fdi) ? [permanent] : [];
+    }
     const primary = PRIMARY_TEETH.find((t) => t.arch === permanent.arch && t.side === permanent.side && t.pos === permanent.pos)!;
     if (recorded.has(permanent.fdi)) return [permanent];
     if (recorded.has(primary.fdi)) return [primary];

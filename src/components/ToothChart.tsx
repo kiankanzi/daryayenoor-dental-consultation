@@ -559,7 +559,7 @@ export default function ToothChart({ marks, dentition, age, view, editor, picker
             {dentition !== "primary" && <p className="text-center text-xs text-faint lg:hidden">برای دیدن همهٔ دندان‌ها، نمودار را به چپ و راست بکشید.</p>}
           </>
         )}
-        {dentition === "mixed" && !picker && <p className="mt-3 text-center text-xs leading-6 text-muted">در دورهٔ دندانی مخلوط، هر جایگاه دندانی را نشان می‌دهد که برای آن سابقه ثبت شده است؛ اگر سابقه‌ای نباشد، دندان معمول در سن بیمار نمایش داده می‌شود. برای دیدن همهٔ دندان‌های یک مجموعه، «دائمی» یا «شیری» را انتخاب کنید.</p>}
+        {dentition === "mixed" && !picker && <p className="mt-3 text-center text-xs leading-6 text-muted">در دورهٔ دندانی مخلوط، هر جایگاه دندانی را نشان می‌دهد که برای آن سابقه ثبت شده است؛ اگر سابقه‌ای نباشد، دندان معمول در سن بیمار نمایش داده می‌شود و دندانی که هنوز زمان رویش آن نرسیده، نمایش داده نمی‌شود. برای دیدن همهٔ دندان‌های یک مجموعه، «دائمی» یا «شیری» را انتخاب کنید.</p>}
       </div>
 
       {/* details: a side panel on wide screens, a sheet that slides up on phones */}
