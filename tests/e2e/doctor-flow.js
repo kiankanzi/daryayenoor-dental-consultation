@@ -1,7 +1,11 @@
-// Sign-up, the consultant opening a case and booking, the doctor: chart, referral, treatment plan, working hours, recording the call; what the patient then sees.
+// The whole path of one patient: sign-up with a preferred doctor, the locked panel and the demo while waiting,
+// the account manager taking the patient on and recording the call, the case form with several problems and one doctor,
+// the doctor's diagnosis form, a plain-text referral with automatic access, the treatment plan, working hours,
+// recording the call; and what the patient then sees, including the chart's timeline.
 const { chromium } = require('playwright');
 const out = process.argv[2];
 const B = process.env.BASE_URL || 'http://localhost:4173';
+const KEY = 'daryayenoor-demo-v3';
 const P = '09125014873', C = '09351962084', D1 = '09126408137', D2 = '09382751946', D3 = '09123596702', ADMIN = '09124873561';
 (async () => {
   const browser = await chromium.launch();
@@ -9,12 +13,14 @@ const P = '09125014873', C = '09351962084', D1 = '09126408137', D2 = '0938275194
     const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
     const errors = [];
+    const failed = [];
     page.on('console', m => m.type() === 'error' && errors.push(m.text()));
     page.on('pageerror', e => errors.push('PAGEERROR ' + e.message));
     page.on('dialog', d => d.accept());
     const shot = async (n, wait = 900, full = false) => { await page.waitForTimeout(wait); await page.screenshot({ path: `${out}/${name}-${n}.png`, fullPage: full }); };
     const nav = (frag) => page.click(`nav:visible a[href$="${frag}/"]`);
     const tab = (t) => page.click(`[role=group][aria-label="بخش‌های پروندهٔ بیمار"] button:has-text("${t}")`);
+    const tooth = (scope, fdi) => page.locator(`${scope} g.tooth[aria-label^="دندان ${fdi}،"] .tooth-body`).first();
     const login = async (mobile) => {
       await page.goto(B + '/login/');
       await page.waitForSelector('#mobile');
@@ -25,6 +31,8 @@ const P = '09125014873', C = '09351962084', D1 = '09126408137', D2 = '0938275194
     };
     const logout = async () => { await page.click(name === 'desktop' ? 'aside button:has-text("خروج")' : 'header button[aria-label="خروج"]'); await page.waitForURL(/\/login/); };
     const say = (...a) => console.log(name, ...a);
+    // a check that must hold: said either way, and the run fails when it does not
+    const check = (what, ok) => { console.log(name, ok ? 'ok  ' : 'FAIL', what); if (!ok) failed.push(what); };
 
     // login page offers the accounts
     await page.goto(B + '/login/');
@@ -33,91 +41,208 @@ const P = '09125014873', C = '09351962084', D1 = '09126408137', D2 = '0938275194
     await page.click('[data-account="patient-1"]');
     say('account pick fills number:', await page.inputValue('#mobile'));
 
-    // seeded patient confirms their name and fills the rest
+    // sign-up, step 1: name, year of birth and sex only
     await login(P);
     await page.waitForURL(/\/onboarding/);
     await page.waitForFunction(() => document.querySelector('#firstName').value === 'کیان');
-    say('onboarding prefilled:', await page.inputValue('#firstName'), await page.inputValue('#lastName'));
-    await page.selectOption('select[aria-label="روز تولد"]', '3'); await page.selectOption('select[aria-label="ماه تولد"]', '2'); await page.selectOption('select[aria-label="سال تولد"]', '1372');
-    await page.click('label:has-text("مرد"), button:text-is("مرد")'); await page.click('button[type=submit]');
+    check('sign-up asks for the year only, no day, month or national id', await page.locator('select[aria-label="روز تولد"], select[aria-label="ماه تولد"], #nationalId').count() === 0);
+    check('sex is one field, not two buttons', await page.locator('select#gender').count() === 1 && await page.locator('input[type=radio][name=gender]').count() === 0);
+    await page.click('button[type=submit]');
+    await page.waitForSelector('text=سال تولد را انتخاب کنید.');
+    await page.selectOption('#birthYear', '1372'); await page.selectOption('#gender', 'male');
+    await shot('01-signup-details', 400);
+    await page.click('button[type=submit]');
+
+    // step 2: the doctor the patient would like, or "not sure"
+    await page.waitForSelector('text=ترجیح می‌دهید با کدام پزشک صحبت کنید؟');
+    check('three doctors and a "not sure" button are offered', await page.locator('[role=radio]').count() === 3 && await page.locator('button:has-text("مطمئن نیستم")').count() === 1);
+    check('finishing needs a choice', await page.locator('button:has-text("پایان ثبت‌نام")').isDisabled());
+    await page.click('[role=radio]:has-text("رزا")');
+    await shot('02-signup-doctor', 400);
+    await page.click('button:has-text("پایان ثبت‌نام")');
+
+    // the confirmation: the countdown sits above the notice
     await page.waitForURL(/\/welcome/);
+    await page.waitForSelector('[role=timer]');
+    const timerBox = await page.locator('[role=timer]').boundingBox();
+    const noticeBox = await page.locator('p:has-text("حداکثر تا")').boundingBox();
+    check('welcome: countdown above the notice', timerBox.y + timerBox.height <= noticeBox.y);
+    check('welcome names the chosen doctor', await page.locator('text=دکتر رزا رضایی').count() === 1);
+    await shot('03-welcome', 700);
     await page.click('text=رفتن به صفحهٔ من'); await page.waitForURL(/\/home/);
+
+    // home while waiting: countdown, the demo on the chart, everything else greyed out
+    await page.waitForSelector('[data-waiting] [role=timer]');
+    await page.waitForSelector('[data-chart-demo]');
+    check('home: three menu entries are locked', await page.locator('nav:visible [data-locked]').count() === 3);
+    check('home: open entries are home, messages and account', await page.locator('nav:visible a').count() === 3);
+    await shot('04-home-waiting-demo', 2500, true);
+    await page.locator('nav:visible [data-locked]').first().click({ force: true });
+    await page.waitForSelector('p[role=status]:has-text("دسترسی کامل به پنل پس از تماس اکانت منیجر")');
+    say('locked entry explains itself: ok');
+    for (const where of ['/chart/', '/cases/', '/documents/']) { await page.goto(B + where); await page.waitForURL(/\/home\/$/); }
+    say('locked pages lead back home: ok');
+    await page.waitForSelector('[data-chart-demo][data-done]', { timeout: 30000 });
+    check('demo ends greyed out with the notice', await page.locator('[data-chart-demo] [data-locked-notice]').isVisible());
+    await shot('05-home-demo-locked', 900, true);
+    await page.click('button:has-text("نمایش دوباره")');
+    await page.waitForSelector('[data-chart-demo]:not([data-done])');
+    say('demo replays: ok');
+
+    // the chat is open already; what is written waits for whoever takes the patient on
+    await nav('messages');
+    await page.locator('[data-thread-link]').first().click();
+    await page.waitForSelector('[data-thread-notice]');
+    await page.fill('textarea[aria-label="متن پیام"]', 'سلام، دندان عقب سمت راستم درد می‌کند.');
+    await page.click('button[aria-label="فرستادن پیام"]');
+    await page.waitForSelector('section[data-thread] li:has-text("سلام، دندان عقب سمت راستم درد می‌کند.")');
+    await shot('06-chat-while-waiting', 600);
+    await nav('account'); await page.waitForSelector('text=پزشک دلخواه');
+    check('profile shows year of birth and the preferred doctor', await page.locator('dl >> text=۱۳۷۲').count() === 1 && await page.locator('dl >> text=دکتر رزا رضایی').count() === 1 && await page.locator('text=کد ملی').count() === 0);
     await page.goto(B + '/doctor/'); await page.waitForURL(/\/home/);
     say('patient blocked from doctor area: ok');
     await logout();
 
-    // consultant opens a case with doctor 2 as lead and books
+    // the account manager sees the preference and the waiting message, and takes the patient on
     await login(C);
     await page.waitForURL(/\/consultant/);
+    await page.waitForSelector('[data-preferred]');
+    check('queue shows the preferred doctor', (await page.textContent('[data-preferred]')).includes('دکتر رزا رضایی'));
+    check('queue shows the waiting message', await page.locator('[data-waiting-messages]').count() === 1);
+    await shot('07-queue', 500);
     await page.click('text=پذیرش بیمار');
     await page.waitForURL(/consultant\/patient/);
     const patientId = new URL(page.url()).searchParams.get('id');
-    await page.click('text=پروندهٔ جدید');
-    await page.fill('#case-text', 'دندان عقب سمت راست بالا هنگام جویدن درد می‌گیرد.');
-    await page.click('button:has-text("درد")');
-    await page.locator('.tooth').nth(5).click();
+    await page.waitForSelector('[data-contact-gate]');
+    check('no case before the call is recorded', await page.locator('button:has-text("پروندهٔ جدید")').isDisabled());
+    await page.waitForSelector('nav:visible [data-badge]', { timeout: 15000 });
+    say('the message written in the queue arrives unread: ok');
+    await shot('08-contact-gate', 500, true);
+    await logout();
+
+    // taken on but not called yet: the patient is still locked and sees who will call
+    await login(P);
+    await page.waitForURL(/\/home/);
+    await page.waitForSelector('[data-waiting]:has-text("یگانه رحمانی")');
+    check('still locked until the call is recorded', await page.locator('nav:visible [data-locked]').count() === 3 && await page.locator('[data-chart-demo]').count() === 1);
+    await shot('09-home-taken-not-called', 600);
+    await logout();
+
+    // the call is recorded, then the case form: two problems, one on a tooth and one on an area, one doctor
+    await login(C);
+    await page.waitForURL(/\/consultant/);
+    await nav('patients'); await page.click('a:has-text("کیان کنزی")');
+    await page.click('button:has-text("تماس گرفته شد")');
+    await page.waitForSelector('[data-contact-gate]', { state: 'detached' });
+    await page.click('button:has-text("پروندهٔ جدید")');
+    await page.waitForSelector('[data-problem-open]');
+    await page.fill('#problem-text-0', 'دندان عقب سمت راست بالا هنگام جویدن درد می‌گیرد.');
+    await page.click('[data-problem-open] button:has-text("درد")');
+    await tooth('[data-problem-open]', '۱۶').click();
+    check('pointed tooth is named in the form', (await page.textContent('[data-problem-open] [data-where]')).includes('دندان ۱۶'));
+    await shot('10-problem-form', 500, true);
+    await page.click('[data-add-problem]');
+    await page.waitForSelector('#problem-text-1');
+    await page.fill('#problem-text-1', 'لثه‌های پایین هنگام مسواک زدن خون‌ریزی می‌کند.');
+    await page.click('[data-problem-open] button:has-text("خون‌ریزی لثه")');
+    await page.click('[data-problem-open] [data-area="lower"]');
+    check('named area is shown in the form', (await page.textContent('[data-problem-open] [data-where]')).includes('فک پایین'));
+    check('the first problem folds into a line', (await page.textContent('[data-problem-summary]')).includes('دندان ۱۶'));
+    await shot('11-two-problems', 500, true);
     await page.click('button:has-text("ادامه")');
     await page.click('button:has-text("نگه داشتن دندان تا حد امکان")');
     await page.click('button:has-text("ادامه")');
-    await page.click('button:has-text("رزا")');
-    await shot('01-wizard-team', 500);
+    await page.waitForSelector('[role=radiogroup][aria-label="پزشک پرونده"]');
+    check('the preferred doctor is preselected and marked', await page.locator('[role=radio][aria-checked=true]:has-text("رزا"):has-text("ترجیح بیمار")').count() === 1);
+    await page.click('[role=radio]:has-text("مجتبی")');
+    check('only one doctor can be chosen', await page.locator('[role=radio][aria-checked=true]').count() === 1);
+    await page.click('[role=radio]:has-text("رزا")');
+    await shot('12-wizard-one-doctor', 500);
     await page.click('text=ایجاد پرونده و رزرو نوبت');
     await page.waitForSelector('text=اکنون می‌توانید نوبت');
-    await page.locator('button:has-text("شنبه"):not([disabled])').first().click();
-    await page.click('button:has-text("۱۰:۳۰")');
+    // the second open day: today's hours may already be over
+    await page.locator('[data-day]:not([disabled])').nth(1).click();
+    await page.waitForSelector('[data-slot]');
+    check('visits are 15 minutes long', await page.locator('[data-slot="10:15"]').count() === 1 && await page.locator('[data-slot="10:45"]').count() === 1);
+    await shot('13-slots-15-minutes', 400, true);
+    await page.click('[data-slot="10:15"]');
     await page.click('button:has-text("رزرو نوبت")');
     await page.waitForSelector('text=نوبت رزرو شده');
+    check('the case lists both problems and its main doctor', await page.locator('[data-case] [data-problems] li').count() === 2 && await page.locator('[data-case] >> text=پزشک اصلی:').count() === 1);
+    // the chart only shows what the form said
+    await tab('نمودار');
+    await page.waitForSelector('[data-chart-panel] .tooth');
+    check('problem on an area is washed over its teeth', await page.locator('[data-chart-panel] .tooth-wash').count() === 16);
+    await tooth('[data-chart-panel]', '۱۶').click();
+    await page.waitForSelector('aside li:has-text("محل مشکل به گفتهٔ بیمار")');
+    check('nothing can be recorded on the chart itself', await page.locator('aside form, aside select, aside button:has-text("ثبت")').count() === 0);
+    await shot('14-chart-from-form', 700, name === 'desktop');
+    if (name === 'mobile') await page.click('[aria-label="بستن"]');
     await logout();
 
     // a doctor who is not on the case cannot open the file
     await login(D3);
     await page.waitForURL(/\/doctor/);
     await page.waitForSelector('text=نوبتی در پیش نیست');
-    await shot('02-doctor-empty-home', 600);
     await page.goto(B + '/doctor/patient/?id=' + patientId);
     await page.waitForSelector('text=این بیمار در دسترس شما نیست');
     say('doctor outside the case blocked: ok');
     await page.goto(B + '/consultant/'); await page.waitForURL(/\/doctor\/$/);
-    say('doctor blocked from consultant area: ok');
+    say('doctor blocked from the account manager area: ok');
     await logout();
 
-    // lead doctor
+    // the main doctor
     await login(D2);
     await page.waitForURL(/\/doctor/);
     await page.waitForSelector('text=کیان کنزی');
-    await shot('03-doctor-home', 900, true);
-    await nav('patients'); await page.waitForSelector('text=پزشک اصلی'); await shot('04-doctor-patients');
+    await shot('15-doctor-home', 900, true);
+    await nav('patients'); await page.waitForSelector('text=پزشک اصلی'); await shot('16-doctor-patients');
     await page.click('a:has-text("کیان کنزی")');
     await page.waitForURL(/doctor\/patient/);
     await page.waitForSelector('text=ارجاع به همکار');
-    await shot('05-doctor-file', 800, true);
+    check('the file names the preferred doctor', (await page.textContent('[data-preferred]')).includes('دکتر رزا رضایی'));
+    await shot('17-doctor-file', 800, true);
 
-    // chart: a doctor's record starts as a confirmed finding
+    // referral: plain text only, and the colleague joins at once
+    await page.click('button:has-text("ارجاع به همکار")');
+    await page.waitForSelector('[data-referral-form]');
+    check('referral is text only: no teeth to pick', await page.locator('[data-referral-form] .tooth').count() === 0);
+    await page.click('[data-referral-form] button:has-text("مجتبی")');
+    check('referral needs its text', await page.locator('button:has-text("ارسال ارجاع")').isDisabled());
+    await page.fill('[data-referral-form] textarea', 'آیا دندان ۱۶ قابل نگهداری است یا باید کشیده شود؟');
+    await shot('18-referral-form', 600, true);
+    await page.click('button:has-text("ارسال ارجاع")');
+    await page.waitForSelector('[data-referrals] >> text=در انتظار پاسخ');
+    check('the colleague is a consulting doctor of the case at once', await page.locator('[data-case] span:has-text("پزشک مشاور:"):has-text("دکتر مجتبی آزادبخت")').count() >= 1);
+    await shot('19-referral-sent', 600, true);
+
+    // diagnosis: a form, with a tooth for one finding and an area for the other
+    await tab('تشخیص');
+    await page.waitForSelector('[data-diagnosis-form]');
+    await page.click('button:has-text("ثبت تشخیص")');
+    await page.waitForSelector('text=خلاصهٔ تشخیص را بنویسید یا دست‌کم یک یافته ثبت کنید.');
+    await page.fill('#diagnosis-summary', 'دندان ۱۶ پوسیدگی عمیق دارد و لثهٔ فک پایین ملتهب است.');
+    await page.click('[data-add-finding]');
+    await page.selectOption('[data-finding-open] select', 'caries');
+    await page.fill('[data-finding-open] input', 'پوسیدگی عمیق نزدیک به عصب');
+    await tooth('[data-finding-open]', '۱۶').click();
+    await page.click('button:has-text("تأیید این یافته")');
+    await page.click('[data-add-finding]');
+    await page.selectOption('[data-finding-open] select', 'recession');
+    await page.click('[data-finding-open] [data-area="lower"]');
+    await shot('20-diagnosis-form', 600, true);
+    await page.click('button:has-text("ثبت تشخیص")');
+    await page.waitForSelector('[role=status]:has-text("تشخیص ثبت شد")');
     await tab('نمودار');
-    await page.locator('.tooth').nth(5).click();
-    say('doctor default layer:', await page.inputValue('aside select >> nth=1'));
-    await page.selectOption('aside select >> nth=0', 'caries');
-    await page.click('aside button:has-text("اکلوزال")'); await page.click('aside button:has-text("دیستال")');
-    await page.fill('aside input[aria-label="یادداشت"]', 'پوسیدگی عمیق نزدیک به عصب');
-    await page.click('aside button:has-text("ثبت روی نمودار")');
-    await page.waitForSelector('aside li:has-text("پوسیدگی")');
+    await tooth('[data-chart-panel]', '۱۶').click();
+    await page.waitForSelector('aside li:has-text("پوسیدگی"):has-text("تشخیص پزشک")');
+    check('the chart has a timeline once it has a history', await page.locator('[data-timeline]').count() === 1);
+    await shot('21-chart-with-diagnosis', 700, name === 'desktop');
     if (name === 'mobile') await page.click('[aria-label="بستن"]');
 
-    // referral to doctor 1, pointing at two teeth
-    await tab('پرونده‌ها');
-    await page.click('button:has-text("ارجاع به همکار")');
-    await page.click('button:has-text("ارسال ارجاع")', { trial: true }).catch(() => {});
-    say('referral needs a colleague (button disabled):', await page.locator('button:has-text("ارسال ارجاع")').isDisabled());
-    await page.click('button:has-text("مجتبی")');
-    await page.locator('.tooth').nth(5).locator('.tooth-body').first().click(); await page.locator('.tooth').nth(4).locator('.tooth-body').first().click();
-    await page.fill('textarea', 'آیا این دندان قابل نگهداری است یا باید کشیده شود؟');
-    await shot('06-referral-form', 700, true);
-    await page.click('button:has-text("ارسال ارجاع")');
-    await page.waitForSelector('text=ارجاع‌های این پرونده');
-    await shot('07-referral-sent', 700, true);
-
-    // treatment plan
+    // treatment plan: its own step, as before
     await tab('طرح درمان');
+    check('the plan shows the diagnosis', await page.locator('[data-diagnosis] >> text=پوسیدگی').count() >= 1);
     await page.click('button:has-text("افزودن به طرح درمان")');
     await page.waitForSelector('text=دندان این درمان را مشخص کنید');
     const form = page.locator('form:has-text("افزودن درمان")');
@@ -135,16 +260,25 @@ const P = '09125014873', C = '09351962084', D1 = '09126408137', D2 = '0938275194
     await page.click('button:has-text("افزودن به طرح درمان")');
     await page.waitForSelector('li:has-text("جرم‌گیری")');
     await page.fill('textarea', 'ابتدا درمان ریشهٔ دندان ۱۶ و سپس روکش. جرم‌گیری در همان جلسهٔ اول انجام می‌شود.');
-    await shot('08-plan-draft', 700, true);
+    await shot('22-plan-draft', 700, true);
     say('plan total shown:', (await page.textContent('dl >> text=جمع هزینهٔ تقریبی طرح درمان >> xpath=..')).trim());
     await page.click('button:has-text("ارسال طرح درمان برای بیمار")');
     await page.waitForSelector('text=این طرح برای بیمار ارسال شده است');
     await tab('نمودار');
-    await page.locator('.tooth').nth(5).locator('.tooth-body').first().click();
+    await tooth('[data-chart-panel]', '۱۶').click();
     await page.waitForSelector('aside li:has-text("درمان ریشه")');
-    say('plan items on chart, locked (no delete):', await page.locator('aside li:has-text("درمان ریشه") button').count() === 0, '| own record deletable:', await page.locator('aside li:has-text("پوسیدگی") button').count() === 1);
-    await shot('09-chart-with-plan', 700, name === 'desktop');
     if (name === 'mobile') await page.click('[aria-label="بستن"]');
+
+    // the diagnosis is changed: the finding that is gone stays in the history
+    await tab('تشخیص');
+    await page.click('button[aria-label="حذف یافتهٔ ۲"]');
+    await page.click('button:has-text("به‌روزرسانی تشخیص")');
+    await page.waitForSelector('[role=status]:has-text("تشخیص ثبت شد")');
+    await tab('نمودار');
+    await page.click('button:has-text("فهرست سوابق")');
+    await page.waitForSelector('text=همهٔ سوابق نمودار');
+    check('a finding that was taken back stays in the history', await page.locator('ol li:has-text("تحلیل لثه"):has-text("دیگر برقرار نیست")').count() === 1);
+    await shot('23-chart-history-list', 600, true);
 
     // working hours
     await nav('schedule'); await page.waitForSelector('text=ذخیرهٔ ساعات کاری');
@@ -152,81 +286,116 @@ const P = '09125014873', C = '09351962084', D1 = '09126408137', D2 = '0938275194
     await page.selectOption('li[data-day="4"] select >> nth=0', '09:00'); await page.selectOption('li[data-day="4"] select >> nth=1', '09:00');
     await page.click('text=ذخیرهٔ ساعات کاری');
     await page.waitForSelector('p[role=alert]');
-    say('bad range rejected:', (await page.textContent('p[role=alert]')).trim());
+    check('a working range needs at least one 15-minute visit', (await page.textContent('p[role=alert]')).includes('۱۵ دقیقه'));
     await page.selectOption('li[data-day="4"] select >> nth=1', '12:00');
     await page.click('text=ذخیرهٔ ساعات کاری');
     await page.waitForSelector('text=ذخیره شد.');
-    await shot('10-schedule', 600, true);
+    await shot('24-schedule', 600, true);
     await page.reload(); await page.waitForSelector('text=ذخیرهٔ ساعات کاری');
     say('hours kept after reload:', await page.inputValue('li[data-day="4"] select >> nth=1'));
     await logout();
 
-    // invited colleague accepts; still no access until the patient side accepts
+    // the colleague has the whole file without accepting anything, and answers in plain text
     await login(D1);
     await page.waitForURL(/\/doctor/);
-    await page.waitForSelector('text=ارجاع‌های همکاران');
-    await shot('11-invitation', 700, true);
-    await page.click('button:has-text("می‌پذیرم")');
-    await page.waitForSelector('text=در انتظار پذیرش بیمار');
-    await page.goto(B + '/doctor/patient/?id=' + patientId);
-    await page.waitForSelector('text=این بیمار در دسترس شما نیست');
-    say('colleague has no access before the patient accepts: ok');
+    await page.waitForSelector('[data-invitations]');
+    check('nothing to accept or decline', await page.locator('button:has-text("می‌پذیرم"), button:has-text("نمی‌پذیرم")').count() === 0);
+    await shot('25-referral-received', 700, true);
+    await page.click('[data-invitations] a:has-text("پرونده و تاریخچهٔ بیمار")');
+    await page.waitForURL(/doctor\/patient/);
+    await page.waitForSelector('[data-case]');
+    say('the colleague opens the whole file at once: ok');
+    await tab('طرح درمان'); await page.waitForSelector('text=را پزشک اصلی');
+    check('a consulting doctor cannot edit the plan', await page.locator('text=افزودن به طرح درمان').count() === 0);
+    await tab('تشخیص'); await page.waitForSelector('[data-diagnosis]');
+    check('a consulting doctor cannot edit the diagnosis', await page.locator('[data-diagnosis-form]').count() === 0);
+    await tab('تاریخچه');
+    await page.fill('[data-reply-form] textarea', 'با درمان ریشه و روکش قابل نگهداری است؛ نیازی به کشیدن نیست.');
+    await page.click('button:has-text("ارسال پاسخ")');
+    await page.waitForSelector('[data-referrals] >> text=پاسخ داده شد');
+    check('the answer is given once', await page.locator('[data-reply-form]').count() === 0);
+    await shot('26-referral-answered', 600, true);
     await logout();
 
-    // consultant accepts for the patient
+    // the account manager reads the answer and brings in another consulting doctor from the file
     await login(C);
     await page.waitForURL(/\/consultant/);
     await nav('patients'); await page.click('a:has-text("کیان کنزی")');
-    await page.waitForSelector('text=پذیرش از طرف بیمار');
-    await shot('12-consultant-referral', 700, true);
-    await page.click('button:has-text("پذیرش از طرف بیمار")');
-    await page.waitForSelector('text=پذیرفته شد');
-    say('colleague added to team:', await page.locator('article:has-text("تیم درمان") >> text=دکتر مجتبی آزادبخت').count() > 0);
+    await page.waitForSelector('[data-referrals] >> text=نیازی به کشیدن نیست');
+    check('the account manager only reads the referral', await page.locator('[data-reply-form], button:has-text("پذیرش از طرف بیمار")').count() === 0);
+    await page.click('[data-case] button:has-text("پزشک مشاور")');
+    await page.waitForSelector('[data-team-editor]');
+    await page.click('[data-team-editor] button[aria-pressed=false]:has-text("محمد")');
+    await shot('27-add-consulting-doctor', 500, true);
+    await page.click('button:has-text("ذخیرهٔ پزشکان پرونده")');
+    await page.waitForSelector('[data-team-editor]', { state: 'detached' });
+    check('two consulting doctors beside the main doctor', await page.locator('[data-case] span:has-text("پزشک مشاور:")').count() >= 2 && await page.locator('[data-case] >> text=پزشک اصلی:').count() === 1);
     await tab('طرح درمان'); await page.waitForSelector('text=جمع هزینهٔ تقریبی طرح درمان');
-    say('consultant cannot edit plan:', await page.locator('text=افزودن به طرح درمان').count() === 0);
-    await shot('13-consultant-plan', 600, true);
+    check('the account manager cannot edit the plan', await page.locator('text=افزودن به طرح درمان').count() === 0);
+    await shot('28-account-manager-plan', 600, true);
     await logout();
 
-    // colleague now has the patient, reads the plan, cannot write it
-    await login(D1);
+    // the doctor added from the file now has the patient
+    await login(D3);
     await page.waitForURL(/\/doctor/);
-    await nav('patients'); await page.click('a:has-text("کیان کنزی")');
-    await page.waitForSelector('text=ارجاع به همکار');
-    await tab('طرح درمان'); await page.waitForSelector('text=را پزشک اصلی');
-    say('non-lead doctor cannot edit plan:', await page.locator('text=افزودن به طرح درمان').count() === 0);
+    await page.goto(B + '/doctor/patient/?id=' + patientId);
+    await page.waitForSelector('[data-case]');
+    say('consulting doctor added by the account manager has access: ok');
     await logout();
 
-    // the appointment time passes; the lead doctor records the call and completes a treatment
-    await page.evaluate(() => { const k = 'daryayenoor-demo-v2'; const db = JSON.parse(localStorage.getItem(k)); const at = new Date(Date.now() - 3600e3).toISOString(); db.appointments[0].start = at; db.appointments[0].joined = { patient: at, doctor: at }; localStorage.setItem(k, JSON.stringify(db)); });
+    // the appointment time passes; the main doctor records the call and completes a treatment
+    await page.evaluate((k) => { const db = JSON.parse(localStorage.getItem(k)); const at = new Date(Date.now() - 3600e3).toISOString(); db.appointments[0].start = at; db.appointments[0].joined = { patient: at, doctor: at }; localStorage.setItem(k, JSON.stringify(db)); }, KEY);
     await login(D2);
     await page.waitForURL(/\/doctor/);
     await page.waitForSelector('text=در انتظار ثبت نتیجه');
     await page.click('button:has-text("ثبت نتیجهٔ مشاوره")');
     await page.fill('textarea', 'دندان ۱۶ نیاز به درمان ریشه و روکش دارد. طرح درمان ارسال شد.');
-    await shot('14-record-outcome', 600, true);
+    await shot('29-record-outcome', 600, true);
     await page.click('button:has-text("مشاوره انجام شد")');
     await page.waitForSelector('text=نوبتی در پیش نیست');
-    await nav('appointments'); await page.waitForSelector('text=گذشته و لغوشده'); await shot('15-doctor-appointments', 600, true);
+    await nav('appointments'); await page.waitForSelector('text=گذشته و لغوشده'); await shot('30-doctor-appointments', 600, true);
     await nav('patients'); await page.click('a:has-text("کیان کنزی")');
     await page.waitForSelector('text=ارجاع به همکار');
     await tab('طرح درمان');
     await page.locator('li:has-text("جرم‌گیری") button:has-text("انجام شد")').click();
     await page.waitForSelector('text=درمان‌های انجام‌شده');
-    await shot('16-plan-progress', 600, true);
+    await shot('31-plan-progress', 600, true);
     await logout();
 
-    // patient sees everything, edits nothing
+    // the patient: the whole panel is open, the chart is on the home page with its timeline
     await login(P);
     await page.waitForURL(/\/home/); await page.waitForSelector('text=همهٔ مراحل انجام شد');
-    await shot('17-patient-home', 1800, true);
+    check('the whole panel is open after the call', await page.locator('nav:visible [data-locked]').count() === 0 && await page.locator('nav:visible a').count() === 6);
+    check('the menu says «تاریخچه», not «پرونده‌ها»', await page.locator('nav:visible a:has-text("تاریخچه")').count() === 1 && await page.locator('nav:visible a:has-text("پرونده‌ها")').count() === 0);
+    await page.waitForSelector('[data-home-chart] [data-chart-panel] .tooth');
+    check('home shows the real chart with a timeline, not the demo', await page.locator('[data-chart-demo]').count() === 0 && await page.locator('[data-home-chart] [data-timeline]').count() === 1);
+    await shot('32-patient-home', 1800, true);
+    // back to the first day: only what the patient reported is on the chart
+    await page.focus('#chart-timeline');
+    await page.keyboard.press('Home');
+    await page.waitForFunction(() => document.querySelector('[data-chart-status]').textContent.startsWith('وضعیت در'));
+    await tooth('[data-home-chart]', '۱۶').click();
+    await page.waitForSelector('aside li:has-text("محل مشکل به گفتهٔ بیمار")');
+    check('timeline at the start: the report only, no diagnosis yet', await page.locator('aside li').count() === 1);
+    await shot('33-timeline-first-day', 700, name === 'desktop');
+    if (name === 'mobile') await page.click('[aria-label="بستن"]');
+    await page.click('button:has-text("بازگشت به اکنون")');
+    await page.waitForFunction(() => document.querySelector('[data-chart-status]').textContent.startsWith('آخرین وضعیت'));
+    // on a wide screen the tooth's details are still open and follow the timeline
+    if (name === 'mobile') await tooth('[data-home-chart]', '۱۶').click();
+    await page.waitForSelector('aside li:has-text("درمان ریشه")');
+    check('timeline now: diagnosis and proposed treatments', await page.locator('aside li').count() >= 3);
+    if (name === 'mobile') await page.click('[aria-label="بستن"]');
+
     await nav('cases'); await page.waitForSelector('text=طرح درمان آماده است');
-    say('patient sees referral, no buttons:', await page.locator('text=پیشنهاد پزشک برای افزودن همکار').count() === 1, await page.locator('text=پذیرش از طرف بیمار').count() === 0);
-    await shot('18-patient-cases', 700, true);
+    check('the section is titled «تاریخچه»', await page.locator('h1:has-text("تاریخچه")').count() === 1);
+    check('the patient reads problems, diagnosis and the referral with its answer', await page.locator('[data-problems] li').count() === 2 && await page.locator('[data-diagnosis]').count() === 1 && await page.locator('[data-referrals] >> text=نیازی به کشیدن نیست').count() === 1 && await page.locator('[data-reply-form]').count() === 0);
+    await shot('34-patient-history', 700, true);
     await page.click('[role=group] button:has-text("طرح درمان")'); await page.waitForSelector('text=جمع هزینهٔ تقریبی طرح درمان');
-    say('patient plan read-only:', await page.locator('text=افزودن به طرح درمان').count() === 0, '| completed section:', await page.locator('text=درمان‌های انجام‌شده').count() > 0);
-    await shot('19-patient-plan', 700, true);
-    await page.click('[role=group] button:has-text("نوبت‌ها")'); await page.waitForSelector('text=انجام شد'); await shot('20-patient-appointments', 600);
-    await nav('chart'); await page.waitForSelector('.tooth'); await shot('21-patient-chart', 1200);
+    check('the patient reads the plan and cannot change it', await page.locator('text=افزودن به طرح درمان').count() === 0 && await page.locator('text=درمان‌های انجام‌شده').count() > 0);
+    await shot('35-patient-plan', 700, true);
+    await page.click('[role=group] button:has-text("نوبت‌ها")'); await page.waitForSelector('text=انجام شد'); await shot('36-patient-appointments', 600);
+    await nav('chart'); await page.waitForSelector('[data-chart-panel] .tooth'); await shot('37-patient-chart', 1200, true);
     await logout();
 
     // admin lands in the staff area and sees the patient
@@ -235,7 +404,8 @@ const P = '09125014873', C = '09351962084', D1 = '09126408137', D2 = '0938275194
     await nav('patients'); await page.waitForSelector('text=کیان کنزی');
     say('admin sees patient: ok');
     say('errors', JSON.stringify(errors));
-    if (errors.length) process.exitCode = 1;
+    if (errors.length || failed.length) process.exitCode = 1;
+    if (failed.length) say('FAILED CHECKS', JSON.stringify(failed));
     await ctx.storageState({ path: `${out}/state-${name}.json`, indexedDB: true });
     await ctx.close();
   }

@@ -5,11 +5,12 @@ import { Check, RotateCcw, Send, Trash2 } from "lucide-react";
 import { ApiError, addPlanItem, displayName, listTreatments, removePlanItem, setPlanItemStatus, setPlanSummary, submitPlan, type Case, type CatalogItem, type PlanItem, type PlanItemInput, type TreatmentPlan, type User } from "@/lib/api";
 import { amountDigits, formatAmount, formatJalali, formatToman, toFa } from "@/lib/format";
 import { PERMANENT_TEETH, PRIMARY_TEETH, SURFACES, fullName, surfaceLabel, toothByFdi, type Surface } from "@/lib/teeth";
-import { STATE_BY_ID, type ToothMark } from "@/lib/tooth-states";
+import { DiagnosisView } from "@/components/records";
+import { STATE_BY_ID } from "@/lib/tooth-states";
 
-// A treatment plan has three parts: what the dentist found (taken from the tooth chart),
-// what they propose, and what has been done. The patient and the consultant only read it;
-// the lead doctor of the case edits it.
+// A treatment plan has three parts: what the dentist found (the diagnosis of the case), what they
+// propose, and what has been done. The patient and the account manager only read it; the main
+// doctor of the case edits it.
 
 const surfacesText = (fdi: number, surfaces?: Surface[]) => {
   const tooth = toothByFdi(fdi);
@@ -61,13 +62,10 @@ interface ViewProps {
   plan: TreatmentPlan;
   c?: Case;
   doctors: User[];
-  /** the patient's chart records; confirmed findings are listed as the existing status */
-  marks: ToothMark[];
   itemActions?: (i: PlanItem) => ReactNode;
 }
 
-export function PlanView({ plan, c, doctors, marks, itemActions }: ViewProps) {
-  const existing = marks.filter((m) => m.layer === "existing" && !m.locked).sort((a, b) => a.fdi - b.fdi);
+export function PlanView({ plan, c, doctors, itemActions }: ViewProps) {
   const proposed = plan.items.filter((i) => i.status === "proposed");
   const completed = plan.items.filter((i) => i.status === "completed");
   const sum = (items: PlanItem[]) => items.reduce((s, i) => s + i.price, 0);
@@ -85,26 +83,8 @@ export function PlanView({ plan, c, doctors, marks, itemActions }: ViewProps) {
       </div>
       {plan.summary && <p className="mt-3 whitespace-pre-line rounded-2xl bg-brand-50 px-4 py-3 text-sm leading-7">{plan.summary}</p>}
 
-      <Section title="وضعیت موجود" hint="یافته‌های دندانپزشک که روی نمودار دندان ثبت شده است.">
-        {existing.length === 0 ? (
-          <p className="text-sm text-muted">یافته‌ای روی نمودار ثبت نشده است.</p>
-        ) : (
-          <ul className="divide-y divide-line rounded-2xl border border-line">
-            {existing.map((m) => (
-              <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 sm:px-4">
-                <ToothTag fdi={m.fdi} />
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">
-                    <span className="ml-1.5 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: STATE_BY_ID[m.state]?.color }} />
-                    {STATE_BY_ID[m.state]?.label}
-                  </p>
-                  <p className="text-xs text-muted">{[toothByFdi(m.fdi) ? fullName(toothByFdi(m.fdi)!) : "", surfacesText(m.fdi, m.surfaces)].filter(Boolean).join(" | ")}</p>
-                  {m.note && <p className="mt-0.5 text-sm leading-6">{m.note}</p>}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+      <Section title="تشخیص پزشک" hint="آنچه پزشک پس از مشاوره در فرم تشخیص ثبت کرده است.">
+        {c?.diagnosis ? <DiagnosisView diagnosis={c.diagnosis} doctors={doctors} /> : <p className="text-sm text-muted">تشخیصی برای این پرونده ثبت نشده است.</p>}
       </Section>
 
       <Section title="درمان‌های پیشنهادی">{proposed.length === 0 ? <p className="text-sm text-muted">{completed.length ? "همهٔ درمان‌های پیشنهادی انجام شده است." : "هنوز درمانی پیشنهاد نشده است."}</p> : <Items items={proposed} actions={itemActions} />}</Section>
@@ -146,13 +126,12 @@ interface EditorProps {
   c: Case;
   plan: TreatmentPlan | undefined;
   doctors: User[];
-  marks: ToothMark[];
   me: User;
   onChange: () => void;
 }
 
-/** The lead doctor writes the plan: a summary, priced treatments, and which of them are done. */
-export function PlanEditor({ c, plan, doctors, marks, me, onChange }: EditorProps) {
+/** The main doctor writes the plan: a summary, priced treatments, and which of them are done. */
+export function PlanEditor({ c, plan, doctors, me, onChange }: EditorProps) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState(plan?.summary ?? "");
@@ -193,7 +172,6 @@ export function PlanEditor({ c, plan, doctors, marks, me, onChange }: EditorProp
         plan={shown}
         c={c}
         doctors={doctors}
-        marks={marks}
         itemActions={(i) => (
           <>
             {i.status === "proposed" ? (

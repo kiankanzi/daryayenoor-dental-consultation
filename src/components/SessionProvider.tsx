@@ -12,6 +12,13 @@ interface Session {
 
 const Ctx = createContext<Session>({ user: null, loading: true, setUser: () => {} });
 
+/**
+ * What decides which pages a person may open: who they are and, for a patient, whether they have an
+ * account manager and whether that account manager has spoken to them. The stored person is read
+ * again only when one of these changes.
+ */
+const stamp = (u: User | null) => (u ? [u.id, u.profileCompletedAt, u.consultantId, u.contactedAt].join("|") : null);
+
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [user, setUserState] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -26,9 +33,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       getCurrentUser()
         .then((u) => {
           setLoading(false);
-          const id = u?.id ?? null;
-          if (current !== undefined && id === current) return;
-          current = id;
+          const now = stamp(u);
+          if (current !== undefined && now === current) return;
+          current = now;
           setUserState(u);
         })
         .catch(() => {
@@ -37,6 +44,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         });
     check();
     const visible = () => document.visibilityState === "visible" && check();
+    // the clinic changes a patient's access while the patient is looking: an account manager takes
+    // them on, then records the call that opens the whole panel
+    const timer = window.setInterval(visible, 5000);
     window.addEventListener("storage", check);
     document.addEventListener("visibilitychange", visible);
     const sync = (e: Event) => {
@@ -44,6 +54,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener(SESSION_SET, sync);
     return () => {
+      window.clearInterval(timer);
       window.removeEventListener("storage", check);
       document.removeEventListener("visibilitychange", visible);
       window.removeEventListener(SESSION_SET, sync);
@@ -51,7 +62,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setUser = useCallback((u: User | null) => {
-    window.dispatchEvent(new CustomEvent(SESSION_SET, { detail: u?.id ?? null }));
+    window.dispatchEvent(new CustomEvent(SESSION_SET, { detail: stamp(u) }));
     setUserState(u);
   }, []);
 

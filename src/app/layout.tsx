@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   icons: { icon: `${BASE}/icon-192.png`, apple: `${BASE}/apple-touch-icon.png` },
   appleWebApp: { capable: true, title: "دریای نور", statusBarStyle: "default" },
   title: "مشاورهٔ آنلاین | کلینیک دندانپزشکی دریای نور",
-  description: "مشاورهٔ آنلاین دندانپزشکی کلینیک دریای نور: ثبت مشکل، گفت‌وگو با مشاور و دندانپزشک، و دریافت طرح درمان.",
+  description: "مشاورهٔ آنلاین دندانپزشکی کلینیک دریای نور: ثبت مشکل، گفت‌وگو با اکانت منیجر و دندانپزشک، و دریافت طرح درمان.",
 };
 
 export const viewport: Viewport = {

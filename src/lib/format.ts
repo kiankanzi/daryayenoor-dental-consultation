@@ -59,12 +59,9 @@ export function jalaliMonthLength(jy: number, jm: number): number {
   return jalaali.jalaaliMonthLength(jy, jm);
 }
 
-export function ageFromIso(iso: string): number {
-  const b = dateOrMoment(iso);
-  const now = clinic(new Date());
-  let age = now.getUTCFullYear() - b.getUTCFullYear();
-  if (now.getUTCMonth() < b.getUTCMonth() || (now.getUTCMonth() === b.getUTCMonth() && now.getUTCDate() < b.getUTCDate())) age--;
-  return age;
+/** Age in years of someone born in a Jalali year. Only the year is asked for, so this is within a year of the truth. */
+export function ageFromBirthYear(jy: number): number {
+  return Math.max(0, currentJalaliYear() - jy);
 }
 
 /** A number with Persian digits and the Persian thousands separator: «۲٬۵۰۰٬۰۰۰». */
@@ -92,19 +89,6 @@ export function normalizeMobile(input: string): string | null {
 
 export function formatMobile(mobile: string): string {
   return toFa(mobile.replace(/^(\d{4})(\d{3})(\d{4})$/, "$1 $2 $3"));
-}
-
-/** Checksum validation of the 10-digit Iranian national ID. */
-export function isValidNationalId(input: string): boolean {
-  const v = toEn(input).trim();
-  if (!/^\d{10}$/.test(v) || /^(\d)\1{9}$/.test(v)) return false;
-  const sum = v
-    .slice(0, 9)
-    .split("")
-    .reduce((s, d, i) => s + Number(d) * (10 - i), 0);
-  const rem = sum % 11;
-  const check = Number(v[9]);
-  return rem < 2 ? check === rem : check === 11 - rem;
 }
 
 export const WEEKDAYS = ["یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه"];

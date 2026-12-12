@@ -12,24 +12,23 @@ import { CaseCard, PaymentList } from "@/components/records";
 import { ReferralList } from "@/components/referrals";
 import { useSession } from "@/components/SessionProvider";
 import { EmptyState, PageHeader } from "@/components/ui";
-import { getToothMarks, listAppointments, listCases, listDoctors, listPayments, listPlans, listReferrals, listTimeline, referralStatus, type Activity, type Appointment, type Case, type Payment, type Referral, type TreatmentPlan, type User } from "@/lib/api";
-import type { ToothMark } from "@/lib/tooth-states";
+import { listAppointments, listCases, listDoctors, listPayments, listPlans, listReferrals, listTimeline, type Activity, type Appointment, type Case, type Payment, type Referral, type TreatmentPlan, type User } from "@/lib/api";
 
 const TABS = [
   ["cases", "پرونده‌ها"],
   ["appointments", "نوبت‌ها"],
   ["plans", "طرح درمان"],
   ["payments", "پرداخت‌ها"],
-  ["history", "تاریخچه"],
+  ["history", "رویدادها"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
 const EMPTY = {
-  cases: { icon: FolderOpen, title: "هنوز پرونده‌ای ندارید", text: "مشاور پس از تماس، مشکل شما را ثبت می‌کند و اولین پرونده را باز می‌کند. هر مشکل، پروندهٔ جداگانه با پزشکان و نوبت‌های خودش دارد." },
-  appointments: { icon: CalendarClock, title: "نوبتی ثبت نشده است", text: "زمان تماس صوتی یا تصویری با دندانپزشک، پس از رزرو توسط مشاور اینجا نمایش داده می‌شود." },
+  cases: { icon: FolderOpen, title: "هنوز پرونده‌ای ندارید", text: "اکانت منیجر مشکلات شما را ثبت می‌کند و اولین پرونده را باز می‌کند. هر پرونده پزشک، نوبت‌ها و طرح درمان خودش را دارد." },
+  appointments: { icon: CalendarClock, title: "نوبتی ثبت نشده است", text: "زمان تماس صوتی یا تصویری با دندانپزشک، پس از رزرو توسط اکانت منیجر اینجا نمایش داده می‌شود." },
   plans: { icon: ClipboardList, title: "طرح درمانی صادر نشده است", text: "دندانپزشک پس از مشاوره، درمان‌های پیشنهادی و هزینهٔ تقریبی هر کدام را به تومان ثبت می‌کند." },
-  payments: { icon: Wallet, title: "پرداختی ثبت نشده است", text: "هر پرداختی که به کلینیک انجام دهید، مشاور یا مدیر کلینیک اینجا ثبت می‌کند." },
-  history: { icon: History, title: "هنوز رویدادی ثبت نشده است", text: "هر کاری که شما، مشاور یا پزشک در پروندهٔ شما انجام دهید، به ترتیب زمان اینجا دیده می‌شود." },
+  payments: { icon: Wallet, title: "پرداختی ثبت نشده است", text: "هر پرداختی که به کلینیک انجام دهید، اکانت منیجر یا مدیر کلینیک اینجا ثبت می‌کند." },
+  history: { icon: History, title: "هنوز رویدادی ثبت نشده است", text: "هر کاری که شما، اکانت منیجر یا پزشک در پروندهٔ شما انجام دهید، به ترتیب زمان اینجا دیده می‌شود." },
 } as const;
 
 interface Data {
@@ -38,7 +37,6 @@ interface Data {
   doctors: User[];
   plans: TreatmentPlan[];
   referrals: Referral[];
-  marks: ToothMark[];
   payments: Payment[];
   timeline: Activity[];
 }
@@ -60,23 +58,22 @@ function Inner() {
 
   const load = useCallback(() => {
     if (!user) return;
-    Promise.all([listCases(user.id), listAppointments(user.id), listDoctors(), listPlans(user.id), listReferrals(user.id), getToothMarks(user.id), listPayments(user.id), listTimeline(user.id)])
-      // a withdrawn referral is of no interest to the patient
-      .then(([cases, appointments, doctors, plans, referrals, marks, payments, timeline]) => setData({ cases, appointments, doctors, plans, marks, payments, timeline, referrals: referrals.filter((x) => referralStatus(x) !== "cancelled") }))
+    Promise.all([listCases(user.id), listAppointments(user.id), listDoctors(), listPlans(user.id), listReferrals(user.id), listPayments(user.id), listTimeline(user.id)])
+      .then(([cases, appointments, doctors, plans, referrals, payments, timeline]) => setData({ cases, appointments, doctors, plans, payments, timeline, referrals }))
       .catch(() => {});
   }, [user]);
-  // the consultant and the doctors work on the file while the patient is looking: the page keeps up
+  // the account manager and the doctors work on the file while the patient is looking: the page keeps up
   usePolling(load, 10);
 
-  if (!data) return <PageHeader title="پرونده‌ها" text="پرونده‌ها، نوبت‌ها، طرح‌های درمان و پرداخت‌های شما." />;
-  const { cases, appointments, doctors, plans, referrals, marks, payments, timeline } = data;
+  if (!data) return <PageHeader title="تاریخچه" text="پرونده‌ها، نوبت‌ها، طرح‌های درمان و پرداخت‌های شما." />;
+  const { cases, appointments, doctors, plans, referrals, payments, timeline } = data;
   const count = { cases: cases.length, appointments: appointments.length, plans: plans.length, payments: payments.length, history: timeline.length }[tab];
 
   return (
     <>
-      <PageHeader title="پرونده‌ها" text="پرونده‌ها، نوبت‌ها، طرح‌های درمان و پرداخت‌های شما." />
+      <PageHeader title="تاریخچه" text="پرونده‌ها، نوبت‌ها، طرح‌های درمان و پرداخت‌های شما." />
       <section className="card p-4 sm:p-6" style={{ "--i": 1 } as CSSProperties}>
-        <Segmented label="بخش‌های پرونده" options={TABS} value={tab} onChange={setTab} className="sm:inline-grid sm:min-w-[34rem]" />
+        <Segmented label="بخش‌های تاریخچه" options={TABS} value={tab} onChange={setTab} className="sm:inline-grid sm:min-w-[34rem]" />
         {count === 0 ? (
           <EmptyState key={tab} {...EMPTY[tab]} />
         ) : tab === "cases" ? (
@@ -86,7 +83,7 @@ function Inner() {
                 <CaseCard c={c} appointments={appointments} doctors={doctors} plans={plans} />
                 {referrals.some((r) => r.caseId === c.id) && (
                   <div className="mx-2 mt-3">
-                    <p className="mb-2 text-sm font-semibold text-muted">پیشنهاد پزشک برای افزودن همکار به پروندهٔ شما</p>
+                    <p className="mb-2 text-sm font-semibold text-muted">نظرخواهی پزشک شما از پزشک مشاور</p>
                     <ReferralList referrals={referrals.filter((r) => r.caseId === c.id)} doctors={doctors} />
                   </div>
                 )}
@@ -96,14 +93,14 @@ function Inner() {
         ) : tab === "plans" ? (
           <div key="plans" className="fade mt-6 space-y-10">
             {plans.map((p) => (
-              <PlanView key={p.id} plan={p} c={cases.find((c) => c.id === p.caseId)} doctors={doctors} marks={marks} />
+              <PlanView key={p.id} plan={p} c={cases.find((c) => c.id === p.caseId)} doctors={doctors} />
             ))}
-            <p className="rounded-2xl bg-note px-4 py-3 text-sm leading-7 text-note-ink">هزینه‌ها تقریبی است و پس از معاینهٔ حضوری قطعی می‌شود. برای هماهنگی درمان با مشاور خود در تماس باشید.</p>
+            <p className="rounded-2xl bg-note px-4 py-3 text-sm leading-7 text-note-ink">هزینه‌ها تقریبی است و پس از معاینهٔ حضوری قطعی می‌شود. برای هماهنگی درمان با اکانت منیجر خود در تماس باشید.</p>
           </div>
         ) : tab === "payments" ? (
           <div key="payments" className="fade mt-3">
             <PaymentList payments={payments} />
-            <p className="mt-4 text-xs leading-6 text-muted">پرداخت‌ها را کلینیک ثبت می‌کند. اگر پرداختی انجام داده‌اید که اینجا نیست، به مشاور خود پیام دهید.</p>
+            <p className="mt-4 text-xs leading-6 text-muted">پرداخت‌ها را کلینیک ثبت می‌کند. اگر پرداختی انجام داده‌اید که اینجا نیست، به اکانت منیجر خود پیام دهید.</p>
           </div>
         ) : tab === "history" ? (
           <div key="history" className="fade mt-3">

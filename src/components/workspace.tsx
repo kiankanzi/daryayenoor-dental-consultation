@@ -3,23 +3,20 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { Images, MessageCircle, Phone, Upload } from "lucide-react";
-import { VIEWS, ageOf, defaultDentition, dentitionOptions } from "@/components/chart-options";
-import ToothChart, { ChartHistory, ChartLegend, type ChartView } from "@/components/ToothChart";
-import Segmented from "@/components/Segmented";
+import ChartPanel from "@/components/ChartPanel";
 import { FileGrid } from "@/components/records";
 import { attempt } from "@/components/Toast";
 import { EmptyState } from "@/components/ui";
-import { ApiError, addToothMark, deleteFile, displayName, removeToothMark, uploadFile, type Case, type MediaFile, type User } from "@/lib/api";
+import { ApiError, deleteFile, displayName, uploadFile, type Case, type MediaFile, type User } from "@/lib/api";
 import { FILE_KINDS, MAX_FILE_BYTES, type FileKind } from "@/lib/case-meta";
-import { ageFromIso, formatJalali, formatMobile, toFa } from "@/lib/format";
-import type { ChartDentition } from "@/lib/teeth";
+import { ageFromBirthYear, formatJalali, formatMobile, toFa } from "@/lib/format";
 import type { ToothMark } from "@/lib/tooth-states";
 
-// Parts of a patient's file that the consultant and the doctor both work in.
+// Parts of a patient's file that the account manager and the doctor both work in.
 
-/** Who the patient is, with their number to call. */
-export function PatientHeader({ patient, messagesHref }: { patient: User; messagesHref?: string }) {
-  const age = patient.birthDate ? ageFromIso(patient.birthDate) : null;
+/** Who the patient is, with their number to call. `preferred` is the doctor the patient asked for when signing up. */
+export function PatientHeader({ patient, messagesHref, preferred }: { patient: User; messagesHref?: string; preferred?: User }) {
+  const age = patient.birthYear ? ageFromBirthYear(patient.birthYear) : null;
   return (
     <section className="card flex flex-wrap items-center gap-x-5 gap-y-4 p-5 sm:p-6">
       <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-brand-100 text-xl font-bold text-brand-700">{patient.firstName?.[0]}</span>
@@ -29,13 +26,20 @@ export function PatientHeader({ patient, messagesHref }: { patient: User; messag
           {!patient.profileCompletedAt && "هنوز ثبت‌نام خود را کامل نکرده است"}
           {patient.gender && (patient.gender === "female" ? "زن" : "مرد")}
           {age !== null && <>، {toFa(age)} ساله</>}
-          {patient.birthDate && <>، متولد {formatJalali(patient.birthDate)}</>}
-          {patient.nationalId && (
-            <>
-              ، کد ملی <span dir="ltr">{toFa(patient.nationalId)}</span>
-            </>
-          )}
+          {patient.birthYear && <>، متولد {toFa(patient.birthYear)}</>}
         </p>
+        {patient.profileCompletedAt && (
+          <p className="mt-0.5 text-sm text-muted" data-preferred>
+            {preferred ? (
+              <>
+                پزشک دلخواه بیمار: <span className="font-semibold text-ink">{displayName(preferred)}</span>
+              </>
+            ) : (
+              "بیمار پزشک خاصی را انتخاب نکرده است"
+            )}
+            {patient.contactedAt && <>، تماس در {formatJalali(patient.contactedAt)}</>}
+          </p>
+        )}
       </div>
       <div className="mr-auto flex flex-wrap items-center gap-2">
         {messagesHref && (
@@ -55,52 +59,12 @@ export function PatientHeader({ patient, messagesHref }: { patient: User; messag
 
 /* ---------- tooth chart ---------- */
 
-export function ChartTab({ patient, marks, onChange, role }: { patient: User; marks: ToothMark[]; onChange: () => void; role: "consultant" | "doctor" }) {
-  const [view, setView] = useState<ChartView>("occlusal");
-  const [dentition, setDentition] = useState<ChartDentition>(defaultDentition(patient));
-  const [below, setBelow] = useState<"legend" | "history" | null>(null);
-  const toggle = (what: "legend" | "history") => setBelow((v) => (v === what ? null : what));
+/** The patient's chart as staff see it. Nobody marks it by hand: it is drawn from the forms. */
+export function ChartTab({ patient, marks }: { patient: User; marks: ToothMark[] }) {
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-extrabold">نمودار دندان</h2>
-        <div className="mr-auto flex flex-wrap items-center gap-x-3 gap-y-2">
-          {marks.length > 0 && (
-            <button type="button" onClick={() => toggle("history")} aria-expanded={below === "history"} className={`rounded-lg px-2 py-1 text-sm font-semibold ${below === "history" ? "bg-brand-50 text-brand-700" : "text-muted hover:text-ink"}`}>
-              تاریخچه
-            </button>
-          )}
-          <button type="button" onClick={() => toggle("legend")} aria-expanded={below === "legend"} className={`rounded-lg px-2 py-1 text-sm font-semibold ${below === "legend" ? "bg-brand-50 text-brand-700" : "text-muted hover:text-ink"}`}>
-            راهنما
-          </button>
-          <Segmented label="نوع دندان‌ها" options={dentitionOptions(ageOf(patient))} value={dentition} onChange={setDentition} />
-          <Segmented label="نمای نمودار" options={VIEWS} value={view} onChange={setView} />
-        </div>
-      </div>
-      <p className="mb-5 rounded-xl bg-brand-50 px-4 py-2.5 text-sm text-brand-700">دندانی را انتخاب کنید و وضعیت آن را ثبت کنید. هر تغییر بلافاصله در صفحهٔ بیمار دیده می‌شود.</p>
-      <ToothChart
-        marks={marks}
-        dentition={dentition}
-        age={ageOf(patient)}
-        view={view}
-        editor={{
-          defaultLayer: role === "doctor" ? "existing" : "reported",
-          // a refusal is shown by the form that asked; either way the chart is brought up to date
-          onAdd: (input) => addToothMark(patient.id, input).then(onChange, (e) => (onChange(), Promise.reject(e))),
-          onRemove: (markId) => attempt(() => removeToothMark(patient.id, markId), onChange).then(() => {}),
-        }}
-      />
-      {below === "legend" && (
-        <div className="mt-8 border-t border-line pt-6">
-          <ChartLegend />
-        </div>
-      )}
-      {below === "history" && (
-        <div className="mt-8 border-t border-line pt-6">
-          <h3 className="mb-4 text-sm font-bold">تاریخچهٔ نمودار، از تازه‌ترین</h3>
-          <ChartHistory marks={marks} />
-        </div>
-      )}
+      <ChartPanel marks={marks} person={patient} heading={<h2 className="text-lg font-extrabold">نمودار دندان</h2>} />
+      <p className="mt-6 rounded-xl bg-brand-50 px-4 py-2.5 text-sm leading-7 text-brand-700">نمودار فقط نمایش می‌دهد و از روی فرم‌ها ساخته می‌شود: مشکلاتی که اکانت منیجر ثبت کرده، تشخیص پزشک و درمان‌های طرح درمان. برای تغییر آن، همان فرم را ویرایش کنید.</p>
     </>
   );
 }

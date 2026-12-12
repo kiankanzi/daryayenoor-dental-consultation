@@ -7,7 +7,7 @@ import { StatusPill } from "@/components/records";
 import { useSession } from "@/components/SessionProvider";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { caseStatus, displayName, listAppointments, listCases, listDoctorPatients, listPlans, upcoming, type Appointment, type Case, type TreatmentPlan, type User } from "@/lib/api";
-import { ageFromIso, formatDateTime, toEn, toFa } from "@/lib/format";
+import { ageFromBirthYear, formatDateTime, toEn, toFa } from "@/lib/format";
 
 interface Row {
   patient: User;
@@ -37,10 +37,10 @@ export default function DoctorPatientsPage() {
   if (!user) return null;
   return (
     <>
-      <PageHeader title="بیماران" text="بیمارانی که در تیم درمان پرونده‌شان هستید." />
+      <PageHeader title="بیماران" text="بیمارانی که پزشک اصلی یا پزشک مشاور پرونده‌شان هستید." />
       {rows === null ? null : rows.length === 0 ? (
         <section className="card">
-          <EmptyState icon={UsersRound} title="هنوز بیماری ندارید" text="وقتی مشاور شما را به پرونده‌ای اضافه کند یا ارجاع همکاری پذیرفته شود، بیمار اینجا دیده می‌شود." />
+          <EmptyState icon={UsersRound} title="هنوز بیماری ندارید" text="وقتی اکانت منیجر پرونده‌ای را به شما بسپارد یا همکاری پرونده‌ای را به شما ارجاع دهد، بیمار اینجا دیده می‌شود." />
         </section>
       ) : (
         <section className="card p-4 sm:p-6" style={{ "--i": 1 } as CSSProperties}>
@@ -72,7 +72,7 @@ export default function DoctorPatientsPage() {
                           )}
                         </span>
                         <span className="block text-sm text-muted">
-                          {patient.birthDate && <>{toFa(ageFromIso(patient.birthDate))} ساله، </>}
+                          {patient.birthYear && <>{toFa(ageFromBirthYear(patient.birthYear))} ساله، </>}
                           {mine.map((c) => c.title).join("، ")}
                         </span>
                       </span>

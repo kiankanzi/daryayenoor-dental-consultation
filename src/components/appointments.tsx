@@ -70,7 +70,7 @@ export function AppointmentList({ appointments, doctors, patients, cases, patien
   };
 
   async function cancel(a: Appointment) {
-    if (!window.confirm("این نوبت لغو می‌شود و بیمار، پزشک و مشاور از آن باخبر می‌شوند. ادامه می‌دهید؟")) return;
+    if (!window.confirm("این نوبت لغو می‌شود و بیمار، پزشک و اکانت منیجر از آن باخبر می‌شوند. ادامه می‌دهید؟")) return;
     await attempt(() => cancelAppointment(a.id), onChange);
   }
 
@@ -114,7 +114,7 @@ export function AppointmentList({ appointments, doctors, patients, cases, patien
                   {phase === "cancelled" && <>، لغو توسط {a.cancelledBy}</>}
                   {a.rescheduledBy && a.status === "booked" && <>، زمان آن را {a.rescheduledBy} تغییر داده است</>}
                 </p>
-                {phase === "missed" && <p className="mt-1 text-xs leading-6 text-muted">تا {toFa(LATE_WINDOW_MINUTES)} دقیقه پس از زمان نوبت، هر دو طرف وارد اتاق تماس نشدند. برای نوبت تازه با مشاور هماهنگ کنید.</p>}
+                {phase === "missed" && <p className="mt-1 text-xs leading-6 text-muted">تا {toFa(LATE_WINDOW_MINUTES)} دقیقه پس از زمان نوبت، هر دو طرف وارد اتاق تماس نشدند. برای نوبت تازه با اکانت منیجر هماهنگ کنید.</p>}
                 {phase === "upcoming" && inCall && <p className="mt-1 text-xs leading-6 text-muted">اتاق تماس {toFa(CALL_OPENS_MINUTES_BEFORE)} دقیقه پیش از زمان نوبت باز می‌شود.</p>}
               </div>
               <div className="flex flex-wrap items-center gap-1 sm:mr-auto">

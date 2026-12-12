@@ -30,8 +30,8 @@ const P = '09125014873', C1 = '09351962084', C2 = '09197305428', D2 = '093827519
     await login(P);
     await page.waitForURL(/\/onboarding/);
     await page.waitForFunction(() => document.querySelector('#firstName').value === 'کیان');
-    await page.selectOption('select[aria-label="روز تولد"]', '3'); await page.selectOption('select[aria-label="ماه تولد"]', '2'); await page.selectOption('select[aria-label="سال تولد"]', '1372');
-    await page.click('label:has-text("مرد"), button:text-is("مرد")'); await page.click('button[type=submit]');
+    await page.selectOption('#birthYear', '1372'); await page.selectOption('#gender', 'male'); await page.click('button[type=submit]');
+    await page.click('button:has-text("مطمئن نیستم")');
     await page.waitForURL(/\/welcome/);
     await page.click('text=رفتن به صفحهٔ من'); await page.waitForURL(/\/home/);
     await page.goto(B + '/admin/'); await page.waitForURL(/\/home/);
@@ -40,7 +40,7 @@ const P = '09125014873', C1 = '09351962084', C2 = '09197305428', D2 = '093827519
 
     await login(C1); await page.waitForURL(/\/consultant/);
     await page.goto(B + '/admin/users/'); await page.waitForURL(/\/consultant\/$/);
-    say('consultant blocked from admin area: ok');
+    say('account manager blocked from admin area: ok');
     await logout();
 
     // admin overview, queue assignment
@@ -49,7 +49,7 @@ const P = '09125014873', C1 = '09351962084', C2 = '09197305428', D2 = '093827519
     await page.waitForSelector('select[aria-label^="واگذاری"]');
     await shot('01-overview-queue');
     await page.goto(B + '/consultant/'); await page.waitForURL(/\/admin\/$/);
-    say('admin kept out of consultant screens (own area): ok');
+    say('admin kept out of account manager screens (own area): ok');
     await page.waitForSelector('select[aria-label^="واگذاری"]');
     await page.selectOption('select[aria-label^="واگذاری"]', { label: 'رها ترنجی' });
     await page.waitForFunction(() => !document.querySelector('select[aria-label^="واگذاری"]'));
@@ -58,8 +58,8 @@ const P = '09125014873', C1 = '09351962084', C2 = '09197305428', D2 = '093827519
     // patients
     await nav('patients'); await page.waitForSelector('text=کیان کنزی');
     const row = page.locator('li:has-text("کیان کنزی")');
-    say('patient consultant after assignment:', await row.locator('select').evaluate(s => s.selectedOptions[0].textContent));
-    await row.locator('select').selectOption({ label: 'مشاور: یگانه رحمانی' });
+    say('patient account manager after assignment:', await row.locator('select').evaluate(s => s.selectedOptions[0].textContent));
+    await row.locator('select').selectOption({ label: 'اکانت منیجر: یگانه رحمانی' });
     await page.waitForTimeout(400);
     say('reassigned to:', await page.locator('li:has-text("کیان کنزی") select').evaluate(s => s.selectedOptions[0].textContent));
     await page.click('button:has-text("افزودن بیمار")');
@@ -79,18 +79,23 @@ const P = '09125014873', C1 = '09351962084', C2 = '09197305428', D2 = '093827519
     // admin opens the file and creates a case
     await page.click('li:has-text("کیان کنزی") a:has-text("پرونده")');
     await page.waitForURL(/admin\/patient/);
-    await page.click('text=پروندهٔ جدید');
-    await page.fill('#case-text', 'دندان عقب سمت راست بالا هنگام جویدن درد می‌گیرد.');
-    await page.click('button:has-text("درد")');
-    await page.locator('.tooth').nth(5).click();
+    // the admin can record the call and open a case, as an account manager would
+    say('no case before the call is recorded:', await page.locator('button:has-text("پروندهٔ جدید")').isDisabled());
+    await page.click('button:has-text("تماس گرفته شد")');
+    await page.waitForSelector('[data-contact-gate]', { state: 'detached' });
+    await page.click('button:has-text("پروندهٔ جدید")');
+    await page.fill('#problem-text-0', 'دندان عقب سمت راست بالا هنگام جویدن درد می‌گیرد.');
+    await page.click('[data-problem-open] button:has-text("درد")');
+    await page.click('[data-problem-open] [data-area="q1"]');
     await page.click('button:has-text("ادامه")');
     await page.click('button:has-text("نگه داشتن دندان تا حد امکان")');
     await page.click('button:has-text("ادامه")');
-    await page.click('button:has-text("رزا")');
+    say('no doctor chosen yet when the patient was not sure:', await page.locator('[role=radio][aria-checked=true]').count() === 0, '| create disabled:', await page.locator('button:has-text("ایجاد پرونده و رزرو نوبت")').isDisabled());
+    await page.click('[role=radio]:has-text("رزا")');
     await page.click('text=ایجاد پرونده و رزرو نوبت');
     await page.waitForSelector('text=اکنون می‌توانید نوبت');
-    await page.locator('button:has-text("شنبه"):not([disabled])').first().click();
-    await page.click('button:has-text("۱۰:۳۰")');
+    await page.locator('[data-day]:not([disabled])').nth(1).click();
+    await page.click('[data-slot="10:30"]');
     await page.click('button:has-text("رزرو نوبت")');
     await page.waitForSelector('text=نوبت رزرو شده');
     await shot('03-admin-patient-file', 700, false);
@@ -149,7 +154,7 @@ const P = '09125014873', C1 = '09351962084', C2 = '09197305428', D2 = '093827519
     await shot('09-activity');
     await logout();
 
-    // login page shows clinic details; disabled consultant cannot get in
+    // login page shows clinic details; a disabled account manager cannot get in
     await page.waitForSelector('[data-clinic-contact]:visible');
     say('clinic contact on login:', (await page.locator('[data-clinic-contact]:visible').innerText()).replace(/\n/g, ' | '));
     await shot('10-login-contact', 600, false);
@@ -184,7 +189,7 @@ const P = '09125014873', C1 = '09351962084', C2 = '09197305428', D2 = '093827519
     await page.waitForFunction(() => [...document.querySelectorAll('li')].some(l => l.textContent.includes('رها ترنجی') && l.textContent.includes('غیرفعال کردن')));
     await logout();
     await login(C2); await page.waitForURL(/\/consultant/);
-    say('re-enabled consultant can log in: ok');
+    say('re-enabled account manager can log in: ok');
 
     say('errors', JSON.stringify(errors));
     if (errors.length) process.exitCode = 1;

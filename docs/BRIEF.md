@@ -5,12 +5,17 @@ Status: **agreed for the beta** · Clinic: Daryayenoor Dental Clinic · https://
 ## 1. What it is
 
 A Persian (right-to-left) web application through which a patient gets a remote dental
-consultation from the clinic: they describe a problem, a consultant builds their case,
-dentists and specialists are attached, a call is booked and held, and the lead doctor
-publishes a treatment plan that is reflected on the patient's tooth chart.
+consultation from the clinic: they describe a problem, an account manager builds their case,
+a doctor is chosen, a call is booked and held, and the doctor records a diagnosis and
+publishes a treatment plan, both reflected on the patient's tooth chart.
 
-This is a beta. In the beta a **consultant does most of the work on the patient's behalf**;
-every consultant action is designed so the patient can later do it themselves.
+This is a beta. In the beta an **account manager does most of the work on the patient's behalf**;
+every account-manager action is designed so the patient can later do it themselves.
+
+**Names.** The clinic's contact person for a patient is the **account manager** («اکانت منیجر»;
+called "consultant" in the first version of this brief, and still `consultant` in the code and
+in page addresses). A case has one **main doctor** («پزشک اصلی»); every other doctor on it is a
+**consulting doctor** («پزشک مشاور»).
 
 ## 2. Decisions made so far
 
@@ -22,40 +27,52 @@ every consultant action is designed so the patient can later do it themselves.
 | Hosting | Iranian cloud host (e.g. Liara / ArvanCloud); code on GitHub |
 | Calls | In-app video and voice calling, plus in-app chat |
 | Payments | No online payment; staff record payments manually, patient sees history |
-| Consultant assignment | New patients enter a queue with a 30-minute countdown; a consultant claims them; admin can reassign |
-| Tooth chart | Adults and children (permanent, primary and mixed dentition), FDI numbering |
+| Account manager assignment | New patients enter a queue with a 30-minute countdown; an account manager claims them; admin can reassign |
+| Access before the first call | Until the account manager records that they called the patient, the patient has only the home page, messages and their account; everything else is greyed out with a notice |
+| Tooth chart | Adults and children (permanent, primary and mixed dentition), FDI numbering. Display only: it is drawn from the forms staff fill in, and has a timeline |
 | Treatment plan | Priced line items in toman, view only (no accept/decline step in beta) |
 | Cases | A patient can have several cases; **one general tooth chart** per patient shows the full history across all cases |
 | Design | White and purple palette, modern UI |
 
 ## 3. Roles
 
-**Patient** — logs in, completes profile, sees home page (chart, cases, media, plans,
-appointments, payments), chats with their consultant and doctors, joins calls.
+**Patient** — logs in, completes profile, sees home page (chart, history, media, plans,
+appointments, payments), chats with their account manager and doctors, joins calls.
 In the beta they mostly view; later they create cases, book and upload themselves.
 
-**Consultant** — claims new patients from the queue. Full access to their patients' data.
-Acts on the patient's behalf: creates cases, records the complaint, edits the tooth chart,
-uploads media, adds doctors to the case, books appointments, records payments.
+**Account manager** — claims new patients from the queue, calls them and records the call,
+which opens the patient's panel. Full access to their patients' data. Acts on the patient's
+behalf: creates cases by filling in the problem form, chooses the case's doctor, uploads media,
+adds consulting doctors after the case exists, books appointments, records payments.
 
 **Doctor** — sees their ongoing patients and cases, sets working hours, holds calls,
-chats with the patient, edits the tooth chart, adds other doctors or consultants to a case,
-sends referrals to colleagues, writes the treatment plan.
+chats with the patient, records the diagnosis in a form, refers the case to colleagues,
+writes the treatment plan.
 
 **Admin** — access to everything. Creates and manages users of all roles, reassigns
-consultants, manages the treatment/price catalogue and clinic settings.
+account managers, manages the treatment/price catalogue and clinic settings.
 
-Staff accounts (doctor, consultant, admin) are created by an admin and log in with the
+Staff accounts (doctor, account manager, admin) are created by an admin and log in with the
 same phone + SMS code flow. Every action taken on a patient's behalf is logged with who did it.
 
 ## 4. Patient onboarding
 
 1. Enter phone number → receive SMS code → verify.
-2. Complete profile: first name, last name, date of birth (Jalali picker), gender,
-   national ID (optional, validated when entered).
-3. Confirmation screen: "a consultant will contact you within 30 minutes".
-4. Redirect to the home page. The patient is placed in the consultant queue and
-   consultants are alerted by SMS.
+2. Complete profile, kept minimal: first name, last name, **year of birth** and **sex**
+   (one small field each). No day or month of birth and no national ID.
+3. Choose the doctor they would prefer to talk to, or press **"I'm not sure"**. The choice is
+   shown to the account manager and preselected in the case form; it can be changed there.
+4. Confirmation screen with the **30-minute countdown above the notice**
+   "an account manager will contact you within 30 minutes".
+5. Redirect to the home page, where the same countdown is shown. The patient is placed in the
+   queue and account managers are alerted by SMS.
+
+**Before the account manager's call.** The patient can use only the home page, messages and
+their own account. The other areas (chart, history, documents) are greyed out, with the notice
+"full access to the panel is granted after the account manager contacts you". The patient can
+already write in the chat; the messages wait with them in the queue and appear, unread, to the
+account manager who takes them on. Access opens when the account manager presses
+"تماس گرفته شد" (called) in the patient's file, which also stops the countdown.
 
 **Trust from the first screen** (so the beta reads as a genuine clinic service): clinic
 logo and name, link to daryayenoorclinic.com, clinic address and phone, medical licence
@@ -63,15 +80,18 @@ number, terms and privacy notice, and SMS messages that name the clinic.
 
 ## 5. Patient home page
 
-- **Tooth chart** (section 6). Empty state: an unmarked chart with the message
-  "no data recorded yet — awaiting new data".
-- **Account overview** — profile, assigned consultant, care team.
-- **Cases** — each case with its status and next step.
+- **Tooth chart** (section 6), on the home page itself. For a new patient who has not been
+  called yet, the chart plays a short advert-like animation of how the work will go (the
+  account manager records the problem, the doctor records the diagnosis, the plan is drawn,
+  the history is kept), then greys out with the same notice as the locked areas and a replay
+  button. After the call it is the patient's real chart with its timeline.
+- **Account overview** — profile, assigned account manager, doctors.
+- **History** («تاریخچه», called "cases" before) — each case with its status and next step.
 - **Next appointment** — date, doctor, call type, join button.
 - **Treatment plans** — published plans with items and toman prices.
 - **Media and documents** — every photo, X-ray and file uploaded at any point, by anyone,
   in one gallery; filter by case, type and date.
-- **Messages** — chat with consultant and with each doctor on a case.
+- **Messages** — chat with the account manager and with each doctor on a case.
 - **Payments** — recorded payments and outstanding amounts.
 - **Activity timeline** — chronological history of everything on the account.
 - **Notifications** — in-app, plus SMS for important events (booking, reminder, new plan).
@@ -79,6 +99,11 @@ number, terms and privacy notice, and SMS messages that name the clinic.
 ## 6. Tooth chart
 
 One chart per patient, shared by all cases, with full history.
+
+**The chart is display only.** Nobody records anything by working on the chart. It is drawn
+from three forms: the problems the account manager records (section 7, step 1), the doctor's
+diagnosis (step 6) and the treatment plan (step 7). To change what the chart shows, the form
+is edited.
 
 **Two linked, interactive views**
 - *Occlusal (top-down)*: upper and lower arches as horseshoes, each tooth drawn with its
@@ -100,7 +125,7 @@ name, number, current status, history and notes.
 - Five surfaces per tooth, individually selectable: mesial, distal, buccal/labial,
   lingual/palatal, and occlusal (back teeth) or incisal (front teeth).
 
-**Tooth states** (each can apply to the whole tooth or to chosen surfaces)
+**Tooth states**
 - Presence: present, missing (extracted), congenitally missing, unerupted, partially
   erupted, impacted, root remnant, supernumerary.
 - Disease / damage: caries, fracture or chip, wear (attrition/erosion), discolouration,
@@ -108,53 +133,66 @@ name, number, current status, history and notes.
 - Existing work: filling (amalgam, composite, other), inlay/onlay, crown, veneer/laminate,
   root canal treatment, post and core, implant, bridge (abutment / pontic), removable
   denture, fissure sealant, orthodontic appliance.
-- Free-text note on any tooth.
+- "Other finding", with a note.
 
-**Layers** — every mark belongs to a layer, shown with distinct styling and toggleable:
-1. *Reported by patient* — what the patient/consultant marked as the complaint.
-2. *Existing status* — clinical findings confirmed by a doctor.
+**Where.** Each problem or finding names single teeth, a whole area, or both. Areas: the whole
+mouth, upper jaw, lower jaw, the four quadrants and the six segments (upper right back, upper
+front, upper left back, lower left back, lower front, lower right back). A tooth that was
+pointed at is drawn with its mark; an area is drawn as a soft wash over its teeth.
+
+**Layers** — every mark belongs to a layer, shown with distinct styling:
+1. *Reported by patient* — the problems the account manager recorded.
+2. *Doctor's diagnosis* — findings the main doctor recorded.
 3. *Proposed treatment* — from a treatment plan.
 4. *Completed treatment* — proposed items that have been done.
-5. *Referral highlight* — teeth a doctor flagged with a question for a colleague.
 
-Every change records who made it, when, and for which case; a history slider lets anyone
-see the chart as it was at an earlier date.
+**History.** Every mark records who entered it, when, and for which case. A **timeline slider**
+on the chart redraws it as it was at any earlier moment; a dated list of all records sits
+underneath. A finding that the doctor later removes stays in the history as "no longer holds".
 
 ## 7. Case process
 
-In the beta steps 1–4 are done by the consultant for the patient.
+In the beta steps 1–4 are done by the account manager for the patient, after the call has
+been recorded.
 
-1. **Describe the issue.** A case starts with any combination of:
-   - free-text description of the complaint;
-   - quick tags (pain, sensitivity, broken tooth, missing tooth, bleeding gums, swelling,
-     cosmetic concern, bad breath, orthodontic, check-up) with how long and how severe;
-   - teeth tapped on the chart ("reported by patient" layer) — or "not sure which tooth";
-   - photos / X-rays attached.
+1. **The patient's problems: a form.** A patient can have **several problems** in one case.
+   Each problem has:
+   - a description in the patient's words;
+   - a type (pain, sensitivity, broken tooth, missing tooth, bleeding gums, swelling,
+     cosmetic concern, bad breath, orthodontic, check-up), how long and how severe;
+   - where: teeth pointed at on a small tooth map inside the form, a whole area, or both.
+
+   The result is shown on the patient's chart; it is not entered on the chart.
 2. **Expected outcome (optional).** What the patient hopes for, e.g. "implant for the
    extracted tooth" or "temporary solution for the gap", chosen from suggestions and/or
    free text. Alternatively: "full check-up, no specific request".
-3. **Care team.** Dentists and specialists are added to the case by specialty; one is
-   the lead doctor.
+3. **The case's doctor.** Exactly **one** doctor is chosen when the case is created; the
+   patient's preferred doctor is preselected. Consulting doctors can be added only **after**
+   the case exists: by the account manager from the patient's file, or by a referral (step 5).
 4. **Booking.** A slot is chosen from the doctor's available hours on a Jalali calendar,
    with call type: voice or video. Once booked, a direct chat between patient and that
    doctor opens and stays available.
 5. **Consultation call**, in the app. At any time a doctor on the case can **refer** it to
-   a colleague: they write what needs analysing and highlight the relevant teeth
-   (e.g. a cosmetic dentist asks an endodontist whether tooth 26 is restorable). When
-   the colleague accepts, they get full access to that case.
-6. **Treatment plan.** The lead doctor confirms the existing status on the chart and
-   publishes a plan of proposed treatments — each with tooth, description, toman price
-   estimate and optional note. The plan is applied to the chart and visible to the patient.
+   a colleague. A referral is **plain text only**, and the colleague's reply is plain text.
+   Nobody has to accept: the referral itself gives the colleague full access to the patient's
+   case and history at once, as a consulting doctor of the case.
+6. **Diagnosis: a form.** The main doctor records the final decision in the same way the
+   problems were recorded: a summary for the patient and any number of findings, each with a
+   type, an optional note, and teeth or a whole area. The findings are drawn on the chart.
+7. **Treatment plan**, a separate step. The main doctor publishes a plan of proposed
+   treatments — each with tooth, description, toman price estimate and optional note. The plan
+   is drawn on the chart and visible to the patient.
 
-Case statuses: awaiting consultant → being prepared → awaiting booking → booked →
-in consultation → plan published → closed.
+Case statuses: being prepared → awaiting booking → booked → awaiting diagnosis →
+awaiting plan → plan published → closed.
 
 ## 8. Staff screens
 
-- **Consultant**: new-patient queue with countdown, my patients, patient workspace
-  (everything in section 5 in edit mode), booking calendar.
-- **Doctor**: today's appointments, ongoing patients, working-hours editor, referral
-  inbox, case workspace, plan editor.
+- **Account manager**: new-patient queue with countdown, each patient's preferred doctor and
+  waiting messages; my patients; patient workspace (everything in section 5, with the forms);
+  booking calendar.
+- **Doctor**: today's appointments, ongoing patients, working-hours editor, referrals
+  to answer, case workspace, diagnosis form, plan editor.
 - **Admin**: users, all patients and cases, queue oversight, treatment/price catalogue,
   clinic settings, audit log.
 
@@ -165,16 +203,16 @@ apps, languages other than Persian.
 
 ## 10. Confirmed rules
 
-- **Treatment plan sections:** existing status, proposed treatments, completed treatments.
+- **Treatment plan sections:** the doctor's diagnosis, proposed treatments, completed treatments.
 - **Phone numbers:** Iranian mobile numbers only.
-- **Appointments:** 30-minute slots with a 10-minute delay window — the call can still be
+- **Appointments:** **15-minute** visits with a 10-minute delay window — the call can still be
   joined up to 10 minutes after the start time (lateness allowance); after that it is
   marked as missed.
-- **Cancel / reschedule:** the patient, the doctor and the consultant can each cancel or
+- **Cancel / reschedule:** the patient, the doctor and the account manager can each cancel or
   reschedule a booking; the others are notified.
 - **Consultation fee:** set per doctor, shown in toman at booking; payment recorded manually.
-- **Referrals:** the invited colleague *and* the patient must accept before the colleague
-  gets access. In the beta the consultant accepts on the patient's behalf.
+- **Referrals:** plain text out, plain text back, no acceptance step. Sending a referral
+  gives the colleague full access to that patient's case and history automatically.
 - **Call recording:** calls are recorded. Both sides see a recording notice. Recordings
   can be watched only by the patient and the admin, and are deleted after 7 days.
 - **Uploads:** any file type, up to 10 MB per file. Images and PDFs preview in the app;
@@ -192,13 +230,14 @@ The browser demo (see the README) now covers the whole brief except the parts th
 
 | Part of the brief | In the demo |
 |---|---|
-| Login, onboarding, 30-minute promise, consultant queue | Built. The code is shown on screen instead of sent by SMS. |
-| Patient home (section 5) | Built: chart, consultant, cases, next appointment with join button, plans, documents, messages, payments, history, notices. |
-| Tooth chart (section 6) | Built: both views, permanent, primary and mixed dentition, surfaces, states, layers, who recorded what and when, and a dated history list. The history is a list, not a slider that redraws the chart at a past date. |
-| Case process (section 7) | Built, with the consultant acting for the patient. Closing and reopening a case included. |
-| Staff screens (section 8) | Built for consultant, doctor and admin. |
-| Appointments (section 10) | Built: 30-minute slots, 10-minute lateness allowance, missed state, cancel and move by patient, doctor and consultant, with notices to the others. |
-| Referrals | Built: both sides accept; the consultant accepts for the patient; a finished review can be ended. |
+| Login, onboarding, preferred doctor, 30-minute promise, queue | Built. The code is shown on screen instead of sent by SMS. |
+| Locked panel before the call | Built: greyed-out areas with the notice, chat open, unlocks when the account manager records the call. |
+| Patient home (section 5) | Built: chart (demo animation while locked), account manager, next appointment with join button, plans, documents, messages, payments, history, notices. |
+| Tooth chart (section 6) | Built: both views, permanent, primary and mixed dentition, states, areas, layers, who recorded what and when, a timeline slider and a dated list. Display only. |
+| Case process (section 7) | Built, with the account manager acting for the patient: problem form, one doctor, booking, diagnosis form, plan. Closing and reopening a case included. |
+| Staff screens (section 8) | Built for account manager, doctor and admin. |
+| Appointments (section 10) | Built: 15-minute visits, 10-minute lateness allowance, missed state, cancel and move by patient, doctor and account manager, with notices to the others. |
+| Referrals | Built: plain text and a plain-text reply; the colleague gets access at once. |
 | Calls | The call room, its opening window and the entry record are built. Sound and picture between two people, and the 7-day recording, need the server. |
 | SMS | Not connected. Notices are in-app only. |
 | Data | Kept in each browser. One shared database needs the server. |

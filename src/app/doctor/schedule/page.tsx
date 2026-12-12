@@ -45,7 +45,7 @@ export default function SchedulePage() {
   if (!user) return null;
   return (
     <>
-      <PageHeader title="ساعات کاری" text="مشاوران کلینیک فقط در این ساعت‌ها برای شما نوبت مشاوره رزرو می‌کنند." />
+      <PageHeader title="ساعات کاری" text="اکانت منیجرهای کلینیک فقط در این ساعت‌ها برای شما نوبت مشاوره رزرو می‌کنند." />
 
       <section className="card p-5 sm:p-7" style={{ "--i": 1 } as CSSProperties}>
         <ul className="divide-y divide-line">

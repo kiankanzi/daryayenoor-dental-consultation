@@ -26,7 +26,6 @@ export const TOOTH_STATES: ToothState[] = [
   { id: "supernumerary", label: "دندان اضافه", category: "presence", scope: "tooth", color: "#4F8A8B" },
   // Disease and damage
   { id: "complaint", label: "محل مشکل به گفتهٔ بیمار", category: "disease", scope: "tooth", color: "#C98A1B", hint: "دندانی که بیمار از آن شکایت دارد" },
-  { id: "review", label: "نیاز به نظر همکار", category: "disease", scope: "tooth", color: "#D9488B", hint: "دندانی که پزشک برای بررسی همکار مشخص کرده است" },
   { id: "caries", label: "پوسیدگی", category: "disease", scope: "surface", color: "#D64545" },
   { id: "fracture", label: "شکستگی یا لب‌پریدگی", category: "disease", scope: "surface", color: "#E07B39" },
   { id: "wear", label: "سایش", category: "disease", scope: "surface", color: "#B58A5A" },
@@ -34,6 +33,7 @@ export const TOOTH_STATES: ToothState[] = [
   { id: "periapical_lesion", label: "ضایعهٔ انتهای ریشه", category: "disease", scope: "root", color: "#B0306A" },
   { id: "mobility", label: "لقی", category: "disease", scope: "tooth", color: "#C2410C", hint: "درجهٔ ۱ تا ۳" },
   { id: "recession", label: "تحلیل لثه / درگیری پریودنتال", category: "disease", scope: "tooth", color: "#DB5A8A" },
+  { id: "finding", label: "یافتهٔ دیگر", category: "disease", scope: "tooth", color: "#7A5AC2", hint: "آنچه در فهرست نیست؛ در توضیح نوشته می‌شود" },
   // Existing or planned dental work
   { id: "filling_amalgam", label: "پرکردگی آمالگام", category: "restoration", scope: "surface", color: "#6B7280" },
   { id: "filling_composite", label: "پرکردگی کامپوزیت", category: "restoration", scope: "surface", color: "#3B82C4" },
@@ -60,51 +60,92 @@ export const CATEGORY_LABEL: Record<StateCategory, string> = {
 };
 
 // Each record belongs to one layer, so the chart can tell apart what the patient reported,
-// what a doctor confirmed, what is proposed and what has been done.
-export type Layer = "reported" | "existing" | "proposed" | "completed" | "referral";
+// what the doctor found, what is proposed and what has been done.
+export type Layer = "reported" | "existing" | "proposed" | "completed";
 
 export const LAYERS: { id: Layer; label: string; hint: string; color: string }[] = [
-  { id: "reported", label: "گزارش بیمار", hint: "آنچه بیمار یا مشاور به‌عنوان مشکل ثبت کرده است", color: "#C98A1B" },
-  { id: "existing", label: "وضعیت موجود", hint: "یافته‌های تأییدشده توسط دندانپزشک", color: "#1E1B2E" },
+  { id: "reported", label: "مشکل به گفتهٔ بیمار", hint: "آنچه اکانت منیجر از زبان بیمار ثبت کرده است", color: "#C98A1B" },
+  { id: "existing", label: "تشخیص پزشک", hint: "یافته‌هایی که پزشک پس از مشاوره ثبت کرده است", color: "#1E1B2E" },
   { id: "proposed", label: "درمان پیشنهادی", hint: "مواردی که در طرح درمان پیشنهاد شده است", color: "#6B4FBB" },
   { id: "completed", label: "درمان انجام‌شده", hint: "درمان‌های پیشنهادی که انجام شده‌اند", color: "#2E8B57" },
-  { id: "referral", label: "ارجاع برای بررسی", hint: "دندان‌هایی که پزشک برای نظر همکار مشخص کرده است", color: "#D9488B" },
 ];
 
 export const LAYER_BY_ID = Object.fromEntries(LAYERS.map((l) => [l.id, l])) as Record<Layer, (typeof LAYERS)[number]>;
 
+/**
+ * One thing drawn on one tooth. Nobody draws on the chart directly: every mark comes from a form
+ * (a problem the account manager recorded, a finding of the doctor, an item of a treatment plan),
+ * and marks that came from the same entry share its `source`.
+ */
 export interface ToothMark {
   id: string;
+  /** the problem, finding or plan item this mark was made from */
+  source: string;
   fdi: number;
   state: string;
   layer: Layer;
   surfaces?: Surface[];
+  /** set when the tooth is marked as part of a named area rather than pointed at */
+  area?: string;
   note?: string;
-  /** ISO date the record was made */
+  /** moment the record was made */
   date: string;
+  /** moment it stopped applying: a finding taken back, or a proposed treatment that was done */
+  until?: string;
   /** who recorded it, as shown to the patient */
   by: string;
-  /** the case this record was made for, when there is one */
+  /** the case this record was made for */
   caseId?: string;
-  /** comes from a referral or a treatment plan, so it cannot be removed on the chart */
-  locked?: boolean;
+}
+
+/** The marks that applied at a moment; without one, those that apply now. */
+export function marksAt(marks: ToothMark[], at?: string): ToothMark[] {
+  return marks.filter((m) => (at ? m.date <= at && (!m.until || m.until > at) : !m.until));
+}
+
+/** One entry of the chart's history: everything that came from the same form entry. */
+export interface MarkEntry {
+  source: string;
+  state: string;
+  layer: Layer;
+  /** teeth that were pointed at */
+  teeth: number[];
+  /** named areas */
+  areas: string[];
+  surfaces?: Surface[];
+  note?: string;
+  date: string;
+  until?: string;
+  by: string;
+}
+
+export function markEntries(marks: ToothMark[]): MarkEntry[] {
+  const bySource = new Map<string, MarkEntry>();
+  for (const m of marks) {
+    const key = `${m.source}|${m.layer}`;
+    const e = bySource.get(key) ?? { source: m.source, state: m.state, layer: m.layer, teeth: [], areas: [], surfaces: m.surfaces, note: m.note, date: m.date, until: m.until, by: m.by };
+    if (m.area) e.areas.includes(m.area) || e.areas.push(m.area);
+    else e.teeth.includes(m.fdi) || e.teeth.push(m.fdi);
+    bySource.set(key, e);
+  }
+  return [...bySource.values()];
 }
 
 /** Illustrative records used only by the "sample" preview on the chart. */
 export const SAMPLE_MARKS: ToothMark[] = [
-  { id: "s1", fdi: 16, state: "filling_amalgam", layer: "existing", surfaces: ["occlusal", "mesial"], date: "2026-11-02", by: "دکتر نمونه" },
-  { id: "s2", fdi: 15, state: "caries", layer: "existing", surfaces: ["distal"], date: "2026-11-02", by: "دکتر نمونه" },
-  { id: "s3", fdi: 15, state: "filling_composite", layer: "proposed", surfaces: ["distal", "occlusal"], date: "2026-11-05", by: "دکتر نمونه" },
-  { id: "s4", fdi: 11, state: "veneer", layer: "proposed", date: "2026-11-05", by: "دکتر نمونه" },
-  { id: "s5", fdi: 21, state: "fracture", layer: "reported", surfaces: ["occlusal"], note: "لب‌پریدگی پس از ضربه", date: "2026-10-28", by: "مشاور" },
-  { id: "s6", fdi: 26, state: "root_canal", layer: "existing", date: "2026-11-02", by: "دکتر نمونه" },
-  { id: "s7", fdi: 26, state: "crown", layer: "existing", date: "2026-11-02", by: "دکتر نمونه" },
-  { id: "s8", fdi: 28, state: "impacted", layer: "existing", date: "2026-11-02", by: "دکتر نمونه" },
-  { id: "s9", fdi: 36, state: "missing", layer: "existing", date: "2026-11-02", by: "دکتر نمونه" },
-  { id: "s10", fdi: 36, state: "implant", layer: "proposed", note: "ایمپلنت به‌جای دندان کشیده‌شده", date: "2026-11-05", by: "دکتر نمونه" },
-  { id: "s11", fdi: 46, state: "periapical_lesion", layer: "referral", note: "آیا این دندان قابل نگهداری است؟", date: "2026-11-06", by: "دکتر نمونه" },
-  { id: "s12", fdi: 46, state: "caries", layer: "existing", surfaces: ["occlusal", "buccal"], date: "2026-11-02", by: "دکتر نمونه" },
-  { id: "s13", fdi: 47, state: "sealant", layer: "completed", surfaces: ["occlusal"], date: "2026-11-20", by: "دکتر نمونه" },
-  { id: "s14", fdi: 48, state: "partially_erupted", layer: "existing", date: "2026-11-02", by: "دکتر نمونه" },
-  { id: "s15", fdi: 31, state: "mobility", layer: "existing", note: "لقی درجهٔ ۱", date: "2026-11-02", by: "دکتر نمونه" },
+  { id: "s1", source: "s1", fdi: 16, state: "filling_amalgam", layer: "existing", surfaces: ["occlusal", "mesial"], date: "2026-11-02", by: "دکتر نمونه" },
+  { id: "s2", source: "s2", fdi: 15, state: "caries", layer: "existing", surfaces: ["distal"], date: "2026-11-02", by: "دکتر نمونه" },
+  { id: "s3", source: "s3", fdi: 15, state: "filling_composite", layer: "proposed", surfaces: ["distal", "occlusal"], date: "2026-11-05", by: "دکتر نمونه" },
+  { id: "s4", source: "s4", fdi: 11, state: "veneer", layer: "proposed", date: "2026-11-05", by: "دکتر نمونه" },
+  { id: "s5", source: "s5", fdi: 21, state: "fracture", layer: "reported", surfaces: ["occlusal"], note: "لب‌پریدگی پس از ضربه", date: "2026-10-28", by: "اکانت منیجر" },
+  { id: "s6", source: "s6", fdi: 26, state: "root_canal", layer: "existing", date: "2026-11-02", by: "دکتر نمونه" },
+  { id: "s7", source: "s7", fdi: 26, state: "crown", layer: "existing", date: "2026-11-02", by: "دکتر نمونه" },
+  { id: "s8", source: "s8", fdi: 28, state: "impacted", layer: "existing", date: "2026-11-02", by: "دکتر نمونه" },
+  { id: "s9", source: "s9", fdi: 36, state: "missing", layer: "existing", date: "2026-11-02", by: "دکتر نمونه" },
+  { id: "s10", source: "s10", fdi: 36, state: "implant", layer: "proposed", note: "ایمپلنت به‌جای دندان کشیده‌شده", date: "2026-11-05", by: "دکتر نمونه" },
+  { id: "s11", source: "s11", fdi: 46, state: "periapical_lesion", layer: "existing", date: "2026-11-06", by: "دکتر نمونه" },
+  { id: "s12", source: "s12", fdi: 46, state: "caries", layer: "existing", surfaces: ["occlusal", "buccal"], date: "2026-11-02", by: "دکتر نمونه" },
+  { id: "s13", source: "s13", fdi: 47, state: "sealant", layer: "completed", surfaces: ["occlusal"], date: "2026-11-20", by: "دکتر نمونه" },
+  { id: "s14", source: "s14", fdi: 48, state: "partially_erupted", layer: "existing", date: "2026-11-02", by: "دکتر نمونه" },
+  { id: "s15", source: "s15", fdi: 31, state: "mobility", layer: "existing", note: "لقی درجهٔ ۱", date: "2026-11-02", by: "دکتر نمونه" },
 ];

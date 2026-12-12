@@ -122,6 +122,59 @@ export function mixedTeeth(age: number, recorded: ReadonlySet<number> = new Set(
   });
 }
 
+/**
+ * Parts of the mouth that can be named as a whole when a problem or a finding is not about single
+ * teeth: the mouth, a jaw, a quadrant, or one of the six segments (front teeth, and the back teeth
+ * of each side). Sides are the patient's own.
+ */
+export const AREAS = [
+  { id: "all", label: "کل دهان", group: "mouth" },
+  { id: "upper", label: "فک بالا", group: "jaw" },
+  { id: "lower", label: "فک پایین", group: "jaw" },
+  { id: "q1", label: "بالا راست", group: "quadrant" },
+  { id: "q2", label: "بالا چپ", group: "quadrant" },
+  { id: "q4", label: "پایین راست", group: "quadrant" },
+  { id: "q3", label: "پایین چپ", group: "quadrant" },
+  { id: "s1", label: "دندان‌های عقب بالا راست", group: "segment" },
+  { id: "s2", label: "دندان‌های جلو بالا", group: "segment" },
+  { id: "s3", label: "دندان‌های عقب بالا چپ", group: "segment" },
+  { id: "s6", label: "دندان‌های عقب پایین راست", group: "segment" },
+  { id: "s5", label: "دندان‌های جلو پایین", group: "segment" },
+  { id: "s4", label: "دندان‌های عقب پایین چپ", group: "segment" },
+] as const;
+export type AreaId = (typeof AREAS)[number]["id"];
+export const AREA_LABEL = Object.fromEntries(AREAS.map((a) => [a.id, a.label])) as Record<AreaId, string>;
+export const isArea = (id: string): id is AreaId => id in AREA_LABEL;
+
+const IN_AREA: Record<AreaId, (t: Tooth) => boolean> = {
+  all: () => true,
+  upper: (t) => t.arch === "upper",
+  lower: (t) => t.arch === "lower",
+  q1: (t) => t.arch === "upper" && t.side === "right",
+  q2: (t) => t.arch === "upper" && t.side === "left",
+  q3: (t) => t.arch === "lower" && t.side === "left",
+  q4: (t) => t.arch === "lower" && t.side === "right",
+  // front teeth are the incisors and canines; everything behind them is a back tooth
+  s1: (t) => t.arch === "upper" && t.side === "right" && t.pos > 3,
+  s2: (t) => t.arch === "upper" && t.pos <= 3,
+  s3: (t) => t.arch === "upper" && t.side === "left" && t.pos > 3,
+  s4: (t) => t.arch === "lower" && t.side === "left" && t.pos > 3,
+  s5: (t) => t.arch === "lower" && t.pos <= 3,
+  s6: (t) => t.arch === "lower" && t.side === "right" && t.pos > 3,
+};
+
+/** The teeth of an area, of both sets: a chart shows whichever of them it is drawing. */
+export function areaTeeth(area: AreaId): Tooth[] {
+  return ALL_TEETH.filter(IN_AREA[area]);
+}
+
+/** "دندان ۱۶، ۱۷ | فک پایین": where something is, in words. */
+export function whereText(teeth: number[], areas: string[], fa: (n: number) => string): string {
+  const named = areas.filter(isArea).map((a) => AREA_LABEL[a]);
+  const pointed = teeth.length ? `دندان ${[...teeth].sort((a, b) => a - b).map(fa).join("، ")}` : "";
+  return [pointed, ...named].filter(Boolean).join(" | ");
+}
+
 export function teethOf(dentition: Dentition): Tooth[] {
   return dentition === "permanent" ? PERMANENT_TEETH : PRIMARY_TEETH;
 }

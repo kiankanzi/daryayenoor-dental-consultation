@@ -2,15 +2,16 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ApiError, completeProfile, type Gender } from "@/lib/api";
-import { JALALI_MONTHS, currentJalaliYear, isValidNationalId, jalaliMonthLength, jalaliToIso, toEn, toFa } from "@/lib/format";
+import { ArrowRight, Check, CircleHelp } from "lucide-react";
+import { ApiError, completeProfile, displayName, listDoctors, type Gender, type User } from "@/lib/api";
+import { currentJalaliYear, toFa } from "@/lib/format";
 import { useSession, useArea } from "@/components/SessionProvider";
 import { CLINIC_NAME, Logo } from "@/components/Brand";
 
-type Errors = Partial<Record<"firstName" | "lastName" | "birth" | "gender" | "nationalId" | "form", string>>;
+type Errors = Partial<Record<"firstName" | "lastName" | "year" | "gender" | "form", string>>;
 
 export default function OnboardingPage() {
-  // "ready" is allowed so that saving can move on to the confirmation screen;
+  // "patient" is allowed so that saving can move on to the confirmation screen;
   // anyone arriving here with a finished profile is sent home below.
   const ready = useArea("onboarding", "patient");
   const router = useRouter();
@@ -19,41 +20,47 @@ export default function OnboardingPage() {
   useEffect(() => {
     if (!loading && user?.profileCompletedAt && !submitted.current) router.replace("/home");
   }, [loading, user, router]);
+  const [step, setStep] = useState<1 | 2>(1);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
-  const [day, setDay] = useState("");
-  const [month, setMonth] = useState("");
   const [year, setYear] = useState("");
   const [gender, setGender] = useState<Gender | "">("");
-  const [nationalId, setNationalId] = useState("");
+  const [doctors, setDoctors] = useState<User[]>([]);
+  const [doctorId, setDoctorId] = useState("");
   const [errors, setErrors] = useState<Errors>({});
+  const clear = (k: keyof Errors) => setErrors((e) => (e[k] ? { ...e, [k]: undefined } : e));
   const [busy, setBusy] = useState(false);
   // a patient the clinic already knows by name only confirms it
   useEffect(() => {
     if (!user) return;
     setFirstName((v) => v || user.firstName || "");
     setLastName((v) => v || user.lastName || "");
+    listDoctors()
+      .then((list) => setDoctors(list.filter((d) => !d.disabledAt)))
+      .catch(() => {});
   }, [user]);
 
   const thisYear = useMemo(() => currentJalaliYear(), []);
   const years = useMemo(() => Array.from({ length: 110 }, (_, i) => thisYear - i), [thisYear]);
-  const daysInMonth = month && year ? jalaliMonthLength(Number(year), Number(month)) : 31;
 
-  async function submit(e: FormEvent) {
+  function next(e: FormEvent) {
     e.preventDefault();
-    const next: Errors = {};
-    if (firstName.trim().length < 2) next.firstName = "نام خود را وارد کنید.";
-    if (lastName.trim().length < 2) next.lastName = "نام خانوادگی خود را وارد کنید.";
-    const iso = day && month && year ? jalaliToIso(Number(year), Number(month), Number(day)) : null;
-    if (!iso) next.birth = "روز، ماه و سال تولد را انتخاب کنید.";
-    else if (new Date(iso) > new Date()) next.birth = "تاریخ تولد نمی‌تواند در آینده باشد.";
-    if (!gender) next.gender = "جنسیت را انتخاب کنید.";
-    if (nationalId.trim() && !isValidNationalId(nationalId)) next.nationalId = "کد ملی باید ۱۰ رقم و معتبر باشد.";
-    setErrors(next);
-    if (Object.keys(next).length || !iso || !gender) return;
+    const found: Errors = {};
+    if (firstName.trim().length < 2) found.firstName = "نام خود را وارد کنید.";
+    if (lastName.trim().length < 2) found.lastName = "نام خانوادگی خود را وارد کنید.";
+    if (!year) found.year = "سال تولد را انتخاب کنید.";
+    if (!gender) found.gender = "جنسیت را انتخاب کنید.";
+    setErrors(found);
+    if (Object.keys(found).length === 0) setStep(2);
+  }
+
+  /** `preferred` is the chosen doctor, or nothing when the patient is not sure. */
+  async function finish(preferred?: string) {
+    if (!gender || !year) return setStep(1);
     setBusy(true);
+    setErrors({});
     try {
-      const saved = await completeProfile({ firstName, lastName, birthDate: iso, gender, nationalId });
+      const saved = await completeProfile({ firstName, lastName, birthYear: Number(year), gender, preferredDoctorId: preferred });
       submitted.current = true;
       setUser(saved);
       router.replace("/welcome");
@@ -77,99 +84,101 @@ export default function OnboardingPage() {
         <div className="flex items-center gap-3">
           <Logo size={44} />
           <p className="font-bold">{CLINIC_NAME}</p>
+          <p className="mr-auto text-sm text-muted" aria-label={`گام ${toFa(step)} از ۲`}>
+            {toFa(step)} از ۲
+          </p>
         </div>
-        <form onSubmit={submit} noValidate className="card mt-6 p-6 sm:p-9">
-          <h1 className="text-2xl font-extrabold">اطلاعات پایه</h1>
-          <p className="mt-2 text-muted">مشاور و دندانپزشک برای تشکیل پرونده به این اطلاعات نیاز دارند.</p>
+        <div className="mt-4 h-1 overflow-hidden rounded-full bg-brand-100" aria-hidden="true">
+          <div className="h-full rounded-full bg-brand-600 transition-[width] duration-500 ease-(--ease-out)" style={{ width: step === 1 ? "50%" : "100%" }} />
+        </div>
 
-          <div className="mt-7 grid gap-5 sm:grid-cols-2">
-            <div>
-              <label htmlFor="firstName" className="block text-sm font-semibold">
-                نام
-              </label>
-              <input id="firstName" className="field mt-2" autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} aria-invalid={!!errors.firstName} autoFocus />
-              {err("firstName")}
-            </div>
-            <div>
-              <label htmlFor="lastName" className="block text-sm font-semibold">
-                نام خانوادگی
-              </label>
-              <input id="lastName" className="field mt-2" autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} aria-invalid={!!errors.lastName} />
-              {err("lastName")}
-            </div>
-          </div>
+        {step === 1 ? (
+          <form key="details" onSubmit={next} noValidate className="card fade mt-5 p-6 sm:p-9">
+            <h1 className="text-2xl font-extrabold">اطلاعات پایه</h1>
+            <p className="mt-2 text-muted">فقط همین چهار مورد برای تشکیل پرونده لازم است.</p>
 
-          <fieldset className="mt-5">
-            <legend className="text-sm font-semibold">تاریخ تولد</legend>
-            <div className="mt-2 grid grid-cols-[1fr_1.4fr_1.2fr] gap-3">
-              <select className="field" aria-label="روز تولد" value={day} onChange={(e) => setDay(e.target.value)} aria-invalid={!!errors.birth}>
-                <option value="">روز</option>
-                {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => (
-                  <option key={d} value={d}>
-                    {toFa(d)}
-                  </option>
-                ))}
-              </select>
-              <select className="field" aria-label="ماه تولد" value={month} onChange={(e) => setMonth(e.target.value)} aria-invalid={!!errors.birth}>
-                <option value="">ماه</option>
-                {JALALI_MONTHS.map((m, i) => (
-                  <option key={m} value={i + 1}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-              <select className="field" aria-label="سال تولد" value={year} onChange={(e) => setYear(e.target.value)} aria-invalid={!!errors.birth}>
-                <option value="">سال</option>
-                {years.map((y) => (
-                  <option key={y} value={y}>
-                    {toFa(y)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            {err("birth")}
-          </fieldset>
-
-          <fieldset className="mt-5">
-            <legend className="text-sm font-semibold">جنسیت</legend>
-            <div className="mt-2 grid grid-cols-2 gap-3">
-              {(
-                [
-                  ["female", "زن"],
-                  ["male", "مرد"],
-                ] as const
-              ).map(([value, label]) => (
-                <label key={value} className={`cursor-pointer rounded-[0.875rem] border-[1.5px] px-4 py-3 text-center font-semibold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-600 ${gender === value ? "border-brand-600 bg-brand-50 text-brand-600" : "border-line text-muted hover:border-brand-300"}`}>
-                  <input type="radio" name="gender" value={value} checked={gender === value} onChange={() => setGender(value)} className="sr-only" />
-                  {label}
+            <div className="mt-7 grid gap-5 sm:grid-cols-2">
+              <div>
+                <label htmlFor="firstName" className="block text-sm font-semibold">
+                  نام
                 </label>
-              ))}
+                <input id="firstName" className="field mt-2" autoComplete="given-name" value={firstName} onChange={(e) => { setFirstName(e.target.value); clear("firstName"); }} aria-invalid={!!errors.firstName} autoFocus />
+                {err("firstName")}
+              </div>
+              <div>
+                <label htmlFor="lastName" className="block text-sm font-semibold">
+                  نام خانوادگی
+                </label>
+                <input id="lastName" className="field mt-2" autoComplete="family-name" value={lastName} onChange={(e) => { setLastName(e.target.value); clear("lastName"); }} aria-invalid={!!errors.lastName} />
+                {err("lastName")}
+              </div>
+              <div>
+                <label htmlFor="birthYear" className="block text-sm font-semibold">
+                  سال تولد
+                </label>
+                <select id="birthYear" className="field mt-2" value={year} onChange={(e) => { setYear(e.target.value); clear("year"); }} aria-invalid={!!errors.year}>
+                  <option value="">انتخاب کنید</option>
+                  {years.map((y) => (
+                    <option key={y} value={y}>
+                      {toFa(y)}
+                    </option>
+                  ))}
+                </select>
+                {err("year")}
+              </div>
+              <div>
+                <label htmlFor="gender" className="block text-sm font-semibold">
+                  جنسیت
+                </label>
+                <select id="gender" className="field mt-2" value={gender} onChange={(e) => { setGender(e.target.value as Gender | ""); clear("gender"); }} aria-invalid={!!errors.gender}>
+                  <option value="">انتخاب کنید</option>
+                  <option value="female">زن</option>
+                  <option value="male">مرد</option>
+                </select>
+                {err("gender")}
+              </div>
             </div>
-            {err("gender")}
-          </fieldset>
 
-          <div className="mt-5">
-            <label htmlFor="nationalId" className="block text-sm font-semibold">
-              کد ملی <span className="font-normal text-muted">(اختیاری)</span>
-            </label>
-            <input
-              id="nationalId"
-              className="field mt-2 text-left tracking-wider"
-              dir="ltr"
-              inputMode="numeric"
-              maxLength={10}
-              value={toFa(nationalId)}
-              onChange={(e) => setNationalId(toEn(e.target.value).replace(/\D/g, "").slice(0, 10))}
-              aria-invalid={!!errors.nationalId}
-            />
-            {err("nationalId")}
-          </div>
+            <button type="submit" className="btn btn-primary mt-8 w-full sm:w-auto sm:min-w-48">
+              ادامه
+            </button>
+          </form>
+        ) : (
+          <section key="doctor" className="card fade mt-5 p-6 sm:p-9">
+            <h1 className="text-2xl font-extrabold leading-10">ترجیح می‌دهید با کدام پزشک صحبت کنید؟</h1>
+            <p className="mt-2 leading-8 text-muted">اگر مطمئن نیستید، اکانت منیجر پس از شنیدن مشکل شما پزشک مناسب را پیشنهاد می‌دهد.</p>
 
-          {err("form")}
-          <button type="submit" className="btn btn-primary mt-8 w-full sm:w-auto sm:min-w-48" disabled={busy}>
-            {busy ? "در حال ذخیره…" : "ذخیره و ادامه"}
-          </button>
-        </form>
+            <div role="radiogroup" aria-label="پزشک دلخواه" className="mt-6 space-y-3">
+              {doctors.map((d) => {
+                const on = doctorId === d.id;
+                return (
+                  <button key={d.id} type="button" role="radio" aria-checked={on} onClick={() => setDoctorId(on ? "" : d.id)} className={`flex w-full items-center gap-4 rounded-2xl border-[1.5px] px-4 py-3.5 text-right transition-colors ${on ? "border-brand-600 bg-brand-50" : "border-line hover:border-brand-300"}`}>
+                    <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full font-bold ${on ? "bg-brand-600 text-white" : "bg-brand-100 text-brand-700"}`}>{on ? <Check size={20} strokeWidth={3} /> : d.firstName?.[0]}</span>
+                    <span className="min-w-0">
+                      <span className="block font-bold">{displayName(d)}</span>
+                      {d.specialty && <span className="block text-sm text-muted">{d.specialty}</span>}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {err("form")}
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <button type="button" className="btn btn-primary min-w-40 flex-1 sm:flex-none" disabled={busy || !doctorId} onClick={() => finish(doctorId)}>
+                {busy && doctorId ? "در حال ذخیره…" : "پایان ثبت‌نام"}
+              </button>
+              <button type="button" className="btn min-w-40 flex-1 border-[1.5px] border-line bg-white text-ink hover:border-brand-300 hover:text-brand-600 sm:flex-none" disabled={busy} onClick={() => finish()}>
+                <CircleHelp size={18} />
+                مطمئن نیستم
+              </button>
+              <button type="button" className="btn btn-quiet sm:mr-auto" disabled={busy} onClick={() => setStep(1)}>
+                <ArrowRight size={17} />
+                بازگشت
+              </button>
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );

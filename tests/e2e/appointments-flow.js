@@ -1,10 +1,10 @@
-// Moving and cancelling appointments, the call room, notices, closing a case, ending a referral,
+// Moving and cancelling appointments, the call room, notices, closing a case, a referral and its answer,
 // the patient's dashboard, payments and history, the mixed dentition, and what happens when the session ends elsewhere.
 const { chromium } = require('playwright');
 const out = process.argv[2];
 const B = process.env.BASE_URL || 'http://localhost:4173';
 const P = '09125014873', P2 = '09363829150', C = '09351962084', D1 = '09126408137', D2 = '09382751946';
-const KEY = 'daryayenoor-demo-v2';
+const KEY = 'daryayenoor-demo-v3';
 (async () => {
   const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   for (const [name, vp] of [['desktop', { width: 1280, height: 860 }], ['mobile', { width: 390, height: 800 }]]) {
@@ -36,8 +36,8 @@ const KEY = 'daryayenoor-demo-v2';
       await login(mobile);
       await page.waitForURL(/\/onboarding/);
       await page.waitForFunction(() => document.querySelector('#firstName').value !== '');
-      await page.selectOption('select[aria-label="روز تولد"]', '3'); await page.selectOption('select[aria-label="ماه تولد"]', '2'); await page.selectOption('select[aria-label="سال تولد"]', year);
-      await page.click('label:has-text("مرد"), button:text-is("مرد")'); await page.click('button[type=submit]');
+      await page.selectOption('#birthYear', year); await page.selectOption('#gender', 'male'); await page.click('button[type=submit]');
+      await page.click('button:has-text("مطمئن نیستم")');
       await page.waitForURL(/\/welcome/);
       await page.click('text=رفتن به صفحهٔ من'); await page.waitForURL(/\/home/);
     };
@@ -57,12 +57,14 @@ const KEY = 'daryayenoor-demo-v2';
     await login(C);
     await page.click('text=پذیرش بیمار');
     await page.waitForURL(/consultant\/patient/);
-    await page.click('text=پروندهٔ جدید');
-    await page.fill('#case-text', 'دندان عقب سمت راست بالا هنگام جویدن درد می‌گیرد.');
-    await page.click('button:has-text("درد")');
-    await page.locator('.tooth').nth(5).click();
+    await page.click('button:has-text("تماس گرفته شد")');
+    await page.waitForSelector('[data-contact-gate]', { state: 'detached' });
+    await page.click('button:has-text("پروندهٔ جدید")');
+    await page.fill('#problem-text-0', 'دندان عقب سمت راست بالا هنگام جویدن درد می‌گیرد.');
+    await page.click('[data-problem-open] button:has-text("درد")');
+    await page.locator('[data-problem-open] g.tooth[aria-label^="دندان ۱۶،"] .tooth-body').first().click();
     await page.click('button:has-text("ادامه")'); await page.click('button:has-text("ادامه")');
-    await page.click('button:has-text("رزا")');
+    await page.click('[role=radio]:has-text("رزا")');
     await page.click('text=ایجاد پرونده و رزرو نوبت');
     await page.waitForSelector('text=اکنون می‌توانید نوبت');
     await pickSlot(page.locator('body'), 1, '10:30');
@@ -70,7 +72,7 @@ const KEY = 'daryayenoor-demo-v2';
     await page.waitForSelector('li[data-phase="upcoming"]');
     const before = await page.locator('li[data-phase="upcoming"] p >> nth=0').textContent();
 
-    // the consultant moves it
+    // the account manager moves it
     const row = page.locator('li[data-phase="upcoming"]').first();
     await row.locator('button:has-text("تغییر زمان")').click();
     await shot('03-move-form', 600, true);
@@ -78,7 +80,7 @@ const KEY = 'daryayenoor-demo-v2';
     await row.locator('button:has-text("انتقال نوبت")').click();
     await page.waitForSelector('text=تغییر داده است');
     const after = await page.locator('li[data-phase="upcoming"] p >> nth=0').textContent();
-    ok('consultant moved the appointment', before !== after && after.includes('۱۱:۰۰'));
+    ok('account manager moved the appointment', before !== after && after.includes('۱۱:۰۰'));
 
     // a payment, so the patient has something to see
     await tab('پرداخت‌ها');
@@ -97,7 +99,7 @@ const KEY = 'daryayenoor-demo-v2';
     await page.click('[data-bell]:visible');
     await page.waitForSelector('[role=dialog][aria-label="اعلان‌ها"]');
     const notices = await page.locator('[role=dialog][aria-label="اعلان‌ها"] li').allTextContents();
-    ok('notices tell of booking, move and payment', notices.some(t => t.includes('رزرو شد')) && notices.some(t => t.includes('منتقل شد')) && notices.some(t => t.includes('پرداخت')));
+    ok('notices tell of the call, booking, move and payment', notices.some(t => t.includes('دسترسی کامل')) && notices.some(t => t.includes('رزرو شد')) && notices.some(t => t.includes('منتقل شد')) && notices.some(t => t.includes('پرداخت')));
     await shot('05-notices', 500);
     await page.keyboard.press('Escape');
     await page.waitForSelector('[role=dialog][aria-label="اعلان‌ها"]', { state: 'detached' });
@@ -114,7 +116,7 @@ const KEY = 'daryayenoor-demo-v2';
     ok('patient moved their own appointment', true);
     await shot('06-patient-appointments', 600, true);
     await page.click('[role=group] button:has-text("پرداخت‌ها")'); await page.waitForSelector('text=جمع پرداخت‌های ثبت‌شده');
-    await page.click('[role=group] button:has-text("تاریخچه")');
+    await page.click('[role=group] button:has-text("رویدادها")');
     ok('history lists what happened', (await page.locator('section li').count()) >= 5);
     await shot('07-patient-history', 500, true);
 
@@ -199,7 +201,7 @@ const KEY = 'daryayenoor-demo-v2';
     await logout();
 
     await login(C);
-    ok('consultant told of the cancellation', await hasNews());
+    ok('account manager told of the cancellation', await hasNews());
     await nav('patients'); await page.click('a:has-text("کیان کنزی")');
     await page.click('button:has-text("بستن پرونده")');
     await page.waitForSelector('button:has-text("بازگشایی پرونده")');
@@ -210,29 +212,38 @@ const KEY = 'daryayenoor-demo-v2';
     ok('case reopened', true);
     await logout();
 
-    /* ---- a referral from start to end ---- */
+    /* ---- a referral: plain text out, plain text back, nobody has to accept ---- */
     await login(D2);
     await nav('patients'); await page.click('a:has-text("کیان کنزی")');
     await page.click('button:has-text("ارجاع به همکار")');
-    await page.click('button:has-text("مجتبی")');
-    await page.locator('.tooth').nth(5).locator('.tooth-body').first().click();
-    await page.fill('textarea', 'نظر شما دربارهٔ این دندان؟');
+    await page.click('[data-referral-form] button:has-text("مجتبی")');
+    await page.fill('[data-referral-form] textarea', 'نظر شما دربارهٔ این دندان؟');
     await page.click('button:has-text("ارسال ارجاع")');
-    await page.waitForSelector('text=ارجاع‌های این پرونده');
+    await page.waitForSelector('[data-referrals] >> text=در انتظار پاسخ');
+    // a second one to the same colleague has to wait for the answer
+    await page.click('button:has-text("ارجاع به همکار")');
+    await page.click('[data-referral-form] button:has-text("مجتبی")');
+    await page.fill('[data-referral-form] textarea', 'پرسش دوم');
+    await page.click('button:has-text("ارسال ارجاع")');
+    await page.waitForSelector('[data-referral-form] [role=alert]');
+    ok('one open referral per colleague', await page.locator('[data-referrals] li').count() === 1);
     await logout();
     await login(D1);
     ok('colleague told of the referral', await hasNews());
-    await page.click('button:has-text("می‌پذیرم")');
-    await page.waitForSelector('text=در انتظار پذیرش بیمار');
+    await page.waitForSelector('[data-invitations] [data-reply-form]');
+    await page.fill('[data-invitations] [data-reply-form] textarea', 'با درمان ریشه قابل نگهداری است.');
+    await page.click('[data-invitations] button:has-text("ارسال پاسخ")');
+    await page.waitForSelector('[data-invitations] >> text=پاسخ داده شد');
+    ok('colleague answered from the home page', await page.locator('[data-invitations] [data-reply-form]').count() === 0);
+    await logout();
+    await login(D2);
+    ok('the referring doctor is told of the answer', await hasNews());
     await logout();
     await login(C);
     await nav('patients'); await page.click('a:has-text("کیان کنزی")');
-    await page.click('button:has-text("پذیرش از طرف بیمار")');
-    await page.waitForSelector('button:has-text("پایان بررسی همکار")');
-    await page.click('button:has-text("پایان بررسی همکار")');
-    await page.waitForSelector('text=بررسی پایان یافت');
-    ok('referral ended by the consultant', (await page.locator('button:has-text("پایان بررسی همکار")').count()) === 0);
-    await shot('15-referral-closed', 500, true);
+    await page.waitForSelector('[data-referrals] >> text=با درمان ریشه قابل نگهداری است.');
+    ok('the account manager reads question and answer', (await page.locator('[data-referrals] >> text=نظر شما دربارهٔ این دندان؟').count()) === 1);
+    await shot('15-referral-answered', 500, true);
 
     /* ---- the session ends elsewhere: the page goes back to login instead of showing empty screens ---- */
     await page.evaluate((k) => { const d = JSON.parse(localStorage.getItem(k)); d.sessionUserId = null; localStorage.setItem(k, JSON.stringify(d)); window.dispatchEvent(new Event('storage')); }, KEY);
@@ -241,15 +252,15 @@ const KEY = 'daryayenoor-demo-v2';
 
     /* ---- phone: the tooth sheet stays on screen even with the legend open ---- */
     await login(P);
-    await nav('chart'); await page.waitForSelector('.tooth');
+    await nav('chart'); await page.waitForSelector('[data-chart-panel] .tooth');
     await page.click('button:has-text("راهنما")');
-    await page.locator('.tooth').nth(5).click();
+    await page.locator('[data-chart-panel] g.tooth[aria-label^="دندان ۱۶،"] .tooth-body').first().click();
     await page.waitForTimeout(700);
     const box = await page.locator('aside[aria-label="جزئیات دندان"]').boundingBox();
     ok('tooth details are inside the screen', box && box.y >= 0 && box.y < vp.height - 100);
     await shot('16-chart-sheet', 300);
     if (name === 'mobile') await page.click('[aria-label="بستن"]');
-    await page.click('button:has-text("تاریخچه")');
+    await page.click('button:has-text("فهرست سوابق")');
     await page.waitForSelector('ol li');
     await shot('17-chart-history', 600, true);
 
@@ -257,6 +268,14 @@ const KEY = 'daryayenoor-demo-v2';
 
     /* ---- a child: the chart opens on the mixed dentition ---- */
     await onboard(P2, '1396');
+    await logout();
+    await login(C);
+    await page.click('text=پذیرش بیمار');
+    await page.waitForURL(/consultant\/patient/);
+    await page.click('button:has-text("تماس گرفته شد")');
+    await page.waitForSelector('[data-contact-gate]', { state: 'detached' });
+    await logout();
+    await login(P2);
     await nav('chart'); await page.waitForSelector('.tooth');
     ok('child chart opens on mixed dentition', await page.locator('[aria-label="نوع دندان‌ها"] button[aria-pressed=true]').textContent() === 'مخلوط');
     ok('nine-year-old has 24 teeth: no second molars yet', await page.locator('.tooth').count() === 24);

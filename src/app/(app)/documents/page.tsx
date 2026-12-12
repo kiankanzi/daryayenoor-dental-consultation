@@ -19,7 +19,7 @@ export default function DocumentsPage() {
       <PageHeader title="تصاویر و مدارک" text="هر فایلی که در طول مشاوره و درمان بارگذاری شود، اینجا می‌ماند." />
       {files !== null && (
         <section className={files.length ? "" : "card"} style={{ "--i": 1 } as CSSProperties}>
-          {files.length === 0 ? <EmptyState icon={Images} title="فایلی بارگذاری نشده است" text="عکس‌های دهان و دندان، رادیوگرافی‌ها و مدارک شما پس از بارگذاری توسط مشاور یا پزشک در این بخش دیده می‌شوند." /> : <FileGrid files={files} />}
+          {files.length === 0 ? <EmptyState icon={Images} title="فایلی بارگذاری نشده است" text="عکس‌های دهان و دندان، رادیوگرافی‌ها و مدارک شما پس از بارگذاری توسط اکانت منیجر یا پزشک در این بخش دیده می‌شوند." /> : <FileGrid files={files} />}
         </section>
       )}
     </>

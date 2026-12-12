@@ -2,16 +2,17 @@
 
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
-import { Inbox, Phone } from "lucide-react";
+import { Heart, Inbox, MessageCircle, Phone } from "lucide-react";
 import { EmptyState, PageHeader } from "@/components/ui";
-import { ApiError, CONSULTANT_PROMISE_MINUTES, claimPatient, displayName, listQueue, type User } from "@/lib/api";
-import { ageFromIso, formatMobile, toFa } from "@/lib/format";
+import { ApiError, CONSULTANT_PROMISE_MINUTES, claimPatient, displayName, listDoctors, listQueue, type Queued, type User } from "@/lib/api";
+import { ageFromBirthYear, formatMobile, toFa } from "@/lib/format";
 
 const LIMIT = CONSULTANT_PROMISE_MINUTES * 60;
 
 export default function QueuePage() {
   const router = useRouter();
-  const [queue, setQueue] = useState<User[] | null>(null);
+  const [queue, setQueue] = useState<Queued[] | null>(null);
+  const [doctors, setDoctors] = useState<User[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -19,6 +20,7 @@ export default function QueuePage() {
   const load = useCallback(() => listQueue().then(setQueue), []);
   useEffect(() => {
     load();
+    listDoctors().then(setDoctors, () => {});
     // new sign-ups arrive while the page is open
     const refresh = setInterval(load, 5000);
     const tick = setInterval(() => setNow(Date.now()), 1000);
@@ -75,7 +77,19 @@ export default function QueuePage() {
                     <p className="text-lg font-bold">{displayName(p)}</p>
                     <p className="text-sm text-muted">
                       {p.gender === "female" ? "زن" : "مرد"}
-                      {p.birthDate && <>، {toFa(ageFromIso(p.birthDate))} ساله</>}
+                      {p.birthYear && <>، {toFa(ageFromBirthYear(p.birthYear))} ساله</>}
+                    </p>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                      <span className="inline-flex items-center gap-1 text-muted" data-preferred>
+                        <Heart size={12} className={p.preferredDoctorId ? "fill-rose-600 text-rose-600" : ""} />
+                        {p.preferredDoctorId ? `پزشک دلخواه: ${displayName(doctors.find((d) => d.id === p.preferredDoctorId))}` : "پزشک خاصی انتخاب نکرده است"}
+                      </span>
+                      {p.waitingMessages > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-brand-600 px-2 py-0.5 font-bold text-white" data-waiting-messages>
+                          <MessageCircle size={12} />
+                          {toFa(p.waitingMessages)} پیام در انتظار
+                        </span>
+                      )}
                     </p>
                   </div>
                   <a href={`tel:${p.mobile}`} dir="ltr" className="flex items-center gap-2 rounded-xl border border-line px-3 py-2 text-sm font-semibold hover:border-brand-300 hover:text-brand-600">

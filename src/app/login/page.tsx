@@ -7,7 +7,7 @@ import { formatMobile, toEn, toFa } from "@/lib/format";
 import { AREA_HOME, areaOf, useArea, useSession } from "@/components/SessionProvider";
 import { ArchDrawing, BetaTag, CLINIC_NAME, CLINIC_SITE, Logo } from "@/components/Brand";
 
-const STEPS = ["با شماره موبایل ثبت‌نام می‌کنید.", `مشاور کلینیک حداکثر تا ${toFa(CONSULTANT_PROMISE_MINUTES)} دقیقه با شما تماس می‌گیرد و پرونده‌تان را تشکیل می‌دهد.`, "با دندانپزشک متخصص تماس تصویری می‌گیرید و طرح درمان خود را دریافت می‌کنید."];
+const STEPS = ["با شماره موبایل ثبت‌نام می‌کنید.", `اکانت منیجر کلینیک حداکثر تا ${toFa(CONSULTANT_PROMISE_MINUTES)} دقیقه با شما تماس می‌گیرد و پرونده‌تان را تشکیل می‌دهد.`, "با دندانپزشک متخصص تماس تصویری می‌گیرید و طرح درمان خود را دریافت می‌کنید."];
 
 export default function LoginPage() {
   const ready = useArea("guest");
@@ -242,7 +242,7 @@ export default function LoginPage() {
   );
 }
 
-const ROLE_LABEL: Record<Role, string> = { admin: "مدیر", consultant: "مشاور", doctor: "پزشک", patient: "بیمار" };
+const ROLE_LABEL: Record<Role, string> = { admin: "مدیر", consultant: "اکانت منیجر", doctor: "پزشک", patient: "بیمار" };
 const ROLE_ORDER: Role[] = ["patient", "consultant", "doctor", "admin"];
 
 /** Demo only: the clinic's people and their placeholder numbers, to try each panel. */

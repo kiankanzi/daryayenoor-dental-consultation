@@ -17,7 +17,7 @@ export default function ConsultantLayout({ children }: { children: React.ReactNo
   const unread = useUnread();
   if (!ready) return null;
   return (
-    <Shell nav={NAV} subtitle="پنل مشاور" badges={{ "/consultant/messages": unread }}>
+    <Shell nav={NAV} subtitle="پنل اکانت منیجر" badges={{ "/consultant/messages": unread }}>
       {children}
     </Shell>
   );

@@ -6,18 +6,21 @@ import { LogOut, Wallet } from "lucide-react";
 import { useSession } from "@/components/SessionProvider";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { PaymentList } from "@/components/records";
-import { listPayments, logout, resetDemo, type Payment } from "@/lib/api";
-import { ageFromIso, formatJalali, formatMobile, toFa } from "@/lib/format";
+import { displayName, getPerson, listPayments, logout, resetDemo, type Payment, type User } from "@/lib/api";
+import { ageFromBirthYear, formatJalali, formatMobile, toFa } from "@/lib/format";
 
 export default function AccountPage() {
   const { user, setUser } = useSession();
   const router = useRouter();
   const [payments, setPayments] = useState<Payment[]>([]);
+  const [preferred, setPreferred] = useState<User | null>(null);
   useEffect(() => {
-    if (user) listPayments(user.id).then(setPayments);
+    if (!user) return;
+    listPayments(user.id).then(setPayments);
+    if (user.preferredDoctorId) getPerson(user.preferredDoctorId).then(setPreferred, () => {});
   }, [user]);
   if (!user) return null;
-  const age = user.birthDate ? ageFromIso(user.birthDate) : null;
+  const age = user.birthYear ? ageFromBirthYear(user.birthYear) : null;
 
   async function signOut() {
     await logout();
@@ -47,9 +50,9 @@ export default function AccountPage() {
           </div>
         </div>
         <dl className="mt-7 grid gap-x-8 gap-y-5 border-t border-line pt-6 sm:grid-cols-2">
-          <Row label="تاریخ تولد" value={user.birthDate ? `${formatJalali(user.birthDate)}${age !== null ? ` (${toFa(age)} ساله)` : ""}` : "ثبت نشده"} />
+          <Row label="سال تولد" value={user.birthYear ? `${toFa(user.birthYear)}${age !== null ? ` (${toFa(age)} ساله)` : ""}` : "ثبت نشده"} />
           <Row label="جنسیت" value={user.gender === "female" ? "زن" : "مرد"} />
-          <Row label="کد ملی" value={user.nationalId ? <span dir="ltr">{toFa(user.nationalId)}</span> : "ثبت نشده"} />
+          <Row label="پزشک دلخواه" value={preferred ? displayName(preferred) : "انتخاب نشده"} />
           <Row label="تاریخ عضویت" value={formatJalali(user.createdAt)} />
         </dl>
       </section>

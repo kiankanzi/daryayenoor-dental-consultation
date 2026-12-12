@@ -9,7 +9,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "مشاورهٔ آنلاین کلینیک دندانپزشکی دریای نور",
     short_name: "دریای نور",
-    description: "مشاورهٔ آنلاین دندانپزشکی: ثبت مشکل، گفت‌وگو با مشاور و دندانپزشک، و دریافت طرح درمان.",
+    description: "مشاورهٔ آنلاین دندانپزشکی: ثبت مشکل، گفت‌وگو با اکانت منیجر و دندانپزشک، و دریافت طرح درمان.",
     lang: "fa",
     dir: "rtl",
     start_url: `${BASE}/`,

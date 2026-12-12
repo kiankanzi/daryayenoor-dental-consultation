@@ -29,7 +29,7 @@ export default function PatientsPage() {
   const shown = useMemo(() => {
     const q = toEn(query).trim();
     if (!rows || !q) return rows;
-    return rows.filter(({ patient }) => displayName(patient).includes(q) || patient.mobile.includes(q) || (patient.nationalId ?? "").includes(q));
+    return rows.filter(({ patient }) => displayName(patient).includes(q) || patient.mobile.includes(q));
   }, [rows, query]);
 
   return (

@@ -2,17 +2,21 @@
 
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { CalendarClock, Check, ChevronLeft, ClipboardList, FolderOpen, Images, MessageCircle, Phone, Video, Wallet } from "lucide-react";
+import { CalendarClock, Check, ChevronLeft, ClipboardList, History, Images, MessageCircle, Phone, Video, Wallet } from "lucide-react";
 import ActivityList from "@/components/admin/ActivityList";
 import { useNow } from "@/components/appointments";
+import ChartDemo from "@/components/ChartDemo";
+import ChartPanel from "@/components/ChartPanel";
+import CountdownRing, { useCountdown } from "@/components/Countdown";
 import { usePolling, useUnread } from "@/components/chat/useUnread";
 import { useSession } from "@/components/SessionProvider";
 import { ToothIcon } from "@/components/ui";
 import { CONSULTANT_PROMISE_MINUTES, appointmentPhase, displayName, getPerson, getToothMarks, listAppointments, listCases, listDoctors, listFiles, listPayments, listPlans, listTimeline, upcoming, type Activity, type Appointment, type Case, type Payment, type TreatmentPlan, type User } from "@/lib/api";
-import { CALL_OPENS_MINUTES_BEFORE } from "@/lib/case-meta";
+import { CALL_OPENS_MINUTES_BEFORE, LOCKED_NOTICE } from "@/lib/case-meta";
 import { formatDateTime, formatToman, toFa } from "@/lib/format";
+import { markEntries, marksAt, type ToothMark } from "@/lib/tooth-states";
 
-const PROCESS = ["ثبت‌نام", "تماس مشاور", "تشکیل پرونده", "رزرو نوبت", "مشاوره با پزشک", "طرح درمان"];
+const PROCESS = ["ثبت‌نام", "تماس اکانت منیجر", "تشکیل پرونده", "رزرو نوبت", "مشاوره با پزشک", "تشخیص و طرح درمان"];
 
 interface Data {
   consultant: User | null;
@@ -23,7 +27,7 @@ interface Data {
   payments: Payment[];
   timeline: Activity[];
   files: number;
-  marks: number;
+  marks: ToothMark[];
 }
 
 export default function HomePage() {
@@ -35,10 +39,10 @@ export default function HomePage() {
   const load = useCallback(() => {
     if (!user) return;
     Promise.all([listCases(user.id), listAppointments(user.id), listDoctors(), listFiles(user.id), getToothMarks(user.id), listPlans(user.id), listPayments(user.id), listTimeline(user.id), user.consultantId ? getPerson(user.consultantId) : null])
-      .then(([cases, appointments, doctors, files, marks, plans, payments, timeline, consultant]) => setData({ cases, appointments, doctors, plans, payments, timeline, consultant, files: files.length, marks: marks.length }))
+      .then(([cases, appointments, doctors, files, marks, plans, payments, timeline, consultant]) => setData({ cases, appointments, doctors, plans, payments, timeline, consultant, files: files.length, marks }))
       .catch(() => {});
   }, [user]);
-  // the consultant works on the file while the patient is looking: the page keeps up
+  // the account manager works on the file while the patient is looking: the page keeps up
   usePolling(load, 10);
 
   if (!user || !data) return null;
@@ -48,10 +52,14 @@ export default function HomePage() {
   // where the patient is on the path: waiting for the call, case being opened, booking, the call,
   // waiting for the treatment plan, or everything done
   const called = appointments.some((a) => a.status === "completed");
-  const step = !user.consultantId ? 1 : cases.length === 0 ? 2 : plans.length ? 6 : next ? 4 : called ? 5 : 3;
+  // until the account manager has spoken to the patient, only this page, the chat and the profile are open
+  const locked = !user.contactedAt;
+  const diagnosed = cases.some((c) => c.diagnosis);
+  const step = locked ? 1 : cases.length === 0 ? 2 : plans.length ? 6 : next ? 4 : called || diagnosed ? 5 : 3;
+  const recorded = markEntries(marksAt(data.marks)).length;
   const links = [
-    ["/chart", "نمودار دندان", data.marks ? `${toFa(data.marks)} مورد ثبت‌شده` : "هنوز اطلاعاتی ثبت نشده است", ToothIcon],
-    ["/cases", "پرونده‌ها", cases.length ? `${toFa(cases.length)} پرونده` : "پرونده‌ای باز نشده است", FolderOpen],
+    ["/chart", "نمودار دندان", recorded ? `${toFa(recorded)} مورد ثبت‌شده` : "هنوز اطلاعاتی ثبت نشده است", ToothIcon],
+    ["/cases", "تاریخچه", cases.length ? `${toFa(cases.length)} پرونده` : "پرونده‌ای باز نشده است", History],
     ["/documents", "تصاویر و مدارک", data.files ? `${toFa(data.files)} فایل` : "فایلی بارگذاری نشده است", Images],
   ] as const;
   const planTotal = plan?.items.reduce((sum, i) => sum + i.price, 0) ?? 0;
@@ -61,13 +69,13 @@ export default function HomePage() {
     <>
       <header>
         <h1 className="text-2xl font-extrabold sm:text-[1.75rem]">سلام {user.firstName}</h1>
-        <p className="mt-1 text-muted">{!consultant ? "خوش آمدید. مشاور کلینیک به‌زودی با شما تماس می‌گیرد." : next ? "نوبت مشاورهٔ شما رزرو شده است." : plan ? "طرح درمان شما آماده است." : "پروندهٔ شما در دست مشاور کلینیک است."}</p>
+        <p className="mt-1 text-muted">{locked ? "خوش آمدید. اکانت منیجر کلینیک به‌زودی با شما تماس می‌گیرد." : next ? "نوبت مشاورهٔ شما رزرو شده است." : plan ? "طرح درمان شما آماده است." : "پروندهٔ شما در دست اکانت منیجر کلینیک است."}</p>
       </header>
 
       {next && <NextAppointment a={next} doctor={doctors.find((d) => d.id === next.doctorId)} now={now} />}
 
-      {!consultant ? (
-        <ConsultantCard user={user} />
+      {locked || !consultant ? (
+        <WaitingCard user={user} consultant={consultant} unread={unread} />
       ) : (
         <div className="grid gap-4 lg:grid-cols-2" style={{ "--i": 1 } as CSSProperties}>
           <AssignedCard consultant={consultant} hasCase={cases.length > 0} unread={unread} />
@@ -93,12 +101,23 @@ export default function HomePage() {
                 <ClipboardList size={17} />
                 گام بعدی
               </p>
-              <p className="mt-2 text-lg font-extrabold leading-8">{cases.length === 0 ? "تشکیل پرونده توسط مشاور" : next ? "مشاوره با پزشک" : called ? "دریافت طرح درمان از پزشک" : "هماهنگی نوبت مشاوره"}</p>
-              <p className="mt-1 text-sm leading-7 text-muted">{cases.length === 0 ? "مشاور در تماس تلفنی مشکل شما را می‌پرسد و آن را در پرونده ثبت می‌کند." : next ? "در زمان نوبت، از همین صفحه وارد اتاق تماس شوید." : called ? "پزشک پس از مشاوره، درمان‌های پیشنهادی و هزینهٔ تقریبی آن‌ها را برای شما می‌فرستد." : "مشاور برای شما از ساعات کاری پزشک نوبت می‌گیرد. اگر زمان خاصی در نظر دارید به او پیام دهید."}</p>
+              <p className="mt-2 text-lg font-extrabold leading-8">{cases.length === 0 ? "تشکیل پرونده توسط اکانت منیجر" : next ? "مشاوره با پزشک" : diagnosed ? "دریافت طرح درمان از پزشک" : called ? "ثبت تشخیص پزشک" : "هماهنگی نوبت مشاوره"}</p>
+              <p className="mt-1 text-sm leading-7 text-muted">{cases.length === 0 ? "اکانت منیجر مشکل شما را در پرونده ثبت می‌کند و پزشک پرونده را تعیین می‌کند." : next ? "در زمان نوبت، از همین صفحه وارد اتاق تماس شوید." : diagnosed ? "پزشک درمان‌های پیشنهادی و هزینهٔ تقریبی آن‌ها را برای شما می‌فرستد." : called ? "پزشک پس از مشاوره، تشخیص خود را ثبت می‌کند و روی نمودار دندان شما نمایش داده می‌شود." : "اکانت منیجر برای شما از ساعات کاری پزشک نوبت می‌گیرد. اگر زمان خاصی در نظر دارید به او پیام دهید."}</p>
             </div>
           )}
         </div>
       )}
+
+      <section className="card p-5 sm:p-8" style={{ "--i": 2 } as CSSProperties} data-home-chart>
+        {locked ? (
+          <>
+            <h2 className="mb-5 text-lg font-extrabold">نمودار دندان شما چگونه ساخته می‌شود</h2>
+            <ChartDemo />
+          </>
+        ) : (
+          <ChartPanel marks={data.marks} person={user} heading={<h2 className="text-lg font-extrabold">نمودار دندان‌های شما</h2>} emptyText="هنوز چیزی ثبت نشده است؛ پس از تشکیل پرونده، مشکل شما اینجا نمایش داده می‌شود" />
+        )}
+      </section>
 
       <ProcessCard current={step} />
 
@@ -115,6 +134,7 @@ export default function HomePage() {
         </Link>
       )}
 
+      {!locked && (
       <section className="grid gap-4 sm:grid-cols-3" style={{ "--i": 3 } as CSSProperties}>
         {links.map(([href, title, status, Icon]) => (
           <Link key={href} href={href} className="card group flex items-center gap-4 p-5 transition-[transform,box-shadow,border-color] duration-300 ease-(--ease-out) hover:-translate-y-1 hover:border-brand-200 hover:shadow-(--shadow-lift)">
@@ -129,14 +149,15 @@ export default function HomePage() {
           </Link>
         ))}
       </section>
+      )}
 
-      {timeline.length > 0 && (
+      {!locked && timeline.length > 0 && (
         <section className="card p-5 sm:p-7" style={{ "--i": 4 } as CSSProperties}>
           <div className="flex items-center gap-3">
             <h2 className="text-lg font-extrabold">آخرین رویدادهای پرونده</h2>
             {timeline.length > 4 && (
               <Link href="/cases?tab=history" className="mr-auto text-sm font-semibold text-brand-600">
-                همهٔ تاریخچه
+                همهٔ رویدادها
               </Link>
             )}
           </div>
@@ -188,60 +209,41 @@ function AssignedCard({ consultant, hasCase, unread }: { consultant: User; hasCa
       <div className="flex items-center gap-4">
         <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white text-xl font-bold text-brand-700 shadow-sm ring-1 ring-brand-100">{consultant.firstName?.[0]}</span>
         <div>
-          <p className="text-sm font-semibold text-brand-700">مشاور شما</p>
+          <p className="text-sm font-semibold text-brand-700">اکانت منیجر شما</p>
           <h2 className="text-xl font-extrabold leading-8">{displayName(consultant)}</h2>
         </div>
       </div>
-      <p className="mt-3 text-sm leading-7 text-muted">{hasCase ? "مشاور پیگیر نوبت‌ها و مدارک شماست. هر پرسشی دارید برای او بنویسید." : "مشاور پروندهٔ شما را پذیرفته است و پس از تماس، مشکل شما را ثبت می‌کند."}</p>
+      <p className="mt-3 text-sm leading-7 text-muted">{hasCase ? "اکانت منیجر پیگیر نوبت‌ها و مدارک شماست. هر پرسشی دارید برای او بنویسید." : "اکانت منیجر با شما صحبت کرده است و مشکل شما را در پرونده ثبت می‌کند."}</p>
       <Link href="/messages" className="btn btn-primary mt-4 self-start !py-2.5 text-sm">
         <MessageCircle size={17} />
-        پیام به مشاور
+        پیام به اکانت منیجر
         {unread > 0 && <span className="rounded-full bg-white px-2 text-xs font-bold text-brand-700">{toFa(unread)} تازه</span>}
       </Link>
     </section>
   );
 }
 
-function ConsultantCard({ user }: { user: User }) {
-  const total = CONSULTANT_PROMISE_MINUTES * 60;
-  const deadline = user.queuedAt ? new Date(user.queuedAt).getTime() + total * 1000 : 0;
-  const [left, setLeft] = useState<number | null>(null);
-  useEffect(() => {
-    const tick = () => setLeft(Math.max(0, Math.round((deadline - Date.now()) / 1000)));
-    tick();
-    const t = setInterval(tick, 1000);
-    return () => clearInterval(t);
-  }, [deadline]);
-  const mm = left === null ? "--" : String(Math.floor(left / 60)).padStart(2, "0");
-  const ss = left === null ? "--" : String(left % 60).padStart(2, "0");
-  const R = 52;
-  const C = 2 * Math.PI * R;
-  const fraction = left === null ? 1 : left / total;
+/** The wait for the account manager's call: the countdown, who has taken the patient on, and a way to leave a message. */
+function WaitingCard({ user, consultant, unread }: { user: User; consultant: User | null; unread: number }) {
+  const left = useCountdown(user.queuedAt);
   return (
-    <section className="card flex flex-col items-center gap-6 bg-linear-to-bl from-brand-50 to-white p-6 sm:flex-row sm:p-8" style={{ "--i": 1 } as CSSProperties}>
-      <div className="relative h-32 w-32 shrink-0" role="timer" aria-label={`زمان باقی‌مانده تا تماس مشاور: ${toFa(mm)} دقیقه و ${toFa(ss)} ثانیه`}>
-        <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
-          <circle cx={60} cy={60} r={R} fill="none" stroke="var(--color-brand-100)" strokeWidth={7} />
-          <circle cx={60} cy={60} r={R} fill="none" stroke="var(--color-brand-600)" strokeWidth={7} strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - fraction)} style={{ transition: "stroke-dashoffset 1s linear" }} />
-        </svg>
-        <p dir="ltr" className="absolute inset-0 grid place-items-center text-2xl font-extrabold tabular-nums text-brand-700">
-          {toFa(mm)}:{toFa(ss)}
-        </p>
-      </div>
+    <section className="card flex flex-col items-center gap-6 bg-linear-to-bl from-brand-50 to-white p-6 sm:flex-row sm:p-8" style={{ "--i": 1 } as CSSProperties} data-waiting>
+      <CountdownRing left={left} />
       <div className="text-center sm:text-right">
         <p className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-semibold text-brand-700 ring-1 ring-brand-100">
           <span className="relative grid h-2 w-2 place-items-center">
             <span className="pulse-ring absolute inset-0 rounded-full bg-brand-500" />
             <span className="relative h-2 w-2 rounded-full bg-brand-600" />
           </span>
-          در صف تماس
+          {consultant ? "در انتظار تماس" : "در صف تماس"}
         </p>
-        {left === 0 ? (
-          <h2 className="mt-3 text-xl font-extrabold leading-9">مشاور به‌زودی با شما تماس می‌گیرد</h2>
-        ) : (
-          <h2 className="mt-3 text-xl font-extrabold leading-9">مشاور حداکثر تا {toFa(CONSULTANT_PROMISE_MINUTES)} دقیقه پس از ثبت‌نام تماس می‌گیرد</h2>
-        )}
-        <p className="mt-1 text-sm leading-7 text-muted">در این نسخه، مشاور ثبت مشکل، بارگذاری عکس‌ها و رزرو نوبت را برای شما انجام می‌دهد.</p>
+        <h2 className="mt-3 text-xl font-extrabold leading-9">{consultant ? `${displayName(consultant)}، اکانت منیجر شما، به‌زودی تماس می‌گیرد` : left === 0 ? "اکانت منیجر به‌زودی با شما تماس می‌گیرد" : `اکانت منیجر حداکثر تا ${toFa(CONSULTANT_PROMISE_MINUTES)} دقیقه پس از ثبت‌نام تماس می‌گیرد`}</h2>
+        <p className="mt-1 text-sm leading-7 text-muted">تا آن زمان می‌توانید پیام بگذارید. {LOCKED_NOTICE}</p>
+        <Link href="/messages" className="btn btn-primary mt-4 !py-2.5 text-sm">
+          <MessageCircle size={17} />
+          پیام به اکانت منیجر
+          {unread > 0 && <span className="rounded-full bg-white px-2 text-xs font-bold text-brand-700">{toFa(unread)} تازه</span>}
+        </Link>
       </div>
     </section>
   );

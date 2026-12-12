@@ -2,17 +2,20 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { Download, FileText, Star, Trash2 } from "lucide-react";
-import { CASE_STATUS_LABEL, caseStatus, displayName, getFileBlob, upcoming, type Appointment, type Case, type CaseStatus, type MediaFile, type Payment, type TreatmentPlan, type User } from "@/lib/api";
+import { CASE_STATUS_LABEL, caseStatus, displayName, getFileBlob, upcoming, type Appointment, type Case, type CaseStatus, type Diagnosis, type MediaFile, type Payment, type Problem, type TreatmentPlan, type User } from "@/lib/api";
 import { FILE_KIND_LABEL, SEVERITIES } from "@/lib/case-meta";
 import { formatDateTime, formatFileSize, formatJalali, formatToman, toFa } from "@/lib/format";
+import { whereText } from "@/lib/teeth";
+import { STATE_BY_ID } from "@/lib/tooth-states";
 
-// Read views of a patient's records, shared by the patient pages and the consultant workspace.
+// Read views of a patient's records, shared by the patient pages and the staff workspaces.
 // Pass the optional action props to make them editable.
 
 const STATUS_STYLE: Record<CaseStatus, string> = {
   preparing: "bg-note text-note-ink",
   awaiting_booking: "bg-brand-50 text-brand-700",
   booked: "bg-emerald-50 text-emerald-700",
+  awaiting_diagnosis: "bg-note text-note-ink",
   awaiting_plan: "bg-brand-50 text-brand-700",
   plan_ready: "bg-emerald-50 text-emerald-700",
   closed: "bg-line text-muted",
@@ -22,12 +25,70 @@ export function StatusPill({ status }: { status: CaseStatus }) {
   return <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_STYLE[status]}`}>{CASE_STATUS_LABEL[status]}</span>;
 }
 
+/** What the patient complains of, as the account manager wrote it down: one line of facts under each problem. */
+export function ProblemList({ problems }: { problems: Problem[] }) {
+  if (problems.length === 0) return <span className="text-muted">مشکل مشخصی ثبت نشده است</span>;
+  return (
+    <ol className="space-y-2.5" data-problems>
+      {problems.map((p, i) => {
+        const severity = SEVERITIES.find(([id]) => id === p.severity)?.[1];
+        const facts = [whereText(p.teeth, p.areas, toFa) || "محل مشخص نیست", p.duration ? `مدت: ${p.duration}` : "", severity ? `شدت: ${severity}` : ""].filter(Boolean).join(" | ");
+        return (
+          <li key={p.id} className="flex gap-2.5">
+            {problems.length > 1 && <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-amber-100 text-[11px] font-bold text-amber-800">{toFa(i + 1)}</span>}
+            <span className="min-w-0">
+              {p.tags.length > 0 && (
+                <span className="mb-1 flex flex-wrap gap-1.5">
+                  {p.tags.map((t) => (
+                    <span key={t} className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">
+                      {t}
+                    </span>
+                  ))}
+                </span>
+              )}
+              {p.text && <span className="block leading-7">{p.text}</span>}
+              <span className="block text-muted">{facts}</span>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** The doctor's decision on a case: the summary and what was found where. */
+export function DiagnosisView({ diagnosis, doctors }: { diagnosis: Diagnosis; doctors: User[] }) {
+  const findings = diagnosis.findings.filter((f) => !f.removedAt);
+  return (
+    <div data-diagnosis>
+      {diagnosis.summary && <p className="whitespace-pre-line leading-7">{diagnosis.summary}</p>}
+      {findings.length > 0 && (
+        <ul className={`space-y-1.5 ${diagnosis.summary ? "mt-2" : ""}`}>
+          {findings.map((f) => (
+            <li key={f.id} className="flex gap-2">
+              <span className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: STATE_BY_ID[f.state]?.color }} aria-hidden="true" />
+              <span>
+                <span className="font-semibold">{STATE_BY_ID[f.state]?.label ?? f.state}</span>
+                <span className="text-muted">، {whereText(f.teeth, f.areas, toFa)}</span>
+                {f.note && <span className="block text-muted">{f.note}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-1.5 text-xs text-muted">
+        {displayName(doctors.find((d) => d.id === diagnosis.doctorId))}، {formatJalali(diagnosis.submittedAt)}
+        {diagnosis.updatedAt !== diagnosis.submittedAt && <>، به‌روزشده در {formatJalali(diagnosis.updatedAt)}</>}
+      </p>
+    </div>
+  );
+}
+
 export function CaseCard({ c, appointments, doctors, plans, children }: { c: Case; appointments: Appointment[]; doctors: User[]; plans?: TreatmentPlan[]; children?: ReactNode }) {
   const team = c.doctorIds.map((id) => doctors.find((d) => d.id === id)).filter(Boolean) as User[];
   const next = upcoming(appointments).filter((a) => a.caseId === c.id);
-  const severity = SEVERITIES.find(([id]) => id === c.complaint.severity)?.[1];
   return (
-    <article className="rise rounded-2xl border border-line p-5">
+    <article className="rise rounded-2xl border border-line p-5" data-case>
       <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
         <div>
           <h3 className="text-lg font-bold">{c.title}</h3>
@@ -42,36 +103,19 @@ export function CaseCard({ c, appointments, doctors, plans, children }: { c: Cas
       </div>
 
       <dl className="mt-4 space-y-3 text-sm">
-        <Field label="مشکل">
-          {c.complaint.tags.length > 0 && (
-            <span className="mb-1 flex flex-wrap gap-1.5">
-              {c.complaint.tags.map((t) => (
-                <span key={t} className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">
-                  {t}
-                </span>
-              ))}
-            </span>
-          )}
-          {c.complaint.text && <span className="block leading-7">{c.complaint.text}</span>}
-          <span className="block text-muted">
-            {[
-              c.complaint.teeth.length ? `دندان‌ها: ${c.complaint.teeth.map((f) => toFa(f)).join("، ")}` : c.complaint.unsureTooth ? "دندان مشخص نیست" : "",
-              c.complaint.duration ? `مدت: ${c.complaint.duration}` : "",
-              severity ? `شدت: ${severity}` : "",
-            ]
-              .filter(Boolean)
-              .join(" | ") || (c.complaint.text || c.complaint.tags.length ? "" : "توضیحی ثبت نشده است")}
-          </span>
+        <Field label={c.problems.length > 1 ? "مشکلات بیمار" : "مشکل بیمار"}>
+          <ProblemList problems={c.problems} />
         </Field>
         <Field label="انتظار بیمار">{c.goal.fullCheckup ? "معاینهٔ کامل، بدون درخواست مشخص" : c.goal.text || "مشخص نشده است"}</Field>
-        <Field label="تیم درمان">
+        <Field label="پزشکان">
           {team.length === 0 ? (
-            <span className="text-muted">هنوز پزشکی اضافه نشده است</span>
+            <span className="text-muted">هنوز پزشکی تعیین نشده است</span>
           ) : (
             <span className="flex flex-wrap gap-2">
               {team.map((d) => (
-                <span key={d.id} className="flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-xs">
-                  {d.id === c.leadDoctorId && <Star size={12} className="fill-brand-600 text-brand-600" aria-label="پزشک اصلی" />}
+                <span key={d.id} className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${d.id === c.leadDoctorId ? "border-brand-200 bg-brand-50" : "border-line"}`}>
+                  {d.id === c.leadDoctorId && <Star size={12} className="fill-brand-600 text-brand-600" aria-hidden="true" />}
+                  <span className="text-muted">{d.id === c.leadDoctorId ? "پزشک اصلی:" : "پزشک مشاور:"}</span>
                   <span className="font-semibold">{displayName(d)}</span>
                   <span className="text-muted">{d.specialty}</span>
                 </span>
@@ -79,6 +123,11 @@ export function CaseCard({ c, appointments, doctors, plans, children }: { c: Cas
             </span>
           )}
         </Field>
+        {c.diagnosis && (
+          <Field label="تشخیص پزشک">
+            <DiagnosisView diagnosis={c.diagnosis} doctors={doctors} />
+          </Field>
+        )}
         {next.length > 0 && (
           <Field label="نوبت">
             <span className="space-y-1">

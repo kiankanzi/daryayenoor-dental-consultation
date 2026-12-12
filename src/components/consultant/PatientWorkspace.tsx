@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight, CalendarClock, ClipboardList, FolderCheck, FolderOpen, Plus, UserPlus, Wallet } from "lucide-react";
+import { ArrowRight, CalendarClock, ClipboardList, FolderCheck, FolderOpen, PhoneCall, Plus, UserPlus, Wallet } from "lucide-react";
 import BookingForm from "@/components/consultant/BookingForm";
 import CaseWizard from "@/components/consultant/CaseWizard";
 import TeamPicker from "@/components/consultant/TeamPicker";
@@ -18,8 +18,8 @@ import { ChartTab, FilesTab, PatientHeader } from "@/components/workspace";
 import {
   ApiError,
   addPayment,
-  answerReferral,
-  closeReferral,
+  confirmContact,
+  displayName,
   getPatient,
   getToothMarks,
   listAppointments,
@@ -45,7 +45,7 @@ import { amountDigits, formatAmount, formatToman } from "@/lib/format";
 import type { ToothMark } from "@/lib/tooth-states";
 
 const TABS = [
-  ["cases", "پرونده‌ها"],
+  ["cases", "تاریخچه"],
   ["chart", "نمودار"],
   ["plan", "طرح درمان"],
   ["files", "مدارک"],
@@ -53,7 +53,7 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
-/** A patient's whole file, for the people who coordinate their care: the consultant and the admin. */
+/** A patient's whole file, for the people who coordinate their care: the account manager and the admin. */
 interface Props {
   back: { href: string; label: string };
   /** address of the messages page of the same area */
@@ -118,20 +118,22 @@ function Workspace({ back, messages }: Props) {
         {back.label}
       </Link>
 
-      <PatientHeader patient={patient} messagesHref={`${messages}?p=${patient.id}`} />
+      <PatientHeader patient={patient} messagesHref={`${messages}?p=${patient.id}`} preferred={doctors.find((d) => d.id === patient.preferredDoctorId)} />
+
+      {patient.profileCompletedAt && !patient.contactedAt && <ContactGate patient={patient} onChange={load} />}
 
       <Segmented label="بخش‌های پروندهٔ بیمار" options={TABS} value={tab} onChange={setTab} className="sm:inline-grid sm:min-w-[36rem]" />
 
       <section key={tab} className="card fade p-5 sm:p-7" style={{ "--i": 2 } as CSSProperties}>
         {tab === "cases" && <CasesTab patient={patient} cases={cases} appointments={appointments} doctors={doctors} referrals={referrals} plans={plans} onChange={load} />}
-        {tab === "chart" && <ChartTab patient={patient} marks={marks} onChange={load} role="consultant" />}
+        {tab === "chart" && <ChartTab patient={patient} marks={marks} />}
         {tab === "plan" &&
           (plans.length === 0 ? (
             <EmptyState icon={ClipboardList} title="طرح درمانی نوشته نشده است" text="پزشک اصلی هر پرونده پس از مشاوره، طرح درمان را می‌نویسد و برای بیمار ارسال می‌کند." />
           ) : (
             <div className="space-y-10">
               {plans.map((p) => (
-                <PlanView key={p.id} plan={p} c={cases.find((c) => c.id === p.caseId)} doctors={doctors} marks={marks} />
+                <PlanView key={p.id} plan={p} c={cases.find((c) => c.id === p.caseId)} doctors={doctors} />
               ))}
             </div>
           ))}
@@ -139,6 +141,36 @@ function Workspace({ back, messages }: Props) {
         {tab === "payments" && <PaymentsTab patient={patient} payments={payments} onChange={load} />}
       </section>
     </>
+  );
+}
+
+/* ---------- the first call ---------- */
+
+/**
+ * Shown until the account manager records that they have spoken to the patient. Recording it opens
+ * the patient's whole panel and lets a case be opened.
+ */
+function ContactGate({ patient, onChange }: { patient: User; onChange: () => void }) {
+  const [busy, setBusy] = useState(false);
+  async function confirm() {
+    setBusy(true);
+    await attempt(() => confirmContact(patient.id), onChange);
+    setBusy(false);
+  }
+  return (
+    <section className="card flex flex-wrap items-center gap-x-5 gap-y-4 border-amber-200 bg-amber-50/70 p-5 sm:p-6" data-contact-gate>
+      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white text-amber-700 shadow-sm">
+        <PhoneCall size={22} />
+      </span>
+      <div className="min-w-0 flex-1 basis-64">
+        <h2 className="font-extrabold">هنوز تماس با {displayName(patient)} ثبت نشده است</h2>
+        <p className="mt-1 text-sm leading-7 text-muted">بیمار تا ثبت تماس فقط صفحهٔ خانه، پیام‌ها و حساب خود را می‌بیند و زمان‌سنج انتظار او ادامه دارد. پس از صحبت با بیمار، تماس را ثبت کنید تا پنل او کامل باز شود و بتوانید پرونده باز کنید.</p>
+      </div>
+      <button type="button" className="btn btn-primary w-full sm:w-auto" disabled={busy} onClick={confirm}>
+        <PhoneCall size={18} />
+        تماس گرفته شد
+      </button>
+    </section>
   );
 }
 
@@ -165,14 +197,6 @@ function CasesTab({ patient, cases, appointments, doctors, referrals, plans, onC
       </>
     );
 
-  async function answer(r: Referral, accept: boolean) {
-    if (!accept && !window.confirm("این ارجاع از طرف بیمار رد می‌شود. ادامه می‌دهید؟")) return;
-    await attempt(() => answerReferral(r.id, accept), onChange);
-  }
-  async function finish(r: Referral) {
-    if (!window.confirm("بررسی این ارجاع پایان‌یافته ثبت می‌شود. ادامه می‌دهید؟")) return;
-    await attempt(() => closeReferral(r.id), onChange);
-  }
   async function setClosed(c: Case, closed: boolean) {
     if (closed && !window.confirm(`پروندهٔ «${c.title}» بسته می‌شود: دیگر نوبت، ارجاع یا طرح درمانی در آن ثبت نمی‌شود و بیمار و پزشکان از آن باخبر می‌شوند. هر زمان بخواهید می‌توانید آن را بازگشایی کنید. ادامه می‌دهید؟`)) return;
     setOpen(null);
@@ -183,13 +207,13 @@ function CasesTab({ patient, cases, appointments, doctors, referrals, plans, onC
     <>
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-lg font-extrabold">پرونده‌ها</h2>
-        <button type="button" className="btn btn-primary mr-auto !py-2.5 text-sm" onClick={() => setCreating(true)}>
+        <button type="button" className="btn btn-primary mr-auto !py-2.5 text-sm" disabled={!patient.contactedAt} title={patient.contactedAt ? undefined : "ابتدا تماس با بیمار را ثبت کنید"} onClick={() => setCreating(true)}>
           <Plus size={18} />
           پروندهٔ جدید
         </button>
       </div>
       {cases.length === 0 ? (
-        <EmptyState icon={FolderOpen} title="هنوز پرونده‌ای باز نشده است" text="پس از تماس با بیمار، مشکل او را در یک پروندهٔ جدید ثبت کنید." />
+        <EmptyState icon={FolderOpen} title="هنوز پرونده‌ای باز نشده است" text={patient.contactedAt ? "مشکلات بیمار را در یک پروندهٔ جدید ثبت کنید و پزشک پرونده را انتخاب کنید." : "پس از ثبت تماس با بیمار می‌توانید اولین پرونده را باز کنید."} />
       ) : (
         <div className="mt-4 space-y-4">
           {cases.map((c) => (
@@ -204,7 +228,7 @@ function CasesTab({ patient, cases, appointments, doctors, referrals, plans, onC
                   <>
                 <button type="button" className="btn btn-quiet !py-2 text-sm" aria-expanded={open?.id === c.id && open.panel === "team"} onClick={() => setOpen(open?.id === c.id && open.panel === "team" ? null : { id: c.id, panel: "team" })}>
                   <UserPlus size={16} />
-                  تیم درمان
+                  پزشک مشاور
                 </button>
                 <button type="button" className="btn btn-quiet !py-2 text-sm" aria-expanded={open?.id === c.id && open.panel === "booking"} onClick={() => setOpen(open?.id === c.id && open.panel === "booking" ? null : { id: c.id, panel: "booking" })}>
                   <CalendarClock size={16} />
@@ -244,7 +268,7 @@ function CasesTab({ patient, cases, appointments, doctors, referrals, plans, onC
               {referrals.some((r) => r.caseId === c.id) && (
                 <div className="mx-2 mt-3">
                   <p className="mb-2 text-sm font-semibold text-muted">ارجاع‌های این پرونده</p>
-                  <ReferralList referrals={referrals.filter((r) => r.caseId === c.id)} doctors={doctors} onAnswerForPatient={answer} onClose={finish} />
+                  <ReferralList referrals={referrals.filter((r) => r.caseId === c.id)} doctors={doctors} />
                 </div>
               )}
             </div>
@@ -275,7 +299,8 @@ function TeamEditor({ c, doctors, onSaved }: { c: Case; doctors: User[]; onSaved
     }
   }
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-team-editor>
+      <p className="text-sm leading-7 text-muted">پزشک مشاور به پرونده و تاریخچهٔ کامل بیمار دسترسی دارد. پزشک اصلی تشخیص و طرح درمان را می‌نویسد.</p>
       <TeamPicker
         doctors={doctors}
         value={team}
@@ -291,7 +316,7 @@ function TeamEditor({ c, doctors, onSaved }: { c: Case; doctors: User[]; onSaved
         </p>
       )}
       <button type="button" className="btn btn-primary !py-2.5 text-sm" onClick={save}>
-        ذخیرهٔ تیم درمان
+        ذخیرهٔ پزشکان پرونده
       </button>
     </div>
   );

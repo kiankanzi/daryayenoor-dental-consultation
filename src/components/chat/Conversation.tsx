@@ -128,6 +128,11 @@ export default function Conversation({ patientId, peer, backHref }: Props) {
         )}
       </div>
 
+      {thread.notice && (
+        <p className="border-t border-line bg-note px-4 py-2.5 text-center text-sm leading-7 text-note-ink" data-thread-notice>
+          {thread.notice}
+        </p>
+      )}
       {thread.canWrite ? <Composer patientId={patientId} peer={peer} onSent={load} /> : <p className="border-t border-line px-4 py-3.5 text-center text-sm text-muted">{thread.closed}</p>}
     </section>
   );
@@ -214,7 +219,7 @@ function Composer({ patientId, peer, onSent }: { patientId: string; peer: string
           </button>
         </p>
       )}
-      {file && <p className="mb-2 px-1 text-xs leading-6 text-muted">فایل در بخش مدارک بیمار هم نگه داشته می‌شود و مشاور و پزشکان تیم درمان آن را می‌بینند.</p>}
+      {file && <p className="mb-2 px-1 text-xs leading-6 text-muted">فایل در بخش مدارک بیمار هم نگه داشته می‌شود و اکانت منیجر و پزشکان بیمار آن را می‌بینند.</p>}
       {error && (
         <p role="alert" className="mb-2 px-1 text-sm text-danger">
           {error}

@@ -11,7 +11,10 @@ interface Props {
   onChange: (ids: string[], lead?: string) => void;
 }
 
-/** Choose the dentists and specialists on a case, and which of them leads it. */
+/**
+ * The doctors of a case that already exists: the main doctor, and the consulting doctors
+ * («پزشک مشاور») brought in beside them.
+ */
 export default function TeamPicker({ doctors, value, lead, onChange }: Props) {
   const toggle = (id: string) => {
     const next = value.includes(id) ? value.filter((x) => x !== id) : [...value, id];
@@ -37,7 +40,7 @@ export default function TeamPicker({ doctors, value, lead, onChange }: Props) {
             {on && (
               <button type="button" aria-pressed={isLead} onClick={() => onChange(value, d.id)} className={`mx-3.5 mb-3 flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${isLead ? "bg-brand-600 text-white" : "bg-white text-muted ring-1 ring-line hover:text-brand-600"}`}>
                 <Star size={12} className={isLead ? "fill-white" : ""} />
-                {isLead ? "پزشک اصلی پرونده" : "انتخاب به‌عنوان پزشک اصلی"}
+                {isLead ? "پزشک اصلی پرونده" : "پزشک مشاور؛ انتخاب به‌عنوان پزشک اصلی"}
               </button>
             )}
           </li>

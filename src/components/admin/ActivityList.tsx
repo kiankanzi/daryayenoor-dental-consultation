@@ -1,7 +1,7 @@
 import type { Activity, Role } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 
-const ROLE: Record<Role, string> = { admin: "مدیر", consultant: "مشاور", doctor: "پزشک", patient: "بیمار" };
+const ROLE: Record<Role, string> = { admin: "مدیر", consultant: "اکانت منیجر", doctor: "پزشک", patient: "بیمار" };
 
 /** Who did what, and for which patient. `own` is for a patient reading their own record: the patient's name is left out. */
 export default function ActivityList({ items, own }: { items: Activity[]; own?: boolean }) {

@@ -10,7 +10,7 @@ import { WEEKDAYS, formatMobile, formatToman } from "@/lib/format";
 
 const GROUPS: { role: Role; title: string; one: string; hint: string }[] = [
   { role: "doctor", title: "پزشکان", one: "پزشک", hint: "پزشک پس از ورود، ساعات کاری خود را تعیین می‌کند؛ تا آن زمان نوبتی برای او قابل رزرو نیست." },
-  { role: "consultant", title: "مشاوران", one: "مشاور", hint: "مشاور بیماران تازه را از صف انتظار می‌پذیرد و پرونده و نوبت‌هایشان را پیگیری می‌کند." },
+  { role: "consultant", title: "اکانت منیجرها", one: "اکانت منیجر", hint: "اکانت منیجر بیماران تازه را از صف انتظار می‌پذیرد و پرونده و نوبت‌هایشان را پیگیری می‌کند." },
   { role: "admin", title: "مدیران", one: "مدیر", hint: "مدیر به همهٔ بیماران و همهٔ بخش‌های مدیریت دسترسی دارد." },
 ];
 
@@ -28,7 +28,7 @@ export default function UsersPage() {
 
   async function toggle(u: User) {
     const off = !u.disabledAt;
-    if (off && !window.confirm(`${displayName(u)} دیگر نمی‌تواند وارد برنامه شود و سوابق او باقی می‌ماند. ${u.role === "doctor" ? "نوبت‌های پیش روی او لغو می‌شود و به بیماران و مشاوران خبر داده می‌شود. " : u.role === "consultant" ? "بیماران او به صف انتظار مشاور برمی‌گردند. " : ""}ادامه می‌دهید؟`)) return;
+    if (off && !window.confirm(`${displayName(u)} دیگر نمی‌تواند وارد برنامه شود و سوابق او باقی می‌ماند. ${u.role === "doctor" ? "نوبت‌های پیش روی او لغو می‌شود و به بیماران و اکانت منیجرها خبر داده می‌شود. " : u.role === "consultant" ? "بیماران او به صف انتظار اکانت منیجر برمی‌گردند. " : ""}ادامه می‌دهید؟`)) return;
     try {
       await setUserActive(u.id, !off);
       setError(null);
@@ -41,7 +41,7 @@ export default function UsersPage() {
   if (!users || !user) return <PageHeader title="کارکنان" />;
   return (
     <>
-      <PageHeader title="کارکنان" text="پزشکان، مشاوران و مدیران کلینیک. هر کس با شماره موبایل خود و کد پیامکی وارد می‌شود." />
+      <PageHeader title="کارکنان" text="پزشکان، اکانت منیجرها و مدیران کلینیک. هر کس با شماره موبایل خود و کد پیامکی وارد می‌شود." />
       {error && (
         <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-danger">
           {error}

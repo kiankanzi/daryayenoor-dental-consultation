@@ -36,7 +36,7 @@ export default function AdminPatientsPage() {
   const shown = useMemo(() => {
     const q = toEn(query).trim();
     if (!rows || !q) return rows;
-    return rows.filter(({ patient }) => displayName(patient).includes(q) || patient.mobile.includes(q) || (patient.nationalId ?? "").includes(q));
+    return rows.filter(({ patient }) => displayName(patient).includes(q) || patient.mobile.includes(q));
   }, [rows, query]);
 
   async function act(work: () => Promise<unknown>) {
@@ -56,7 +56,7 @@ export default function AdminPatientsPage() {
 
   return (
     <>
-      <PageHeader title="بیماران" text="همهٔ بیماران کلینیک. مشاور هر بیمار را می‌توانید تغییر دهید و وارد پروندهٔ او شوید.">
+      <PageHeader title="بیماران" text="همهٔ بیماران کلینیک. اکانت منیجر هر بیمار را می‌توانید تغییر دهید و وارد پروندهٔ او شوید.">
         <button type="button" className="btn btn-primary !py-2.5 text-sm" onClick={() => setAdding((v) => !v)}>
           <UserPlus size={18} />
           افزودن بیمار
@@ -76,7 +76,7 @@ export default function AdminPatientsPage() {
               load();
             }}
           />
-          <p className="mt-2 text-xs leading-6 text-muted">بیمار با همین شماره وارد می‌شود، تاریخ تولد و جنسیت خود را تکمیل می‌کند و سپس در صف انتظار مشاور قرار می‌گیرد.</p>
+          <p className="mt-2 text-xs leading-6 text-muted">بیمار با همین شماره وارد می‌شود، تاریخ تولد و جنسیت خود را تکمیل می‌کند و سپس در صف انتظار اکانت منیجر قرار می‌گیرد.</p>
         </section>
       )}
 
@@ -127,19 +127,19 @@ export default function AdminPatientsPage() {
                           ) : (
                             <span className="whitespace-nowrap rounded-full bg-note px-2.5 py-1 text-xs font-semibold text-note-ink">{p.consultantId ? "بدون پرونده" : "در صف انتظار"}</span>
                           )}
-                          <select aria-label={`مشاور ${displayName(p)}`} className="field !w-auto min-w-44 flex-1 !py-2 text-sm sm:flex-none" value={p.consultantId ?? ""} onChange={(e) => {
+                          <select aria-label={`اکانت منیجر ${displayName(p)}`} className="field !w-auto min-w-44 flex-1 !py-2 text-sm sm:flex-none" value={p.consultantId ?? ""} onChange={(e) => {
                             const to = consultants.find((c) => c.id === e.target.value);
                             if (!to) return;
                             // moving a patient is announced to both sides, so it is never done on a slip of the hand
                             if (p.consultantId && !window.confirm(`${displayName(p)} از این پس با ${displayName(to)} کار می‌کند و هر دو از این تغییر باخبر می‌شوند. ادامه می‌دهید؟`)) return;
                             act(() => assignConsultant(p.id, to.id));
                           }}>
-                            {!p.consultantId && <option value="">بدون مشاور</option>}
+                            {!p.consultantId && <option value="">بدون اکانت منیجر</option>}
                             {consultants
                               .filter((c) => !c.disabledAt || c.id === p.consultantId)
                               .map((c) => (
                                 <option key={c.id} value={c.id}>
-                                  مشاور: {displayName(c)}
+                                  اکانت منیجر: {displayName(c)}
                                   {c.disabledAt ? " (غیرفعال)" : ""}
                                 </option>
                               ))}

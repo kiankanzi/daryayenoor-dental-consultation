@@ -1,75 +1,49 @@
 "use client";
 
 import { useState } from "react";
-import { Check } from "lucide-react";
-import ToothChart, { type ChartView } from "@/components/ToothChart";
-import Segmented from "@/components/Segmented";
-import TeamPicker from "@/components/consultant/TeamPicker";
+import { Check, Heart } from "lucide-react";
 import BookingForm from "@/components/consultant/BookingForm";
-import { ApiError, createCase, type Case, type User } from "@/lib/api";
-import { COMPLAINT_TAGS, DURATIONS, GOAL_SUGGESTIONS, SEVERITIES, type Severity } from "@/lib/case-meta";
-import { toFa } from "@/lib/format";
-import type { ChartDentition } from "@/lib/teeth";
-import { VIEWS, ageOf, defaultDentition, dentitionOptions } from "@/components/chart-options";
+import ProblemsEditor, { Chip, emptyProblem, isBlank } from "@/components/consultant/ProblemsEditor";
+import { ApiError, createCase, displayName, type Case, type ProblemInput, type User } from "@/lib/api";
+import { GOAL_SUGGESTIONS } from "@/lib/case-meta";
+import { formatToman, toFa } from "@/lib/format";
 
-const STEPS = ["مشکل بیمار", "انتظار بیمار", "تیم درمان", "رزرو نوبت"];
+const STEPS = ["مشکلات بیمار", "انتظار بیمار", "پزشک پرونده", "رزرو نوبت"];
 
-function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={`rounded-full border-[1.5px] px-3.5 py-1.5 text-sm font-semibold transition-colors ${on ? "border-brand-600 bg-brand-600 text-white" : "border-line text-muted hover:border-brand-300 hover:text-ink"}`}>
-      {children}
-    </button>
-  );
-}
-
-/** Opens a case on the patient's behalf: the problem, what they hope for, who treats it, and the first call. */
+/**
+ * Opens a case on the patient's behalf, as a form: the problems, what the patient hopes for, the one
+ * doctor who takes the case, and the first call. Consulting doctors are added once the case exists.
+ */
 export default function CaseWizard({ patient, doctors, onDone, onCancel }: { patient: User; doctors: User[]; onDone: () => void; onCancel: () => void }) {
   const patientId = patient.id;
+  const active = doctors.filter((d) => !d.disabledAt);
   const [step, setStep] = useState(0);
   const [title, setTitle] = useState("");
-  const [text, setText] = useState("");
-  const [tags, setTags] = useState<string[]>([]);
-  const [duration, setDuration] = useState<string>();
-  const [severity, setSeverity] = useState<Severity>();
-  const [teeth, setTeeth] = useState<number[]>([]);
-  const [unsure, setUnsure] = useState(false);
-  const [view, setView] = useState<ChartView>("occlusal");
-  const [dentition, setDentition] = useState<ChartDentition>(defaultDentition(patient));
+  const [problems, setProblems] = useState<ProblemInput[]>([emptyProblem()]);
   const [fullCheckup, setFullCheckup] = useState(false);
   const [goal, setGoal] = useState("");
-  const [team, setTeam] = useState<string[]>([]);
-  const [lead, setLead] = useState<string>();
+  // starts on the doctor the patient asked for when signing up; the account manager may choose another
+  const [doctorId, setDoctorId] = useState(() => (active.some((d) => d.id === patient.preferredDoctorId) ? patient.preferredDoctorId! : ""));
   const [created, setCreated] = useState<Case | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
 
   async function create() {
     setBusy(true);
     setError(null);
     try {
-      const c = await createCase(patientId, {
-        title,
-        complaint: { text, tags, duration, severity, teeth: unsure ? [] : teeth, unsureTooth: unsure },
-        goal: { fullCheckup, text: fullCheckup ? "" : goal },
-        doctorIds: team,
-        leadDoctorId: lead,
-      });
+      const c = await createCase(patientId, { title, problems: problems.filter((p) => !isBlank(p)), goal: { fullCheckup, text: fullCheckup ? "" : goal }, doctorId });
       setCreated(c);
-      if (team.length === 0) onDone();
-      else setStep(3);
+      setStep(3);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "ایجاد پرونده انجام نشد. دوباره تلاش کنید.");
-      // the problem is described in the first step
-      if (e instanceof ApiError) setStep(0);
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="fade">
+    <div className="fade" data-case-wizard>
       <ol className="mb-7 grid grid-cols-4 gap-2">
         {STEPS.map((label, i) => (
           <li key={label} aria-current={i === step ? "step" : undefined}>
@@ -84,64 +58,8 @@ export default function CaseWizard({ patient, doctors, onDone, onCancel }: { pat
 
       {step === 0 && (
         <div key="s0" className="rise space-y-6">
-          <div>
-            <label htmlFor="case-text" className="block text-sm font-semibold">
-              شرح مشکل از زبان بیمار
-            </label>
-            <textarea id="case-text" className="field mt-2 min-h-28" value={text} onChange={(e) => setText(e.target.value)} placeholder="مثلاً: دندان عقب سمت راست هنگام جویدن درد می‌گیرد." />
-          </div>
-          <div>
-            <p className="text-sm font-semibold">نوع مشکل</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {COMPLAINT_TAGS.map((t) => (
-                <Chip key={t} on={tags.includes(t)} onClick={() => setTags((v) => toggle(v, t))}>
-                  {t}
-                </Chip>
-              ))}
-            </div>
-          </div>
-          <div className="grid gap-6 sm:grid-cols-2">
-            <div>
-              <p className="text-sm font-semibold">از چه زمانی</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {DURATIONS.map((d) => (
-                  <Chip key={d} on={duration === d} onClick={() => setDuration(duration === d ? undefined : d)}>
-                    {d}
-                  </Chip>
-                ))}
-              </div>
-            </div>
-            <div>
-              <p className="text-sm font-semibold">شدت</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {SEVERITIES.map(([id, label]) => (
-                  <Chip key={id} on={severity === id} onClick={() => setSeverity(severity === id ? undefined : id)}>
-                    {label}
-                  </Chip>
-                ))}
-              </div>
-            </div>
-          </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-3">
-              <p className="text-sm font-semibold">کدام دندان‌ها</p>
-              <Chip on={unsure} onClick={() => setUnsure((v) => !v)}>
-                دندان مشخص نیست
-              </Chip>
-              {!unsure && (
-                <div className="mr-auto flex flex-wrap gap-2">
-                  <Segmented label="نوع دندان‌ها" options={dentitionOptions(ageOf(patient))} value={dentition} onChange={setDentition} />
-                  <Segmented label="نمای نمودار" options={VIEWS} value={view} onChange={setView} />
-                </div>
-              )}
-            </div>
-            {!unsure && (
-              <div className="mt-3 rounded-2xl border border-line p-4">
-                <p className="mb-2 text-center text-sm text-muted">{teeth.length ? `دندان‌های انتخاب‌شده: ${[...teeth].sort().map((f) => toFa(f)).join("، ")}` : "روی دندان‌هایی که بیمار از آن‌ها شکایت دارد بزنید."}</p>
-                <ToothChart marks={[]} dentition={dentition} age={ageOf(patient)} view={view} picker={{ selected: teeth, onToggle: (fdi) => setTeeth((v) => toggle(v, fdi)) }} />
-              </div>
-            )}
-          </div>
+          <p className="text-muted">هر مشکل بیمار را جداگانه بنویسید. محل هر مشکل را با انتخاب ناحیه یا دندان مشخص کنید؛ پس از ایجاد پرونده روی نمودار دندان بیمار نمایش داده می‌شود.</p>
+          <ProblemsEditor problems={problems} onChange={setProblems} person={patient} />
           <div>
             <label htmlFor="case-title" className="block text-sm font-semibold">
               عنوان پرونده <span className="font-normal text-muted">(اختیاری)</span>
@@ -181,22 +99,36 @@ export default function CaseWizard({ patient, doctors, onDone, onCancel }: { pat
 
       {step === 2 && (
         <div key="s2" className="rise space-y-4">
-          <p className="text-muted">دندانپزشکان و متخصصان این پرونده را انتخاب کنید. می‌توانید بعداً هم پزشک اضافه کنید.</p>
-          <TeamPicker
-            doctors={doctors}
-            value={team}
-            lead={lead}
-            onChange={(ids, l) => {
-              setTeam(ids);
-              setLead(l);
-            }}
-          />
+          <p className="text-muted">پزشک این پرونده را انتخاب کنید. هر پرونده با یک پزشک باز می‌شود؛ پزشک مشاور را پس از ایجاد پرونده می‌توان اضافه کرد.</p>
+          <div role="radiogroup" aria-label="پزشک پرونده" className="grid gap-2 sm:grid-cols-2">
+            {active.map((d) => {
+              const on = doctorId === d.id;
+              return (
+                <button key={d.id} type="button" role="radio" aria-checked={on} onClick={() => setDoctorId(d.id)} className={`flex items-center gap-3 rounded-2xl border-[1.5px] p-3.5 text-right transition-colors ${on ? "border-brand-600 bg-brand-50" : "border-line hover:border-brand-300"}`}>
+                  <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border-[1.5px] transition-colors ${on ? "border-brand-600 bg-brand-600 text-white" : "border-line bg-white text-transparent"}`}>
+                    <Check size={14} strokeWidth={3} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block font-bold">{displayName(d)}</span>
+                    <span className="block truncate text-sm text-muted">{d.specialty}</span>
+                    <span className="block text-xs text-muted">هزینهٔ مشاوره: {formatToman(d.fee ?? 0)}</span>
+                    {d.id === patient.preferredDoctorId && (
+                      <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700">
+                        <Heart size={11} className="fill-rose-600 text-rose-600" />
+                        ترجیح بیمار
+                      </span>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
       {step === 3 && created && (
         <div key="s3" className="rise space-y-4">
-          <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">پروندهٔ «{created.title}» ایجاد شد. اکنون می‌توانید نوبت مشاوره را رزرو کنید.</p>
+          <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">پروندهٔ «{created.title}» ایجاد شد و مشکلات بیمار روی نمودار دندان او ثبت شد. اکنون می‌توانید نوبت مشاوره را رزرو کنید.</p>
           <BookingForm c={created} doctors={doctors} onBooked={onDone} onCancel={onDone} />
         </div>
       )}
@@ -214,8 +146,8 @@ export default function CaseWizard({ patient, doctors, onDone, onCancel }: { pat
               ادامه
             </button>
           ) : (
-            <button type="button" className="btn btn-primary" disabled={busy} onClick={create}>
-              {busy ? "در حال ایجاد…" : team.length ? "ایجاد پرونده و رزرو نوبت" : "ایجاد پرونده"}
+            <button type="button" className="btn btn-primary" disabled={busy || !doctorId} onClick={create}>
+              {busy ? "در حال ایجاد…" : "ایجاد پرونده و رزرو نوبت"}
             </button>
           )}
           {step > 0 && (

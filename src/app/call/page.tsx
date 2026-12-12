@@ -158,7 +158,7 @@ function Room() {
             </p>
           )}
           {phase === "upcoming" && demo && <p className="mt-5 rounded-2xl bg-amber-300/15 px-4 py-3 text-sm leading-7 text-amber-100">ورود آزمایشی: در نسخهٔ نهایی، اتاق فقط از {toFa(CALL_OPENS_MINUTES_BEFORE)} دقیقه پیش از زمان نوبت باز است.</p>}
-          {phase === "missed" && <p className="mt-5 leading-8 text-white/80">مهلت {toFa(LATE_WINDOW_MINUTES)} دقیقه‌ای ورود به این تماس گذشته است. برای نوبت تازه با مشاور کلینیک هماهنگ کنید.</p>}
+          {phase === "missed" && <p className="mt-5 leading-8 text-white/80">مهلت {toFa(LATE_WINDOW_MINUTES)} دقیقه‌ای ورود به این تماس گذشته است. برای نوبت تازه با اکانت منیجر کلینیک هماهنگ کنید.</p>}
           {phase === "completed" && <p className="mt-5 leading-8 text-white/80">این مشاوره انجام شده و نتیجهٔ آن در پرونده ثبت است.</p>}
           {phase === "cancelled" && <p className="mt-5 leading-8 text-white/80">این نوبت لغو شده است.</p>}
 

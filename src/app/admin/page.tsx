@@ -8,7 +8,7 @@ import { AppointmentList } from "@/components/appointments";
 import { useSession } from "@/components/SessionProvider";
 import { EmptyState } from "@/components/ui";
 import { ApiError, CONSULTANT_PROMISE_MINUTES, assignConsultant, displayName, getOverview, listActivity, listUsers, type Activity, type Overview, type User } from "@/lib/api";
-import { ageFromIso, formatMobile, formatToman, toFa } from "@/lib/format";
+import { ageFromBirthYear, formatMobile, formatToman, toFa } from "@/lib/format";
 
 const LIMIT = CONSULTANT_PROMISE_MINUTES * 60;
 
@@ -45,7 +45,7 @@ export default function AdminHomePage() {
   const patients = users.filter((u) => u.role === "patient");
   const tiles = [
     ["/admin/patients", "بیمار", toFa(overview.patients), UsersRound],
-    ["/admin#queue", "در صف انتظار مشاور", toFa(overview.queue.length), Inbox],
+    ["/admin#queue", "در صف انتظار اکانت منیجر", toFa(overview.queue.length), Inbox],
     ["/admin/patients", "پروندهٔ باز", toFa(overview.openCases), FolderOpen],
     ["/admin#upcoming", "نوبت پیش رو", toFa(overview.upcoming.length), CalendarClock],
     ["/admin/patients", "طرح درمان ارسال‌شده", toFa(overview.submittedPlans), ClipboardList],
@@ -85,15 +85,15 @@ export default function AdminHomePage() {
       </section>
 
       <section id="queue" className="card scroll-mt-24 p-5 sm:p-7" style={{ "--i": 2 } as CSSProperties}>
-        <h2 className="text-lg font-extrabold">صف انتظار مشاور</h2>
-        <p className="mt-1 text-sm text-muted">بیمارانی که ثبت‌نام کرده‌اند و هنوز مشاوری آن‌ها را نپذیرفته است. می‌توانید خودتان بیمار را به یک مشاور واگذار کنید.</p>
+        <h2 className="text-lg font-extrabold">صف انتظار اکانت منیجر</h2>
+        <p className="mt-1 text-sm text-muted">بیمارانی که ثبت‌نام کرده‌اند و هنوز اکانت منیجری آن‌ها را نپذیرفته است. می‌توانید خودتان بیمار را به یک اکانت منیجر واگذار کنید.</p>
         {error && (
           <p role="alert" className="mt-3 text-sm text-danger">
             {error}
           </p>
         )}
         {overview.queue.length === 0 ? (
-          <EmptyState compact icon={Inbox} title="بیماری در صف نیست" text="همهٔ بیماران ثبت‌نام‌شده مشاور دارند." />
+          <EmptyState compact icon={Inbox} title="بیماری در صف نیست" text="همهٔ بیماران ثبت‌نام‌شده اکانت منیجر دارند." />
         ) : (
           <ul className="mt-2 divide-y divide-line">
             {overview.queue.map((p) => {
@@ -106,7 +106,7 @@ export default function AdminHomePage() {
                   <div className="min-w-0">
                     <p className="font-bold">{displayName(p)}</p>
                     <p className="text-sm text-muted">
-                      {p.birthDate && <>{toFa(ageFromIso(p.birthDate))} ساله، </>}
+                      {p.birthYear && <>{toFa(ageFromBirthYear(p.birthYear))} ساله، </>}
                       <span dir="ltr">{formatMobile(p.mobile)}</span>
                     </p>
                   </div>
@@ -116,8 +116,8 @@ export default function AdminHomePage() {
                       {toFa(String(Math.floor(shown / 60)).padStart(2, "0"))}:{toFa(String(shown % 60).padStart(2, "0"))}
                     </span>
                   </p>
-                  <select aria-label={`واگذاری ${displayName(p)} به مشاور`} className="field !w-auto !py-2 text-sm" value="" onChange={(e) => assign(p.id, e.target.value)}>
-                    <option value="">واگذاری به مشاور…</option>
+                  <select aria-label={`واگذاری ${displayName(p)} به اکانت منیجر`} className="field !w-auto !py-2 text-sm" value="" onChange={(e) => assign(p.id, e.target.value)}>
+                    <option value="">واگذاری به اکانت منیجر…</option>
                     {consultants.map((c) => (
                       <option key={c.id} value={c.id}>
                         {displayName(c)}

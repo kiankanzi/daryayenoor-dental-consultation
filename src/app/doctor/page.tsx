@@ -32,8 +32,7 @@ export default function DoctorHomePage() {
   if (!user || appointments === null) return null;
   const next = upcoming(appointments);
   const unrecorded = appointments.filter((a) => appointmentPhase(a, now) === "held");
-  const waiting = invitations.filter((i) => referralStatus(i.referral) === "pending");
-  const toAnswer = waiting.filter((i) => i.referral.colleague === "pending");
+  const toAnswer = invitations.filter((i) => referralStatus(i.referral) === "waiting");
   const tiles = [
     ["/doctor/patients", "بیماران در جریان", patients.length, UsersRound],
     ["/doctor/appointments", "نوبت‌های پیش رو", next.length, CalendarClock],
@@ -61,11 +60,11 @@ export default function DoctorHomePage() {
         ))}
       </section>
 
-      {waiting.length > 0 && (
+      {invitations.length > 0 && (
         <section id="invitations" className="card scroll-mt-24 p-5 sm:p-7" style={{ "--i": 2 } as CSSProperties}>
           <h2 className="text-lg font-extrabold">ارجاع‌های همکاران</h2>
-          <p className="mb-4 mt-1 text-sm text-muted">همکاران شما خواسته‌اند به این پرونده‌ها اضافه شوید.</p>
-          <Invitations invitations={waiting} onChange={load} />
+          <p className="mb-4 mt-1 text-sm text-muted">همکاران شما دربارهٔ این پرونده‌ها نظر شما را خواسته‌اند. پزشک مشاور هر یک از این پرونده‌ها هستید و پرونده و تاریخچهٔ بیمار در دسترس شماست.</p>
+          <Invitations invitations={invitations} onChange={load} />
         </section>
       )}
 
@@ -79,7 +78,7 @@ export default function DoctorHomePage() {
 
       <section className="card p-5 sm:p-7" style={{ "--i": 3 } as CSSProperties}>
         <h2 className="text-lg font-extrabold">نوبت‌های پیش رو</h2>
-        {next.length === 0 ? <EmptyState compact icon={CalendarClock} title="نوبتی در پیش نیست" text="مشاوران کلینیک از ساعات کاری شما برای بیماران نوبت رزرو می‌کنند." /> : <AppointmentList appointments={next.slice(0, 6)} patients={patients} cases={cases} patientHref={(id) => `/doctor/patient?id=${id}`} onChange={load} />}
+        {next.length === 0 ? <EmptyState compact icon={CalendarClock} title="نوبتی در پیش نیست" text="اکانت منیجرهای کلینیک از ساعات کاری شما برای بیماران نوبت رزرو می‌کنند." /> : <AppointmentList appointments={next.slice(0, 6)} patients={patients} cases={cases} patientHref={(id) => `/doctor/patient?id=${id}`} onChange={load} />}
         {next.length > 6 && (
           <Link href="/doctor/appointments" className="mt-2 inline-block text-sm font-semibold text-brand-600">
             همهٔ نوبت‌ها
