@@ -1,5 +1,5 @@
-// Where the server keeps things. Two stores implement this: PostgreSQL (the deployed clinic) and a
-// folder of files (running on your own machine, and the tests). Nothing above this file knows which.
+// Where the server keeps things. Three stores implement this: PostgreSQL, MySQL/MariaDB (for hosts
+// such as cPanel that offer only that), and a folder of files (running on your own machine, and the tests). Nothing above this file knows which.
 //
 // The clinic's data is one document with a version number. A change is saved only if the version
 // is still the one that was read; otherwise the caller reads again and repeats the work, so two
@@ -18,7 +18,7 @@ export interface Upload {
 }
 
 export interface Store {
-  kind: "postgres" | "folder";
+  kind: "postgres" | "mysql" | "folder";
 
   /** The data, unless the caller already has this version of it (then `json` is null). */
   loadDoc(haveVersion?: number): Promise<{ version: number; json: string | null }>;
@@ -51,7 +51,7 @@ export interface Store {
   clearFilesAndSessions(): Promise<void>;
 }
 
-/** The connection string of the clinic's database, under the names hosting providers give it. */
+/** The connection string of the clinic's database, under the names hosting providers give it: postgres://… or mysql://… */
 export const databaseUrl = () => process.env.DATABASE_URL || process.env.POSTGRES_URL || "";
 /** A folder to keep the data in instead of a database: for running on your own machine. */
 export const dataFolder = () => process.env.DATA_DIR || "";
@@ -65,7 +65,10 @@ const holder = globalThis as unknown as { __clinicStore?: Promise<Store> };
 
 export function getStore(): Promise<Store> {
   holder.__clinicStore ??= (async () => {
-    if (databaseUrl()) return (await import("./store-postgres")).openPostgres(databaseUrl());
+    const url = databaseUrl();
+    // only the driver that is needed is loaded
+    if (url && /^(mysql2?|mariadb):\/\//i.test(url)) return (await import("./store-mysql")).openMysql(url);
+    if (url) return (await import("./store-postgres")).openPostgres(url);
     if (dataFolder()) return (await import("./store-folder")).openFolder(dataFolder());
     throw new Error("No data store is configured (set DATABASE_URL, or DATA_DIR for local work).");
   })();

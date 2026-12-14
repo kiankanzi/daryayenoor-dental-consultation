@@ -2,6 +2,7 @@
 //   demo      in the browser's own storage (no server behind the pages)
 //   folder    on the server, in a folder (DATA_DIR)
 //   postgres  on the server, in PostgreSQL (DATABASE_URL)
+//   mysql     on the server, in MySQL or MariaDB (DATABASE_URL)
 const fs = require('fs');
 const path = require('path');
 
@@ -10,11 +11,27 @@ const KEY = 'daryayenoor-demo-v3';
 const ADMIN = '09124873561';
 const SERVER = MODE !== 'demo';
 
-async function withPg(work) {
+/** Read the clinic's document straight from the database, change it, and save it as a new version. */
+async function editDatabase(change) {
+  if (MODE === 'mysql') {
+    const mysql = require('mysql2/promise');
+    const db = await mysql.createConnection(process.env.DATABASE_URL);
+    try {
+      const [rows] = await db.query('SELECT data FROM app_state WHERE id = 1');
+      const [data, r] = change(rows[0].data);
+      await db.query('UPDATE app_state SET data = ?, version = version + 1 WHERE id = 1', [data]);
+      return r;
+    } finally { await db.end(); }
+  }
   const { Client } = require('pg');
-  const client = new Client({ connectionString: process.env.DATABASE_URL });
-  await client.connect();
-  try { return await work(client); } finally { await client.end(); }
+  const db = new Client({ connectionString: process.env.DATABASE_URL });
+  await db.connect();
+  try {
+    const { rows } = await db.query('select data from app_state where id = 1');
+    const [data, r] = change(rows[0].data);
+    await db.query('update app_state set data = $1, version = version + 1 where id = 1', [data]);
+    return r;
+  } finally { await db.end(); }
 }
 
 /** One call to the server's actions from the test itself. `jar` carries the session cookie between calls. */
@@ -57,12 +74,7 @@ async function patch(page, source, arg) {
     fs.writeFileSync(file, JSON.stringify({ version: state.version + 1, data }));
     return r;
   }
-  return withPg(async (pg) => {
-    const { rows } = await pg.query('select data from app_state where id = 1');
-    const [data, r] = apply(rows[0].data);
-    await pg.query('update app_state set data = $1, version = version + 1 where id = 1', [data]);
-    return r;
-  });
+  return editDatabase(apply);
 }
 
 /** The session ends somewhere else: another tab signs out, or the clinic's server forgets it. */

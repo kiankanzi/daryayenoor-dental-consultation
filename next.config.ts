@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
   trailingSlash: true,
   basePath,
   images: { unoptimized: true },
+  // the MySQL driver is loaded from node_modules as it is, not bundled
+  serverExternalPackages: ["mysql2"],
   turbopack: {
     rules: {
       "*.css": {

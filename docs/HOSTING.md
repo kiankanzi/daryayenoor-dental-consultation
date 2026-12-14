@@ -9,7 +9,7 @@ in the same commit.
 | | Today (Vercel, for testing) | At launch (the real host) |
 |---|---|---|
 | App | Vercel builds every push to `main` | Your chosen provider |
-| Database | Neon PostgreSQL, connected in the Vercel project | Managed PostgreSQL at the same provider |
+| Database | Neon PostgreSQL, connected in the Vercel project | PostgreSQL, MySQL or MariaDB at the same provider |
 | Login codes | On the screen (test mode) | By SMS through sms.ir |
 | Calls | Call room and timing only | Sound, picture and 7-day recording through our own media server |
 | Files | In the database | In the database; later in object storage |
@@ -36,7 +36,7 @@ account used from Iran can be closed without warning.
 | Need | Why |
 |---|---|
 | Runs a Node.js app (Node 22; at least 20.9) as a long-running program or a Docker container | The app is Next.js with its own server. Shared PHP hosting (cPanel) will not do. |
-| Managed PostgreSQL, version 14 or newer, in the same data centre | All the clinic's data and, for now, its files. Tested on version 16. |
+| A database in the same data centre: PostgreSQL 14 or newer, MySQL 8.0 or newer, or MariaDB 10.11 or newer | All the clinic's data and, for now, its files. The app works with any of them; tested on PostgreSQL 16, MySQL 8.0 and MariaDB 10.11. Ask for a version that still receives security updates. |
 | Automatic daily database backups, restore to any moment, kept at least 30 days | Medical records. A backup only counts once a restore has been tried. |
 | The app reaches the database over a private network | The database should not be open to the internet. |
 | S3-compatible object storage | For call recordings, and later for patients' files. |
@@ -78,11 +78,52 @@ My estimates, to be checked against real use on Vercel:
 | Recordings | About 100 MB per 15-minute call, kept 7 days: 20 calls a day is about 15 GB | Calls per day |
 | Traffic | Roughly half a gigabyte per 15-minute video call through the server; pages and messages are small | Calls per day |
 
-## Two ways to set it up
+## Three ways to set it up
 
-1. **The provider's app platform (PaaS) and managed PostgreSQL, plus one cloud server for calls.** The
-   provider keeps the system updated and takes the backups. Less to maintain. Recommended.
+1. **The provider's app platform (PaaS) and a managed database, plus one cloud server for calls.** The
+   provider keeps the system updated and takes the backups. Less to maintain.
 2. **Everything on cloud servers we manage.** Cheaper. Updates, security patches and backups are ours.
+3. **A cPanel host with Node.js and MySQL, plus one cloud server for calls.** Familiar and inexpensive.
+   Works for the app and its data; see the next section for what the plan must include.
+
+## A cPanel host with MySQL
+
+The app runs on it as it is: no rebuild. The same code works with PostgreSQL (Vercel, for testing) and
+with MySQL or MariaDB (cPanel); the switch is the address in `DATABASE_URL`. Every test runs against
+both.
+
+**What the cPanel plan must include.** Many cPanel plans are for PHP sites only. This one needs:
+
+| Need | Why |
+|---|---|
+| *Setup Node.js App* in cPanel, with Node.js 22 (at least 20.9) | Plans sold as "Node.js hosting" have it. Without it the app cannot run. |
+| SSH access (Terminal) | To start the app, read its logs and run the database setup. |
+| At least 1 GB of memory for the account, better 2 GB | The app uses a few hundred MB. Building it needs more, so it is built on GitHub and the finished build is uploaded. |
+| MySQL 8.0 or newer, or MariaDB 10.11 or newer, InnoDB tables | Tested on both. |
+| `max_allowed_packet` of 16 MB or more (phpMyAdmin → Variables) | The database refuses anything larger in one piece. The clinic's data is saved as one document, which must stay under it. |
+| Disk space for the files | Files are kept in the database, so they count against the account's quota. See the sizes above. |
+| 20 or more "entry processes" (requests at the same moment) | Every open page asks the server every five seconds whether anything changed. |
+| Daily automatic backups of files and databases, kept 30 days | Usually JetBackup. Try one restore before launch. |
+| AutoSSL (Let's Encrypt) for the subdomain | HTTPS. |
+| Cron jobs | Not needed today. SMS reminders, when they are built, will need one. |
+
+**What cPanel cannot do: calls.** A shared cPanel account cannot run the media server or open UDP ports.
+Calls will need a small cloud server (VPS) beside it, or an Iranian meeting service with an API (Skyroom,
+for example), whichever fits when calls are built. Choosing cPanel now does not block either.
+
+**What only the real host can show.** Three things depend on the host's own setup and can only be
+checked there:
+
+- that the app sees each visitor's own address (the limits on login codes count per address; if every
+  request seems to come from the same address, the limit would apply to everyone together);
+- that the host's firewall (ModSecurity) does not refuse requests with Persian text or file pieces. If
+  it does, the host can switch off the offending rule for the app's subdomain;
+- how quickly the app wakes up after a quiet period. cPanel stops idle apps; the first visit afterwards
+  takes a few seconds. Nothing is lost: everything is in the database.
+
+So **buy the host early** and put a test copy on a test subdomain (`test.daryayenoorclinic.com`, say)
+while we keep testing features on Vercel. Problems with the host then surface months before launch,
+not on launch day.
 
 ## For whoever sets up the server
 
@@ -95,7 +136,7 @@ be slow).
 
 | Variable | |
 |---|---|
-| `DATABASE_URL` | The PostgreSQL connection string. If the provider's database uses its own certificate, put its CA file on the server and add `?sslmode=verify-full&sslrootcert=/path/to/ca.crt`, or connect over the private network. |
+| `DATABASE_URL` | The database's address. PostgreSQL: `postgres://user:password@host:5432/name`; if the provider's database uses its own certificate, put its CA file on the server and add `?sslmode=verify-full&sslrootcert=/path/to/ca.crt`, or connect over the private network. MySQL or MariaDB: `mysql://user:password@localhost:3306/name` (on cPanel the user and database names start with the account name, such as `account_clinic`; if only a socket is open, add `?socketPath=/var/lib/mysql/mysql.sock`). A MySQL or MariaDB database on another machine must be reached over an encrypted connection; I will set that up with the provider's details. A password with symbols such as `@`, `:` or `/` must be written URL-encoded (`@` becomes `%40`). |
 | `SMSIR_API_KEY`, `SMSIR_TEMPLATE_ID`, `ADMIN_MOBILE` | SMS login; see the README, "Deploying". Setting all three erases test data and starts the clinic clean. |
 | `SMSIR_CODE_PARAM` | Only if the sms.ir template's parameter is not `CODE`. |
 | `NEXT_PUBLIC_BASE_PATH` | Only if the app is served under a sub-path (`/consult`) instead of a subdomain. Must be set before the build. |
@@ -117,8 +158,8 @@ something real when it is missing:
 not matter. Its clock must be correct (NTP): login codes, appointments and the call room's opening window
 depend on it.
 
-**More than one copy.** Several copies of the app can run against the same PostgreSQL database (tested
-with two). Keeping the data in a folder (`DATA_DIR`) is for a developer's machine only: one copy, no
+**More than one copy.** Several copies of the app can run against the same database (tested with two,
+on PostgreSQL and on MariaDB). Keeping the data in a folder (`DATA_DIR`) is for a developer's machine only: one copy, no
 backups.
 
 ## Before launch
@@ -131,8 +172,8 @@ backups.
 
 ## What I will prepare once you choose a provider
 
-- A Dockerfile, or the provider's own configuration file, and a GitHub Actions workflow that builds the
-  app and deploys it.
+- A Dockerfile, or the provider's own configuration file (on cPanel: the start file for *Setup Node.js
+  App*), and a GitHub Actions workflow that builds the app and deploys it.
 - The proxy configuration, if we manage the server ourselves.
 - The media server and the relay for calls, when calls are built.
 - Moving files to object storage, when the data is split into tables.
@@ -164,5 +205,23 @@ backups.
 ۱۱. تعهد دسترس‌پذیری (SLA) چند درصد است و پشتیبانی فنی در چه ساعت‌هایی پاسخ می‌دهد؟
 
 ۱۲. آیا ورود به پنل با تأیید دومرحله‌ای ممکن است و می‌توان برای هر نفر دسترسی جداگانه تعریف کرد؟
+
+</div>
+
+For a cPanel host, also:
+
+<div dir="rtl">
+
+۱. آیا بخش Setup Node.js App در cPanel فعال است و Node.js نسخهٔ ۲۲ را دارد؟
+
+۲. دسترسی SSH دارید؟
+
+۳. حافظهٔ (RAM) هر حساب و تعداد پردازش هم‌زمان (Entry Processes) چقدر است؟
+
+۴. نسخهٔ MySQL یا MariaDB چیست و مقدار max_allowed_packet چقدر است؟
+
+۵. از فایل‌ها و پایگاه داده هر چند وقت یک‌بار پشتیبان گرفته می‌شود و پشتیبان‌ها چند روز نگه داشته می‌شوند؟
+
+۶. اگر فایروال (ModSecurity) درخواستی از برنامهٔ ما را رد کند، می‌توانید آن قانون را برای زیردامنهٔ ما غیرفعال کنید؟
 
 </div>

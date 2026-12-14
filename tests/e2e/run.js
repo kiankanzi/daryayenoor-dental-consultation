@@ -3,6 +3,7 @@
 //   npm run build && npm run test:e2e                 the browser-only demo, then with the server (data in a folder)
 //   npm run test:e2e -- --mode=demo doctor-flow       one mode, one flow
 //   E2E_DATABASE_URL=postgres://… npm run test:e2e -- --mode=postgres     with the server on PostgreSQL
+//   E2E_MYSQL_URL=mysql://… npm run test:e2e -- --mode=mysql              with the server on MySQL or MariaDB
 //                                                     (an empty database of its own: the tests wipe it)
 //
 // Needs Playwright with Chromium: npm install --no-save playwright && npx playwright install chromium
@@ -30,11 +31,12 @@ if (!fs.existsSync(path.join(root, ".next", "BUILD_ID"))) {
   const shots = fs.mkdtempSync(path.join(os.tmpdir(), "daryayenoor-e2e-"));
   const failed = [];
   for (const mode of modes) {
-    if (!["demo", "folder", "postgres"].includes(mode)) throw new Error(`Unknown mode "${mode}".`);
+    if (!["demo", "folder", "postgres", "mysql"].includes(mode)) throw new Error(`Unknown mode "${mode}".`);
     if (mode === "postgres" && !process.env.E2E_DATABASE_URL) throw new Error("Set E2E_DATABASE_URL to an empty test database.");
+    if (mode === "mysql" && !process.env.E2E_MYSQL_URL) throw new Error("Set E2E_MYSQL_URL to an empty test database.");
     const work = path.join(shots, mode);
     fs.mkdirSync(work);
-    const settings = mode === "folder" ? { DATA_DIR: path.join(work, "data") } : mode === "postgres" ? { DATABASE_URL: process.env.E2E_DATABASE_URL } : {};
+    const settings = mode === "folder" ? { DATA_DIR: path.join(work, "data") } : mode === "postgres" ? { DATABASE_URL: process.env.E2E_DATABASE_URL } : mode === "mysql" ? { DATABASE_URL: process.env.E2E_MYSQL_URL } : {};
     const app = await startApp(settings, work);
     console.log(`\n==== ${mode === "demo" ? "browser-only demo" : `with the server (${mode})`} at ${app.base}`);
     for (const flow of FLOWS.filter((f) => (only.length === 0 || only.includes(f)) && (mode !== "demo" || f !== "server-flow"))) {

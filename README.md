@@ -10,7 +10,7 @@ The product brief is in [`docs/BRIEF.md`](docs/BRIEF.md).
 This is one Next.js app: the pages, and behind them the server (`src/app/api`) that keeps the clinic's
 data and checks every action. It runs in two ways:
 
-- **With a database** (the deployed clinic). The data lives in PostgreSQL, so the patient, the account
+- **With a database** (the deployed clinic). The data lives in PostgreSQL or MySQL/MariaDB, so the patient, the account
   manager and the doctor each use their own device and see each other's changes within a few seconds.
   People stay signed in for 30 days.
 - **Without a database**: the browser-only demo. Each browser keeps its own data and nothing is shared.
@@ -208,7 +208,7 @@ Three things are set in the Vercel project, none of them in this repository:
 
 | Variable | What it is |
 |---|---|
-| `DATABASE_URL` (or `POSTGRES_URL`) | The PostgreSQL connection string. Set by Vercel when the database is connected. |
+| `DATABASE_URL` (or `POSTGRES_URL`) | The database's connection string: `postgres://…` for PostgreSQL (set by Vercel when the database is connected) or `mysql://…` for MySQL or MariaDB. |
 | `SMSIR_API_KEY` | Needed for SMS. The key from the sms.ir panel. |
 | `SMSIR_TEMPLATE_ID` | Needed for SMS. The number of the approved "verify" template in sms.ir. |
 | `ADMIN_MOBILE` | Needed for SMS. The clinic owner's own mobile number: the first, and at the start the only, admin. |
@@ -236,7 +236,7 @@ patient's own files may add up to 100 MB; one file is at most 10 MB. A name is a
 per-address limit relies on the host reporting the visitor's address truthfully, which Vercel does; on
 another host, put the app behind a proxy that sets `x-forwarded-for` itself.
 
-The app does not depend on Vercel. Any host that runs Node.js with a PostgreSQL database works the same
+The app does not depend on Vercel. Any host that runs Node.js with a PostgreSQL, MySQL or MariaDB database works the same
 way: `npm run build`, `npm start`, and the variables above.
 
 Vercel is for testing. What the host for the final launch needs, and the questions to ask a provider,
@@ -254,7 +254,7 @@ are in [docs/HOSTING.md](docs/HOSTING.md).
 - **What a request may carry.** Requests from another site are refused. A request is at most 200 KB,
   and its values must look like something a page of this app could send; the rest is refused before
   any rule runs.
-- **Data.** The clinic's data is one document with a version number, in PostgreSQL. A change is saved
+- **Data.** The clinic's data is one document with a version number, in PostgreSQL or MySQL/MariaDB. A change is saved
   only if the version is still the one that was read; otherwise the action is run again on the newer
   data, so two people saving at the same moment cannot overwrite each other.
 - **Staying current.** Each open page asks every five seconds whether the version has changed, and only
@@ -284,10 +284,15 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-To run them against PostgreSQL as well, give an empty database of its own (the tests wipe it):
+To run them against PostgreSQL, MySQL or MariaDB as well, give each an empty database of its own (the
+tests wipe it):
 
 ```bash
 E2E_DATABASE_URL=postgres://user:password@localhost:5432/clinic_e2e npm run test:e2e -- --mode=postgres
+```
+
+```bash
+E2E_MYSQL_URL=mysql://user:password@localhost:3306/clinic_e2e npm run test:e2e -- --mode=mysql
 ```
 
 | Flow | What it covers |
@@ -348,7 +353,7 @@ npm start
 | `src/app/api/*` | The server's five addresses: `mode` (what kind of deployment this is), `rpc` (actions), `pulse` (has anything changed), `upload` and `file` |
 | `src/server/rpc.ts` | Runs an action as the signed-in person and saves its changes; the limits on login codes |
 | `src/server/session.ts`, `sms.ts` | The session cookie; sending login codes through sms.ir |
-| `src/server/store*.ts` | Where the server keeps things: PostgreSQL, or a folder for local work and the tests |
+| `src/server/store*.ts` | Where the server keeps things: PostgreSQL, MySQL/MariaDB, or a folder for local work and the tests |
 | `src/lib/treatments.ts` | Built-in treatments a plan can contain and how each is drawn on the chart |
 | `src/lib/files.ts` | Uploaded file contents in the browser-only demo (IndexedDB) |
 | `src/lib/case-meta.ts` | Fixed lists and limits: problem types, call types, file kinds, visit length, lateness allowance, booking horizon, size limit, the locked-panel notice |
