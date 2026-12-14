@@ -1,5 +1,6 @@
 // Messages between a patient, their account manager and their doctors: sending, files, unread counts, who can read what.
 const { chromium } = require('playwright');
+const data = require('./data');
 const out = process.argv[2];
 const B = process.env.BASE_URL || 'http://localhost:4173';
 const P = '09125014873', C1 = '09351962084', D2 = '09382751946', D3 = '09123596702', ADMIN = '09124873561';
@@ -7,6 +8,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAIAAAD/gAIDAAAAb0lEQVR
 (async () => {
   const browser = await chromium.launch();
   for (const [name, vp] of [['desktop', { width: 1280, height: 860 }], ['mobile', { width: 390, height: 800 }]]) {
+    await data.fresh(B);
     const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
     const errors = [];

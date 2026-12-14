@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import Link from "next/link";
 import { ArrowRight, Eye, FileText, Paperclip, SendHorizontal, X } from "lucide-react";
 import { announceChatChange, usePolling } from "@/components/chat/useUnread";
-import { openFile, useObjectUrl } from "@/components/records";
+import { isPicture, openFile, useObjectUrl } from "@/components/records";
 import { ApiError, MAX_MESSAGE_LENGTH, getThread, markThreadRead, sendMessage, type ChatMessage, type MediaFile, type Thread } from "@/lib/api";
 import { MAX_FILE_BYTES } from "@/lib/case-meta";
 import { JALALI_MONTHS, formatFileSize, formatTime, isoDay, jalaliParts, toFa } from "@/lib/format";
@@ -139,7 +139,7 @@ export default function Conversation({ patientId, peer, backHref }: Props) {
 }
 
 function Attachment({ file, own }: { file: MediaFile | null; own: boolean }) {
-  const isImage = !!file && file.mime.startsWith("image/");
+  const isImage = !!file && isPicture(file.mime);
   const url = useObjectUrl(file?.id ?? "", isImage);
   if (!file) return <p className={`text-sm italic ${own ? "text-white/80" : "text-muted"}`}>این فایل از مدارک بیمار حذف شده است.</p>;
   if (isImage)

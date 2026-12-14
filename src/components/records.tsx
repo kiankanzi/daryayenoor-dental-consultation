@@ -161,11 +161,13 @@ export function useObjectUrl(fileId: string, enabled: boolean): string | null {
     if (!enabled) return;
     let made: string | null = null;
     let alive = true;
-    getFileBlob(fileId).then((blob) => {
-      if (!alive || !blob) return;
-      made = URL.createObjectURL(blob);
-      setUrl(made);
-    });
+    getFileBlob(fileId)
+      .then((blob) => {
+        if (!alive || !blob) return;
+        made = URL.createObjectURL(blob);
+        setUrl(made);
+      })
+      .catch(() => {});
     return () => {
       alive = false;
       if (made) URL.revokeObjectURL(made);
@@ -174,11 +176,19 @@ export function useObjectUrl(fileId: string, enabled: boolean): string | null {
   return url;
 }
 
+// Only kinds of file that cannot carry a script are shown or opened inside the browser. Everything
+// else, SVG drawings and web pages included, is saved to the device: a file someone uploaded must
+// never run as a page of the clinic's own site.
+const PICTURES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/bmp"]);
+/** A photo that can be shown as a small picture. */
+export const isPicture = (mime: string) => PICTURES.has(mime);
+const opensInBrowser = (mime: string) => isPicture(mime) || mime === "application/pdf";
+
 export async function openFile(f: MediaFile) {
-  const blob = await getFileBlob(f.id);
+  const blob = await getFileBlob(f.id).catch(() => null);
   if (!blob) return;
-  const url = URL.createObjectURL(new Blob([blob], { type: f.mime }));
-  const previewable = f.mime.startsWith("image/") || f.mime === "application/pdf";
+  const previewable = opensInBrowser(f.mime);
+  const url = URL.createObjectURL(new Blob([blob], { type: previewable ? f.mime : "application/octet-stream" }));
   const a = document.createElement("a");
   a.href = url;
   if (previewable) a.target = "_blank";
@@ -189,7 +199,7 @@ export async function openFile(f: MediaFile) {
 }
 
 function FileTile({ f, onDelete }: { f: MediaFile; onDelete?: (f: MediaFile) => void }) {
-  const isImage = f.mime.startsWith("image/");
+  const isImage = isPicture(f.mime);
   const url = useObjectUrl(f.id, isImage);
   return (
     <li className="rise group overflow-hidden rounded-2xl border border-line bg-white">

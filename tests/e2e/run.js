@@ -1,45 +1,53 @@
-// Runs every end-to-end flow against the built site, at desktop and phone size.
-//   npm run build && npm run test:e2e
+// Runs the end-to-end flows against the built app, at desktop and phone size.
+//
+//   npm run build && npm run test:e2e                 the browser-only demo, then with the server (data in a folder)
+//   npm run test:e2e -- --mode=demo doctor-flow       one mode, one flow
+//   E2E_DATABASE_URL=postgres://… npm run test:e2e -- --mode=postgres     with the server on PostgreSQL
+//                                                     (an empty database of its own: the tests wipe it)
+//
 // Needs Playwright with Chromium: npm install --no-save playwright && npx playwright install chromium
 // Screenshots of every step are written to a temporary folder, printed at the end.
-const http = require("http");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawn } = require("child_process");
+const { root, startApp } = require("./app");
 
-const root = path.join(__dirname, "..", "..", "out");
-const FLOWS = ["doctor-flow", "admin-flow", "messages-flow", "appointments-flow"];
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".txt": "text/plain" };
+// server-flow needs a server: two people at once, files, sessions, what the server refuses, codes by SMS
+const FLOWS = ["doctor-flow", "admin-flow", "messages-flow", "appointments-flow", "server-flow"];
 
-if (!fs.existsSync(path.join(root, "index.html"))) {
-  console.error("The built site is missing. Run `npm run build` first.");
+const args = process.argv.slice(2);
+const modeArg = (args.find((a) => a.startsWith("--mode=")) || "").slice(7);
+const only = args.filter((a) => !a.startsWith("--"));
+const modes = modeArg ? modeArg.split(",") : ["demo", "folder"];
+
+if (!fs.existsSync(path.join(root, ".next", "BUILD_ID"))) {
+  console.error("The built app is missing. Run `npm run build` first.");
   process.exit(1);
 }
 
-const server = http.createServer((req, res) => {
-  let file = path.join(root, decodeURIComponent(new URL(req.url, "http://localhost").pathname));
-  if (!file.startsWith(root)) return res.writeHead(403).end();
-  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, "index.html");
-  if (!fs.existsSync(file)) return res.writeHead(404).end("not found");
-  res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream" });
-  fs.createReadStream(file).pipe(res);
-});
-
-server.listen(0, async () => {
-  const base = `http://localhost:${server.address().port}`;
+(async () => {
   const shots = fs.mkdtempSync(path.join(os.tmpdir(), "daryayenoor-e2e-"));
-  const only = process.argv.slice(2);
   const failed = [];
-  for (const flow of FLOWS.filter((f) => only.length === 0 || only.includes(f))) {
-    const dir = path.join(shots, flow);
-    fs.mkdirSync(dir);
-    console.log(`\n== ${flow}`);
-    const code = await new Promise((done) => spawn(process.execPath, [path.join(__dirname, `${flow}.js`), dir], { stdio: "inherit", env: { ...process.env, BASE_URL: base } }).on("exit", done));
-    if (code !== 0) failed.push(flow);
+  for (const mode of modes) {
+    if (!["demo", "folder", "postgres"].includes(mode)) throw new Error(`Unknown mode "${mode}".`);
+    if (mode === "postgres" && !process.env.E2E_DATABASE_URL) throw new Error("Set E2E_DATABASE_URL to an empty test database.");
+    const work = path.join(shots, mode);
+    fs.mkdirSync(work);
+    const settings = mode === "folder" ? { DATA_DIR: path.join(work, "data") } : mode === "postgres" ? { DATABASE_URL: process.env.E2E_DATABASE_URL } : {};
+    const app = await startApp(settings, work);
+    console.log(`\n==== ${mode === "demo" ? "browser-only demo" : `with the server (${mode})`} at ${app.base}`);
+    for (const flow of FLOWS.filter((f) => (only.length === 0 || only.includes(f)) && (mode !== "demo" || f !== "server-flow"))) {
+      const dir = path.join(work, flow);
+      fs.mkdirSync(dir);
+      console.log(`\n== ${flow} (${mode})`);
+      const env = { ...process.env, BASE_URL: app.base, E2E_MODE: mode, DATA_DIR: settings.DATA_DIR || "", DATABASE_URL: settings.DATABASE_URL || "" };
+      const code = await new Promise((done) => spawn(process.execPath, [path.join(__dirname, `${flow}.js`), dir], { stdio: "inherit", env }).on("exit", done));
+      if (code !== 0) failed.push(`${flow} (${mode})`);
+    }
+    await app.stop();
   }
-  server.close();
-  console.log(`\nScreenshots: ${shots}`);
+  console.log(`\nScreenshots and server logs: ${shots}`);
   console.log(failed.length ? `FAILED: ${failed.join(", ")}` : "All flows passed.");
   process.exit(failed.length ? 1 : 0);
-});
+})().catch((e) => { console.error(e.message || e); process.exit(1); });

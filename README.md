@@ -7,7 +7,17 @@ The product brief is in [`docs/BRIEF.md`](docs/BRIEF.md).
 
 ## What is built so far
 
-Everything runs as a **static demo** (no server).
+This is one Next.js app: the pages, and behind them the server (`src/app/api`) that keeps the clinic's
+data and checks every action. It runs in two ways:
+
+- **With a database** (the deployed clinic). The data lives in PostgreSQL, so the patient, the account
+  manager and the doctor each use their own device and see each other's changes within a few seconds.
+  People stay signed in for 30 days.
+- **Without a database**: the browser-only demo. Each browser keeps its own data and nothing is shared.
+  This is what the app does until a database is connected.
+
+Login codes are shown on the screen (**test mode**) until an SMS key is set; then they go out by SMS
+through sms.ir. [Deploying](#deploying-vercel) lists the steps.
 
 Names: the clinic's contact person for a patient is the **account manager** («اکانت منیجر»; the
 code and the page addresses still say `consultant`). A case has one **main doctor** («پزشک اصلی»);
@@ -15,7 +25,7 @@ any other doctor on it is a **consulting doctor** («پزشک مشاور»).
 
 **Patient**
 
-- Login with mobile number and a one-time code. The demo shows the code on screen instead of sending an SMS.
+- Login with mobile number and a one-time code. In test mode the code is shown on screen instead of being sent by SMS.
 - Sign-up in two short steps: name, last name, year of birth and sex; then the doctor the patient would
   prefer to talk to, or "مطمئن نیستم" (not sure).
 - Confirmation with a live 30-minute countdown above the notice that an account manager will call. The
@@ -102,7 +112,7 @@ any other doctor on it is a **consulting doctor** («پزشک مشاور»).
   off, and adding the clinic's own treatments. The doctor's plan form offers the active treatments and
   fills in the clinic price, which the doctor can change for that patient.
 - Settings: the clinic's phone, address, licence number and answering hours, shown on the login page
-  once filled in; and a button that clears all demo data in this browser.
+  once filled in; and, in test mode, a button that clears all test data.
 - Activity: who did what and for which patient, newest first, searchable. The latest 500 entries are kept.
 
 **Messages** (patient `/messages`, account manager `/consultant/messages`, doctor `/doctor/messages`):
@@ -120,8 +130,9 @@ any other doctor on it is a **consulting doctor** («پزشک مشاور»).
   only their own conversations.
 - A conversation closes for writing when the staff member is deactivated or the doctor leaves the
   case; the history stays readable.
-- In the demo, messages are stored in the browser, so "the other side" is the same browser after logging
-  in as the other person. Screens refresh every few seconds, as they will against the real server.
+- With the server, a message appears on the other person's device within a few seconds, without
+  reloading. In the browser-only demo "the other side" is the same browser after logging in as the
+  other person.
 
 **Appointments and the call room.**
 
@@ -133,16 +144,16 @@ any other doctor on it is a **consulting doctor** («پزشک مشاور»).
 - The patient and the doctor of an appointment enter its call room (`/call?id=…`) while it is open. The
   room shows who the call is with, whether the other side is in, the person's own camera or microphone
   with mute and camera buttons, and a timer. Entering is recorded and the other side is told.
-- **The demo does not connect the two sides:** a static site has no server to relay a call or record it.
-  The room, its opening hours and the lateness rule are real; sound and picture between two people, and
-  the 7-day recording, come with the server. Before the opening time, "دیدن اتاق تماس" opens the room as a
+- **The room does not yet connect the two sides.** The room, its opening hours, the lateness rule and the
+  record of who entered are real and shared between devices; sound and picture between two people, and
+  the 7-day recording, need a media service and are still ahead. Before the opening time, "دیدن اتاق تماس" opens the room as a
   preview so it can be seen without waiting for the slot.
 
 **Notices.** The bell in the menu counts what a person has not seen yet: an account manager taking the
 patient on, the call being recorded, a case opened or closed, a doctor added, an appointment booked,
 moved or cancelled, the other side entering the call room, the outcome of a call, a diagnosis, a referral
-and its answer, a plan sent, a payment recorded. Each notice opens the patient's file or the call room. In the demo these are in-app only;
-SMS reminders come with the server.
+and its answer, a plan sent, a payment recorded. Each notice opens the patient's file or the call room. These are in-app only;
+SMS reminders are still ahead.
 
 **Home screen.** The site has a web app manifest and icons, so a phone's browser offers "Add to home
 screen" and then opens it full-screen like an app.
@@ -151,38 +162,108 @@ screen" and then opens it full-screen like an app.
 it makes the colleague a consulting doctor of the case, with full access to the patient's case and
 history at once. The colleague answers once; the patient and the account manager read both texts.
 
-**Accounts.** The demo starts with the clinic's people: one admin, two account managers, three doctors
-and two patients. Their mobile numbers, the doctors' fees and working hours are placeholders. The login page
-lists them under "حساب‌های آزمایشی"; choosing one fills in the number. The two patients are known by name
-only and complete their details on first login.
+**Accounts.** The data starts with sample people: one admin, two account managers, three doctors
+and two patients. Their mobile numbers, the doctors' fees and working hours are placeholders. In test
+mode the login page lists them under "حساب‌های آزمایشی"; choosing one fills in the number. The two
+patients are known by name only and complete their details on first login.
 
-**Trying the whole flow.** Demo data lives in the browser (`localStorage`, uploaded files in IndexedDB),
-so each browser has its own data. In one browser: log in as a patient, complete the details and choose
-a doctor; log in as an account manager, accept the patient, press "تماس گرفته شد", fill in the problem
-form, choose the doctor and book; log in as that doctor to record the diagnosis, refer to a colleague and
-submit a plan; log in as the colleague to answer the referral; log back in as the patient to see the
-result. Data saved by an earlier version of the demo is dropped the first time this version opens.
+**Trying the whole flow.** With the server, use two devices (or two browsers): sign up as a patient on
+one; on the other log in as an account manager, accept the patient, press "تماس گرفته شد", fill in the
+problem form, choose the doctor and book; log in as that doctor to record the diagnosis, refer to a
+colleague and submit a plan; log in as the colleague to answer the referral. The patient's screen follows
+along. In the browser-only demo the same steps work in one browser, one person after another.
 
-`src/lib/api.ts` is the only place that touches storage; the server version replaces its function
-bodies with real calls (sms.ir, PostgreSQL). It also holds the access rules: a patient reads only their
+`src/lib/core.ts` holds the clinic's rules, and is the same code in both ways of running: the server
+runs it for each request as the signed-in person, and the browser-only demo runs it in the page. It
+holds the access rules: a patient reads only their
 own data; an account manager reaches only patients they accepted; a doctor only patients with a case they are on; recording the call, opening cases, booking
 and payments belong to the account manager (or an admin); the diagnosis and the plan to the case's main
 doctor; people, prices, clinic details and the activity list to the admin, who can open any patient. The
 lock before the first call is kept by the patient's panel (greyed-out menu entries and addresses that lead
 back home); the data layer adds that no case can be opened before the call is recorded.
 
-**What needs the real server.** Everything above works in the browser. These parts cannot exist in a
-static demo and are the server work still ahead:
+**What is still ahead.**
 
-- sound and picture between two people in a call, and recording it;
-- sending the login code and reminders by SMS (sms.ir);
-- one shared database, so that the patient, account manager and doctor use different devices;
+- sound and picture between two people in a call, and recording it (a media service);
+- reminders by SMS;
+- splitting the clinic's data into tables: it is one document today, saved whole on every change, which
+  is right for a beta and not for thousands of patients;
 - patient self-service (opening a case, booking and uploading by the patient), which the brief leaves
   for after the beta.
 
+## Deploying (Vercel)
+
+The app is a standard Next.js app, so Vercel builds it from this repository on every push to `main`.
+Three things are set in the Vercel project, none of them in this repository:
+
+1. **A database.** In the Vercel project: *Storage → Create Database → Neon (Postgres)*, and connect
+   it to the project. Vercel then sets `DATABASE_URL` by itself. Redeploy once (*Deployments → ⋯ →
+   Redeploy*). The tables are created on first use. From this moment the data is shared between
+   devices. Until then the site is the browser-only demo.
+2. **Trying it out.** Login codes are shown on the screen, the sample accounts are listed on the login
+   page, and the admin can wipe everything in *تنظیمات*. **Anyone who has the address can sign in as
+   anyone in this mode: enter test data only.**
+3. **Going live with SMS.** In *Settings → Environment Variables* add the three values marked "needed
+   for SMS" below and redeploy.
+
+| Variable | What it is |
+|---|---|
+| `DATABASE_URL` (or `POSTGRES_URL`) | The PostgreSQL connection string. Set by Vercel when the database is connected. |
+| `SMSIR_API_KEY` | Needed for SMS. The key from the sms.ir panel. |
+| `SMSIR_TEMPLATE_ID` | Needed for SMS. The number of the approved "verify" template in sms.ir. |
+| `ADMIN_MOBILE` | Needed for SMS. The clinic owner's own mobile number: the first, and at the start the only, admin. |
+| `SMSIR_CODE_PARAM` | The name of the template's code parameter, if it is not `CODE`. |
+
+**Never put the sms.ir key in the repository**; it belongs only in the host's environment variables.
+
+**The day SMS is turned on.** Add `SMSIR_API_KEY`, `SMSIR_TEMPLATE_ID` and `ADMIN_MOBILE`, and
+redeploy. All three are needed: with only some of them the app stays in test mode and the admin's
+*تنظیمات* page says so. With all three, the first request does this, once:
+
+- **everything entered in test mode is erased**: the sample people, every patient, case, message and
+  file, and every open session. Test mode let anyone sign in as anyone, so nothing from it is trusted;
+- the clinic starts empty, with the `ADMIN_MOBILE` number as its only admin. Sign in with that number
+  and add the real account managers and doctors in *کارکنان*. Patients sign up themselves.
+
+From then on codes go out by SMS and are never shown on the screen, the sample accounts are not listed,
+and wiping the data is not possible. **There is no way back to test mode on that database.** If the SMS
+settings are later removed by mistake, the app does not fall back to showing codes: nobody can sign in
+until the settings are back, and the data is untouched. To try things out again, use a second database.
+
+**Limits the server keeps.** A number gets one code a minute, six an hour and fifteen a day; one
+network address sixty an hour. An account can make 1,500 changes and send 120 messages an hour. A
+patient's own files may add up to 100 MB; one file is at most 10 MB. A name is at most 40 letters. The
+per-address limit relies on the host reporting the visitor's address truthfully, which Vercel does; on
+another host, put the app behind a proxy that sets `x-forwarded-for` itself.
+
+The app does not depend on Vercel. Any host that runs Node.js with a PostgreSQL database works the same
+way: `npm run build`, `npm start`, and the variables above.
+
+## How the server works
+
+- **Actions.** Every action of a page is one request to `/api/rpc` naming a function of
+  `src/lib/core.ts` and its arguments. The server runs only the functions listed in
+  `src/lib/actions.ts`, as the person the session cookie belongs to. The function itself decides
+  whether that person may do it; the page's menus are a convenience, not the protection.
+- **Sessions.** Signing in sets a random token in a cookie that the page's scripts cannot read. The
+  server stores only a fingerprint (hash) of it. Signing out, or the clinic deactivating the account,
+  ends it at once. A session from test mode never counts once SMS is on.
+- **What a request may carry.** Requests from another site are refused. A request is at most 200 KB,
+  and its values must look like something a page of this app could send; the rest is refused before
+  any rule runs.
+- **Data.** The clinic's data is one document with a version number, in PostgreSQL. A change is saved
+  only if the version is still the one that was read; otherwise the action is run again on the newer
+  data, so two people saving at the same moment cannot overwrite each other.
+- **Staying current.** Each open page asks every five seconds whether the version has changed, and only
+  then asks for its data again.
+- **Files** are stored in the database in 2 MB pieces (a host limits the size of one request) and are
+  only ever sent back as downloads to someone who may read that patient's record. Pictures and PDFs are
+  shown by the page itself; everything else is saved to the device.
+
 ## Tests
 
-End-to-end tests drive the built site in a real browser at desktop and phone size, as every role:
+End-to-end tests drive the built app in a real browser at desktop and phone size, as every role. Each
+flow runs twice: against the browser-only demo, and against the server with its data in a folder.
 
 ```bash
 npm run build
@@ -200,12 +281,19 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
+To run them against PostgreSQL as well, give an empty database of its own (the tests wipe it):
+
+```bash
+E2E_DATABASE_URL=postgres://user:password@localhost:5432/clinic_e2e npm run test:e2e -- --mode=postgres
+```
+
 | Flow | What it covers |
 |---|---|
 | `doctor-flow` | sign-up with a preferred doctor, the countdown, the locked panel and the demo, writing while waiting, recording the call, the problem form and one doctor, 15-minute booking, the diagnosis form, the display-only chart and its timeline, a plain-text referral with automatic access, adding a consulting doctor, the treatment plan, working hours, recording a call, what the patient then sees, who is kept out of what |
 | `admin-flow` | queue, patients, staff, price list, clinic details, activity, deactivation |
 | `messages-flow` | writing before an account manager is assigned, conversations, files, unread counts, who can read which conversation |
 | `appointments-flow` | moving and cancelling, the call room, notices, a missed appointment, closing a case, a referral and its answer, the patient's dashboard, payments and history, the mixed dentition, keyboard use of the chart, a session that ends elsewhere |
+| `server-flow` (server only) | two people on two devices seeing each other's changes without reloading; a 5 MB file going up in pieces and coming back identical; the session cookie and signing out; requests the server must refuse (not signed in, another patient's record, staff actions by a patient, functions that are not on the list, another site, someone else's upload); made-up uploads, oversized requests, a flood of messages; what a doctor and a patient may read in the history; going live with SMS against a stand-in for sms.ir: the test data erased, sessions from test mode ended, the owner's number as the only admin, the limits on codes, and no codes on the screen when the SMS settings go missing |
 
 A flow fails on any refused check and on any browser console error. `npm run typecheck` checks the types.
 
@@ -213,7 +301,18 @@ A flow fails on any refused check and on any browser console error. `npm run typ
 
 ```bash
 npm install
+```
+
+The browser-only demo:
+
+```bash
 npm run dev
+```
+
+With the server, keeping the data in a folder (no database needed):
+
+```bash
+DATA_DIR=.data npm run dev
 ```
 
 Open http://localhost:3000.
@@ -224,12 +323,9 @@ Open http://localhost:3000.
 npm run build
 ```
 
-The static site is written to `out/`.
-
-## GitHub Pages
-
-`.github/workflows/pages.yml` builds and publishes the demo on every push to `main`.
-In the repository settings, set **Pages → Build and deployment → Source** to **GitHub Actions**.
+```bash
+npm start
+```
 
 ## Code map
 
@@ -242,9 +338,16 @@ In the repository settings, set **Pages → Build and deployment → Source** to
 | `src/components/ChartPanel.tsx`, `ChartDemo.tsx` | The chart with its switches and timeline, used on every screen; the animated demo shown before the first call |
 | `src/components/LocationPicker.tsx` | "Where in the mouth": area buttons and a small tooth map, used by the problem and diagnosis forms |
 | `src/components/Countdown.tsx` | The 30-minute countdown ring |
-| `src/lib/api.ts` | Demo data layer: login, people, queue and recording the call, cases with their problems and diagnosis, appointments and the call room, working hours, referrals, treatment plans, the chart records derived from them, files, payments, price list, clinic details, activity list, messages, notices, access rules |
+| `src/lib/core.ts` | The clinic's rules, run by the server and by the browser-only demo alike: login, people, queue and recording the call, cases with their problems and diagnosis, appointments and the call room, working hours, referrals, treatment plans, the chart records derived from them, files, payments, price list, clinic details, activity list, messages, notices, access rules |
+| `src/lib/api.ts` | What the pages call: each action goes to the server when there is one, or runs in the browser in the demo |
+| `src/lib/actions.ts` | The list of functions that may be called from outside |
+| `src/lib/remote.ts` | How a page reaches the server: actions, the five-second check for changes, files in pieces |
+| `src/app/api/*` | The server's five addresses: `mode` (what kind of deployment this is), `rpc` (actions), `pulse` (has anything changed), `upload` and `file` |
+| `src/server/rpc.ts` | Runs an action as the signed-in person and saves its changes; the limits on login codes |
+| `src/server/session.ts`, `sms.ts` | The session cookie; sending login codes through sms.ir |
+| `src/server/store*.ts` | Where the server keeps things: PostgreSQL, or a folder for local work and the tests |
 | `src/lib/treatments.ts` | Built-in treatments a plan can contain and how each is drawn on the chart |
-| `src/lib/files.ts` | Uploaded file contents (IndexedDB) |
+| `src/lib/files.ts` | Uploaded file contents in the browser-only demo (IndexedDB) |
 | `src/lib/case-meta.ts` | Fixed lists and limits: problem types, call types, file kinds, visit length, lateness allowance, booking horizon, size limit, the locked-panel notice |
 | `src/lib/format.ts` | Persian digits, Jalali dates on the clinic's clock, age from year of birth, toman, mobile validation |
 | `src/app/*` | Pages: login, onboarding, welcome, the call room (`call`), the web app manifest |
@@ -263,5 +366,5 @@ In the repository settings, set **Pages → Build and deployment → Source** to
 | `src/components/consultant/*` | Patient file used by account manager and admin, case form, problems editor, doctors picker, booking form |
 | `src/components/records.tsx` | Case (with its problems and diagnosis), file and payment lists shared by all roles |
 | `src/components/Shell.tsx`, `SessionProvider.tsx` | Signed-in frame with the menu and the notice bell; session and role routing |
-| `tests/e2e/*` | End-to-end flows and their runner |
+| `tests/e2e/*` | End-to-end flows, their runner (`run.js`), starting the app (`app.js`) and reaching its data (`data.js`) |
 | `src/components/ui.tsx`, `Segmented.tsx` | Shared interface pieces |

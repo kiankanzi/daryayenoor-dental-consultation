@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useState, type CSSProperties } from "react";
 import { CalendarClock } from "lucide-react";
 import { AppointmentList, useNow } from "@/components/appointments";
 import { EmptyState, PageHeader } from "@/components/ui";
+import { useLive } from "@/components/chat/useUnread";
 import { appointmentPhase, listCases, listDoctorAppointments, listDoctorPatients, upcoming, type Appointment, type Case, type User } from "@/lib/api";
 
 export default function DoctorAppointmentsPage() {
@@ -17,9 +18,8 @@ export default function DoctorAppointmentsPage() {
     setPatients(p);
     setAppointments(a);
   }, []);
-  useEffect(() => {
-    load();
-  }, [load]);
+  // a booking, a move or a cancellation made on another device shows up by itself
+  useLive(load);
 
   const now = useNow();
   if (appointments === null) return <PageHeader title="نوبت‌ها" />;

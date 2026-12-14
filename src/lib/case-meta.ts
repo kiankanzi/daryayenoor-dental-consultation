@@ -30,6 +30,12 @@ export const FILE_KIND_LABEL = Object.fromEntries(FILE_KINDS) as Record<FileKind
 export const PAYMENT_METHODS = ["کارت به کارت", "کارت‌خوان", "نقدی"];
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+/** How much one patient may keep in files they sent themselves. */
+export const PATIENT_FILES_BYTES = 100 * 1024 * 1024;
+/** The longest first or last name. */
+export const MAX_NAME_LENGTH = 40;
+/** Files travel to and from the server in pieces small enough for any hosting limit on the size of one request. */
+export const CHUNK_BYTES = 2 * 1024 * 1024;
 /** Length of one visit. */
 export const SLOT_MINUTES = 15;
 /** How long after the start time a call can still be joined. */

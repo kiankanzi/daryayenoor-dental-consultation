@@ -144,7 +144,8 @@ export const AREAS = [
 ] as const;
 export type AreaId = (typeof AREAS)[number]["id"];
 export const AREA_LABEL = Object.fromEntries(AREAS.map((a) => [a.id, a.label])) as Record<AreaId, string>;
-export const isArea = (id: string): id is AreaId => id in AREA_LABEL;
+// (own names only: "constructor" and the like are not areas)
+export const isArea = (id: unknown): id is AreaId => typeof id === "string" && Object.hasOwn(AREA_LABEL, id);
 
 const IN_AREA: Record<AreaId, (t: Tooth) => boolean> = {
   all: () => true,

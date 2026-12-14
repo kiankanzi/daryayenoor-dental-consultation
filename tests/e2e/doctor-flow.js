@@ -5,11 +5,12 @@
 const { chromium } = require('playwright');
 const out = process.argv[2];
 const B = process.env.BASE_URL || 'http://localhost:4173';
-const KEY = 'daryayenoor-demo-v3';
+const data = require('./data');
 const P = '09125014873', C = '09351962084', D1 = '09126408137', D2 = '09382751946', D3 = '09123596702', ADMIN = '09124873561';
 (async () => {
   const browser = await chromium.launch();
   for (const [name, vp] of [['desktop', { width: 1280, height: 860 }], ['mobile', { width: 390, height: 800 }]]) {
+    await data.fresh(B);
     const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
     const errors = [];
@@ -97,7 +98,7 @@ const P = '09125014873', C = '09351962084', D1 = '09126408137', D2 = '0938275194
     await page.click('button[aria-label="فرستادن پیام"]');
     await page.waitForSelector('section[data-thread] li:has-text("سلام، دندان عقب سمت راستم درد می‌کند.")');
     await shot('06-chat-while-waiting', 600);
-    await nav('account'); await page.waitForSelector('text=پزشک دلخواه');
+    await nav('account'); await page.waitForSelector('dl >> text=دکتر رزا رضایی');
     check('profile shows year of birth and the preferred doctor', await page.locator('dl >> text=۱۳۷۲').count() === 1 && await page.locator('dl >> text=دکتر رزا رضایی').count() === 1 && await page.locator('text=کد ملی').count() === 0);
     await page.goto(B + '/doctor/'); await page.waitForURL(/\/home/);
     say('patient blocked from doctor area: ok');
@@ -344,7 +345,7 @@ const P = '09125014873', C = '09351962084', D1 = '09126408137', D2 = '0938275194
     await logout();
 
     // the appointment time passes; the main doctor records the call and completes a treatment
-    await page.evaluate((k) => { const db = JSON.parse(localStorage.getItem(k)); const at = new Date(Date.now() - 3600e3).toISOString(); db.appointments[0].start = at; db.appointments[0].joined = { patient: at, doctor: at }; localStorage.setItem(k, JSON.stringify(db)); }, KEY);
+    await data.patch(page, 'const at = new Date(Date.now() - 3600e3).toISOString(); d.appointments[0].start = at; d.appointments[0].joined = { patient: at, doctor: at };');
     await login(D2);
     await page.waitForURL(/\/doctor/);
     await page.waitForSelector('text=در انتظار ثبت نتیجه');

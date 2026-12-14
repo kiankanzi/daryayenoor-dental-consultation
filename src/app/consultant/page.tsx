@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { Heart, Inbox, MessageCircle, Phone } from "lucide-react";
 import { EmptyState, PageHeader } from "@/components/ui";
-import { ApiError, CONSULTANT_PROMISE_MINUTES, claimPatient, displayName, listDoctors, listQueue, type Queued, type User } from "@/lib/api";
+import { ApiError, CONSULTANT_PROMISE_MINUTES, DATA_CHANGED, claimPatient, displayName, listDoctors, listQueue, type Queued, type User } from "@/lib/api";
 import { ageFromBirthYear, formatMobile, toFa } from "@/lib/format";
 
 const LIMIT = CONSULTANT_PROMISE_MINUTES * 60;
@@ -25,10 +25,12 @@ export default function QueuePage() {
     const refresh = setInterval(load, 5000);
     const tick = setInterval(() => setNow(Date.now()), 1000);
     window.addEventListener("storage", load);
+    window.addEventListener(DATA_CHANGED, load);
     return () => {
       clearInterval(refresh);
       clearInterval(tick);
       window.removeEventListener("storage", load);
+      window.removeEventListener(DATA_CHANGED, load);
     };
   }, [load]);
 

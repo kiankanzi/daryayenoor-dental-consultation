@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { CalendarClock, Forward, UsersRound } from "lucide-react";
 import { AppointmentList, useNow } from "@/components/appointments";
 import Invitations from "@/components/doctor/Invitations";
 import { useSession } from "@/components/SessionProvider";
 import { EmptyState } from "@/components/ui";
+import { useLive } from "@/components/chat/useUnread";
 import { appointmentPhase, displayName, listCases, listDoctorAppointments, listDoctorPatients, listInvitations, referralStatus, upcoming, type Appointment, type Case, type Invitation, type User } from "@/lib/api";
 import { toFa } from "@/lib/format";
 
@@ -24,9 +25,8 @@ export default function DoctorHomePage() {
     setInvitations(i);
     setAppointments(a);
   }, []);
-  useEffect(() => {
-    load();
-  }, [load]);
+  // a booking, a move or a cancellation made on another device shows up by itself
+  useLive(load);
 
   const now = useNow();
   if (!user || appointments === null) return null;

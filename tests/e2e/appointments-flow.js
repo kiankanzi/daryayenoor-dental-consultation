@@ -4,10 +4,11 @@ const { chromium } = require('playwright');
 const out = process.argv[2];
 const B = process.env.BASE_URL || 'http://localhost:4173';
 const P = '09125014873', P2 = '09363829150', C = '09351962084', D1 = '09126408137', D2 = '09382751946';
-const KEY = 'daryayenoor-demo-v3';
+const data = require('./data');
 (async () => {
   const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   for (const [name, vp] of [['desktop', { width: 1280, height: 860 }], ['mobile', { width: 390, height: 800 }]]) {
+    await data.fresh(B);
     const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, permissions: ['camera', 'microphone'] });
     const page = await ctx.newPage();
     const errors = [];
@@ -29,7 +30,7 @@ const KEY = 'daryayenoor-demo-v3';
     const logout = async () => { await page.click(name === 'desktop' ? 'aside button:has-text("خروج")' : 'header button[aria-label="خروج"]'); await page.waitForURL(/\/login/); };
     const say = (...a) => console.log(name, ...a);
     const ok = (label, cond) => { say(cond ? 'ok  ' : 'FAIL', label); if (!cond) errors.push('CHECK ' + label); };
-    const db = (fn, arg) => page.evaluate(([k, f, a]) => { const d = JSON.parse(localStorage.getItem(k)); const r = new Function('d', 'a', f)(d, a); localStorage.setItem(k, JSON.stringify(d)); return r; }, [KEY, fn, arg]);
+    const db = (fn, arg) => data.patch(page, fn, arg);
     const hasNews = () => page.waitForSelector('[data-bell]:visible [data-bell-count]', { timeout: 8000 }).then(() => true, () => false);
     const bellCount = async () => { const el = page.locator('[data-bell]:visible [data-bell-count]'); return (await el.count()) ? (await el.first().textContent()).trim() : '0'; };
     const onboard = async (mobile, year) => {
@@ -145,7 +146,20 @@ const KEY = 'daryayenoor-demo-v3';
     await logout();
 
     /* ---- the doctor: told that the patient entered; joins when the room is open; records the outcome ---- */
+    const early = await db('return !!(d.appointments[0].joined && d.appointments[0].joined.patient);');
+    ok('a look at the room before it opens counts as entering only in the browser demo', early === !data.SERVER);
     await db('d.appointments[0].start = new Date(Date.now() + 2 * 60000).toISOString();');
+    if (data.SERVER) {
+      // with a server that look is not recorded and nobody is told: the patient comes in now that the room is open
+      const callId = await db('return d.appointments[0].id;');
+      await login(P);
+      await page.goto(B + '/call/?id=' + callId);
+      await page.click('button:has-text("ورود به تماس")');
+      await page.waitForSelector('button:has-text("پایان تماس")');
+      await page.click('button:has-text("پایان تماس")');
+      await page.waitForURL(/\/cases\//);
+      await logout();
+    }
     await login(D2);
     await page.waitForSelector('li[data-phase="open"]');
     await page.click('[data-bell]:visible');
@@ -246,8 +260,8 @@ const KEY = 'daryayenoor-demo-v3';
     await shot('15-referral-answered', 500, true);
 
     /* ---- the session ends elsewhere: the page goes back to login instead of showing empty screens ---- */
-    await page.evaluate((k) => { const d = JSON.parse(localStorage.getItem(k)); d.sessionUserId = null; localStorage.setItem(k, JSON.stringify(d)); window.dispatchEvent(new Event('storage')); }, KEY);
-    await page.waitForURL(/\/login/);
+    await data.endSessionElsewhere(page, B);
+    await page.waitForURL(/\/login/, { timeout: 20000 });
     ok('session ended elsewhere returns to login', true);
 
     /* ---- phone: the tooth sheet stays on screen even with the legend open ---- */
@@ -276,7 +290,8 @@ const KEY = 'daryayenoor-demo-v3';
     await page.waitForSelector('[data-contact-gate]', { state: 'detached' });
     await logout();
     await login(P2);
-    await nav('chart'); await page.waitForSelector('.tooth');
+    // the home page has a chart too: wait for the chart page itself
+    await nav('chart'); await page.waitForURL(/\/chart\//); await page.waitForSelector('[data-chart-panel] .tooth');
     ok('child chart opens on mixed dentition', await page.locator('[aria-label="نوع دندان‌ها"] button[aria-pressed=true]').textContent() === 'مخلوط');
     ok('nine-year-old has 24 teeth: no second molars yet', await page.locator('.tooth').count() === 24);
     const labels = await page.locator('.tooth').evaluateAll(els => els.map(e => e.getAttribute('aria-label')));

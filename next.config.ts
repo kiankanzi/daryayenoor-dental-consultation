@@ -1,11 +1,11 @@
 import type { NextConfig } from "next";
 
-// The demo is a static export so it can be hosted on GitHub Pages.
-// NEXT_PUBLIC_BASE_PATH is set by the Pages workflow to "/<repository-name>".
+// The pages and the server (src/app/api) are one Next.js app. Addresses end in "/", the pages'
+// requests to the server included.
+// NEXT_PUBLIC_BASE_PATH serves the app under a sub-path ("/clinic") when it is not at a site's root.
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 const nextConfig: NextConfig = {
-  output: "export",
   trailingSlash: true,
   basePath,
   images: { unoptimized: true },

@@ -173,7 +173,7 @@ export default function LoginPage() {
                       {toFa(demoCode)}
                     </button>
                   </p>
-                  <p className="mt-2 text-xs leading-6 text-muted">این نسخهٔ نمایشی پیامک واقعی نمی‌فرستد؛ در نسخهٔ اصلی این کد فقط به تلفن شما پیامک می‌شود.</p>
+                  <p className="mt-2 text-xs leading-6 text-muted">در حالت آزمایشی پیامک واقعی فرستاده نمی‌شود؛ پس از اتصال سرویس پیامک، این کد فقط به تلفن شما پیامک می‌شود.</p>
                 </div>
               )}
 
@@ -245,11 +245,11 @@ export default function LoginPage() {
 const ROLE_LABEL: Record<Role, string> = { admin: "مدیر", consultant: "اکانت منیجر", doctor: "پزشک", patient: "بیمار" };
 const ROLE_ORDER: Role[] = ["patient", "consultant", "doctor", "admin"];
 
-/** Demo only: the clinic's people and their placeholder numbers, to try each panel. */
+/** While login codes are shown on the screen: the clinic's people and their placeholder numbers, to try each panel. */
 function DemoAccounts({ onPick }: { onPick: (mobile: string) => void }) {
   const [accounts, setAccounts] = useState<Awaited<ReturnType<typeof listDemoAccounts>>>([]);
   useEffect(() => {
-    listDemoAccounts().then(setAccounts);
+    listDemoAccounts().then(setAccounts, () => {});
   }, []);
   if (accounts.length === 0) return null;
   const sorted = [...accounts].sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role));

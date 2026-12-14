@@ -7,7 +7,7 @@ import ActivityList from "@/components/admin/ActivityList";
 import { AppointmentList } from "@/components/appointments";
 import { useSession } from "@/components/SessionProvider";
 import { EmptyState } from "@/components/ui";
-import { ApiError, CONSULTANT_PROMISE_MINUTES, assignConsultant, displayName, getOverview, listActivity, listUsers, type Activity, type Overview, type User } from "@/lib/api";
+import { ApiError, CONSULTANT_PROMISE_MINUTES, DATA_CHANGED, assignConsultant, displayName, getOverview, listActivity, listUsers, type Activity, type Overview, type User } from "@/lib/api";
 import { ageFromBirthYear, formatMobile, formatToman, toFa } from "@/lib/format";
 
 const LIMIT = CONSULTANT_PROMISE_MINUTES * 60;
@@ -32,10 +32,12 @@ export default function AdminHomePage() {
     // the queue is kept fresh, so a patient a consultant has just accepted is not handed to someone else
     const refresh = setInterval(() => document.visibilityState === "visible" && load(), 8000);
     window.addEventListener("storage", load);
+    window.addEventListener(DATA_CHANGED, load);
     return () => {
       clearInterval(tick);
       clearInterval(refresh);
       window.removeEventListener("storage", load);
+      window.removeEventListener(DATA_CHANGED, load);
     };
   }, [load]);
 

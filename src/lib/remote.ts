@@ -1,0 +1,182 @@
+import { CHUNK_BYTES } from "./case-meta";
+import { ApiError } from "./core";
+
+// How a page reaches the clinic's server.
+//
+// Each call goes to /api/rpc as { fn, args } and comes back as { result } or { error }. The server
+// knows who is asking from the session cookie; nothing here says who the caller is.
+//
+// Screens ask again every few seconds to stay current. So that this does not become a request per
+// screen per tick, answers to questions (get…, list…, count…) are remembered for as long as the
+// clinic's data has not changed: one small "pulse" request tells the page the data's version, and a
+// question is only sent again once that version has moved or the answer has grown old.
+
+const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+const OFFLINE = "ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.";
+
+export interface Mode {
+  /** true: the clinic's server keeps the data. false: browser-only demo, each browser has its own. */
+  server: boolean;
+  /** login codes are shown on the screen instead of being sent by SMS */
+  codeOnScreen: boolean;
+  /** some of the server's SMS settings are filled in and some are missing */
+  smsIncomplete: boolean;
+}
+
+let modePromise: Promise<Mode> | null = null;
+
+/**
+ * Whether this deployment has a server behind it. Only a clear answer counts: if the question
+ * cannot be asked, the call fails instead of quietly keeping someone's data in their own browser.
+ */
+export function getMode(): Promise<Mode> {
+  if (typeof window === "undefined") return Promise.resolve({ server: false, codeOnScreen: true, smsIncomplete: false });
+  modePromise ??= fetch(`${BASE}/api/mode/`, { cache: "no-store" })
+    .then(async (res) => {
+      const body = res.ok ? ((await res.json().catch(() => null)) as Partial<Mode> | null) : null;
+      if (!body || typeof body.server !== "boolean") throw new ApiError(OFFLINE);
+      return { server: body.server, codeOnScreen: body.codeOnScreen !== false, smsIncomplete: body.smsIncomplete === true };
+    })
+    .catch((e) => {
+      modePromise = null;
+      throw e instanceof ApiError ? e : new ApiError(OFFLINE);
+    });
+  return modePromise;
+}
+
+/* ---- what is known of the server's data ---- */
+
+/** Fired in this window when the clinic's data, or who is signed in, has changed on the server. */
+export const DATA_CHANGED = "clinic-data-changed";
+const PULSE_SECONDS = 5;
+const ANSWER_MAX_AGE = 30_000;
+
+let version = -1;
+let who: string | null | undefined;
+const answers = new Map<string, { version: number; at: number; value: Promise<unknown> }>();
+let pulseStarted = false;
+
+/** Take in what a reply says about the data's version. Only the pulse may move it backwards. */
+function learn(v: unknown, pulse?: { user: string | null }) {
+  let changed = false;
+  if (typeof v === "number" && (pulse ? v !== version : v > version)) {
+    version = v;
+    changed = true;
+  }
+  if (pulse && pulse.user !== who) {
+    // someone else is signed in now (or nobody): nothing remembered is theirs
+    if (who !== undefined) answers.clear();
+    changed = who !== undefined || changed;
+    who = pulse.user;
+  }
+  return changed;
+}
+
+function startPulse() {
+  if (pulseStarted || typeof window === "undefined") return;
+  pulseStarted = true;
+  const beat = () => {
+    if (document.visibilityState !== "visible") return;
+    fetch(`${BASE}/api/pulse/`, { cache: "no-store", credentials: "same-origin" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: { v?: number; u?: string | null } | null) => {
+        if (body && learn(body.v, { user: body.u ?? null })) window.dispatchEvent(new Event(DATA_CHANGED));
+      })
+      .catch(() => {});
+  };
+  window.setInterval(beat, PULSE_SECONDS * 1000);
+  document.addEventListener("visibilitychange", beat);
+}
+
+const isQuestion = (fn: string) => /^(get|list|count)/.test(fn);
+
+async function post(fn: string, args: unknown[]): Promise<unknown> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/api/rpc/`, { method: "POST", headers: { "content-type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ fn, args }) });
+  } catch {
+    throw new ApiError(OFFLINE);
+  }
+  const body = (await res.json().catch(() => null)) as { result?: unknown; error?: string; v?: number } | null;
+  if (!body) throw new ApiError(OFFLINE);
+  learn(body.v);
+  if (!res.ok || body.error) throw new ApiError(body.error ?? OFFLINE);
+  return body.result;
+}
+
+/** Ask the server to run one of the clinic's functions as the signed-in person. */
+export async function call<R>(fn: string, args: unknown[]): Promise<R> {
+  startPulse();
+  // an argument left out at the end is simply not sent
+  while (args.length && args[args.length - 1] === undefined) args = args.slice(0, -1);
+  if (!isQuestion(fn)) {
+    // something is being changed: whatever was remembered may no longer be true
+    answers.clear();
+    try {
+      return (await post(fn, args)) as R;
+    } finally {
+      answers.clear();
+    }
+  }
+  const key = `${fn}:${JSON.stringify(args)}`;
+  const known = answers.get(key);
+  if (known && known.version === version && Date.now() - known.at < ANSWER_MAX_AGE) return structuredClone(await known.value) as R;
+  const asked = { version, at: Date.now(), value: post(fn, args) };
+  answers.set(key, asked);
+  try {
+    const value = await asked.value;
+    // the answer belongs to the version the server had when it gave it
+    asked.version = version;
+    return structuredClone(value) as R;
+  } catch (e) {
+    if (answers.get(key) === asked) answers.delete(key);
+    throw e;
+  }
+}
+
+/* ---- files ---- */
+
+
+/** Send a file's contents to the server; the answer names the upload so a call can refer to it. */
+export async function upload(file: File): Promise<{ $upload: string }> {
+  const id = crypto.randomUUID();
+  const parts = Math.max(1, Math.ceil(file.size / CHUNK_BYTES));
+  for (let part = 0; part < parts; part++) {
+    const query = new URLSearchParams({ id, part: String(part), parts: String(parts), name: file.name, type: file.type });
+    let res: Response;
+    try {
+      res = await fetch(`${BASE}/api/upload/?${query}`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/octet-stream" }, body: file.slice(part * CHUNK_BYTES, (part + 1) * CHUNK_BYTES) });
+    } catch {
+      throw new ApiError(OFFLINE);
+    }
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      throw new ApiError(body?.error ?? "بارگذاری فایل انجام نشد. دوباره تلاش کنید.");
+    }
+  }
+  return { $upload: id };
+}
+
+/** Fetch a stored file's contents, piece by piece. */
+export async function download(fileId: string): Promise<Blob | null> {
+  const pieces: ArrayBuffer[] = [];
+  let parts = 1;
+  let type = "application/octet-stream";
+  for (let part = 0; part < parts; part++) {
+    let res: Response;
+    try {
+      res = await fetch(`${BASE}/api/file/?${new URLSearchParams({ id: fileId, part: String(part) })}`, { credentials: "same-origin" });
+    } catch {
+      throw new ApiError(OFFLINE);
+    }
+    if (res.status === 404) return null;
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      throw new ApiError(body?.error ?? "دریافت فایل انجام نشد.");
+    }
+    parts = Number(res.headers.get("x-parts")) || 1;
+    type = res.headers.get("x-file-type") ?? type;
+    pieces.push(await res.arrayBuffer());
+  }
+  return new Blob(pieces, { type });
+}

@@ -24,7 +24,7 @@ in page addresses). A case has one **main doctor** («پزشک اصلی»); ever
 | Platform | Responsive web app (phone + desktop), installable to the home screen |
 | Language / locale | Persian, RTL, Jalali (Shamsi) dates, prices in toman |
 | Login | Phone number + one-time code by SMS (sms.ir) |
-| Hosting | Iranian cloud host (e.g. Liara / ArvanCloud); code on GitHub |
+| Hosting | Beta on Vercel with a PostgreSQL database (Next.js for pages and server). The app runs unchanged on any Node.js host with PostgreSQL, so it can move to an Iranian host (e.g. Liara / ArvanCloud) later; code on GitHub |
 | Calls | In-app video and voice calling, plus in-app chat |
 | Payments | No online payment; staff record payments manually, patient sees history |
 | Account manager assignment | New patients enter a queue with a 30-minute countdown; an account manager claims them; admin can reassign |
@@ -226,11 +226,12 @@ apps, languages other than Persian.
 
 ## 11. Build status
 
-The browser demo (see the README) now covers the whole brief except the parts that need a server.
+The app (see the README) is a Next.js app with its own server and a PostgreSQL database. It covers the
+whole brief except calls between two devices, SMS reminders and patient self-service.
 
-| Part of the brief | In the demo |
+| Part of the brief | Status |
 |---|---|
-| Login, onboarding, preferred doctor, 30-minute promise, queue | Built. The code is shown on screen instead of sent by SMS. |
+| Login, onboarding, preferred doctor, 30-minute promise, queue | Built. The code is shown on screen until the sms.ir key is set on the host; then it is sent by SMS (built, not yet tried against the real sms.ir). |
 | Locked panel before the call | Built: greyed-out areas with the notice, chat open, unlocks when the account manager records the call. |
 | Patient home (section 5) | Built: chart (demo animation while locked), account manager, next appointment with join button, plans, documents, messages, payments, history, notices. |
 | Tooth chart (section 6) | Built: both views, permanent, primary and mixed dentition, states, areas, layers, who recorded what and when, a timeline slider and a dated list. Display only. |
@@ -238,14 +239,15 @@ The browser demo (see the README) now covers the whole brief except the parts th
 | Staff screens (section 8) | Built for account manager, doctor and admin. |
 | Appointments (section 10) | Built: 15-minute visits, 10-minute lateness allowance, missed state, cancel and move by patient, doctor and account manager, with notices to the others. |
 | Referrals | Built: plain text and a plain-text reply; the colleague gets access at once. |
-| Calls | The call room, its opening window and the entry record are built. Sound and picture between two people, and the 7-day recording, need the server. |
-| SMS | Not connected. Notices are in-app only. |
-| Data | Kept in each browser. One shared database needs the server. |
+| Calls | The call room, its opening window and the entry record are built. Sound and picture between two people, and the 7-day recording, need a media service and are still ahead. |
+| SMS | Login codes: built, waiting for the key. Reminders: not built; notices are in-app only. |
+| Data | One shared PostgreSQL database once it is connected on the host: every person on their own device, changes seen within seconds, sessions, access checked on the server. Stored as one document for the beta; to be split into tables before real volume. |
 
 ## 12. Still needed later
 
 1. A larger or vector (SVG) version of the logo — the supplied file is 80×60 px and will
    look soft at large sizes.
 2. The clinic's medical licence number, address and phone for the login screen.
-3. An Iranian hosting account, needed only when the beta is deployed.
-4. A production sms.ir key and approved OTP template before real patients use it.
+3. A PostgreSQL database connected to the Vercel project (Storage → Neon). Later, if the site must be reachable from Iran without a VPN, an Iranian hosting account.
+4. A production sms.ir key and approved OTP template before real patients use it, set on the host together with the owner's mobile number. Turning SMS on erases everything entered while testing and starts the clinic empty, with the owner as its admin (README, "Deploying").
+5. A media service for the calls (sound, picture and recording).

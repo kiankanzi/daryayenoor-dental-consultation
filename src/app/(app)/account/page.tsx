@@ -6,12 +6,14 @@ import { LogOut, Wallet } from "lucide-react";
 import { useSession } from "@/components/SessionProvider";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { PaymentList } from "@/components/records";
+import { useMode } from "@/components/useMode";
 import { displayName, getPerson, listPayments, logout, resetDemo, type Payment, type User } from "@/lib/api";
 import { ageFromBirthYear, formatJalali, formatMobile, toFa } from "@/lib/format";
 
 export default function AccountPage() {
   const { user, setUser } = useSession();
   const router = useRouter();
+  const mode = useMode();
   const [payments, setPayments] = useState<Payment[]>([]);
   const [preferred, setPreferred] = useState<User | null>(null);
   useEffect(() => {
@@ -52,7 +54,7 @@ export default function AccountPage() {
         <dl className="mt-7 grid gap-x-8 gap-y-5 border-t border-line pt-6 sm:grid-cols-2">
           <Row label="سال تولد" value={user.birthYear ? `${toFa(user.birthYear)}${age !== null ? ` (${toFa(age)} ساله)` : ""}` : "ثبت نشده"} />
           <Row label="جنسیت" value={user.gender === "female" ? "زن" : "مرد"} />
-          <Row label="پزشک دلخواه" value={preferred ? displayName(preferred) : "انتخاب نشده"} />
+          <Row label="پزشک دلخواه" value={preferred ? displayName(preferred) : user.preferredDoctorId ? "…" : "انتخاب نشده"} />
           <Row label="تاریخ عضویت" value={formatJalali(user.createdAt)} />
         </dl>
       </section>
@@ -73,9 +75,12 @@ export default function AccountPage() {
           <LogOut size={18} className="-scale-x-100" />
           خروج از حساب
         </button>
-        <button type="button" onClick={reset} className="text-sm font-semibold text-muted underline underline-offset-4 hover:text-danger">
-          پاک کردن اطلاعات آزمایشی این مرورگر
-        </button>
+        {/* only in the browser-only demo, where the data is this browser's own */}
+        {mode && !mode.server && (
+          <button type="button" onClick={reset} className="text-sm font-semibold text-muted underline underline-offset-4 hover:text-danger">
+            پاک کردن اطلاعات آزمایشی این مرورگر
+          </button>
+        )}
       </section>
     </>
   );
