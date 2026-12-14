@@ -4,6 +4,12 @@ Vercel is where we test. When the product is ready, it moves to a host of its ow
 that host needs. It changes as the product changes: any change that affects hosting updates this file
 in the same commit.
 
+> **Decided (December 2026): the launch host runs PHP and MySQL only, not Node.js.** The server part
+> will be rebuilt in PHP with MySQL. Next.js stays for the pages only, exported as plain files that any
+> host can serve. Until that rebuild, the server described below is the Node.js one we test on Vercel,
+> and the sections about running Node.js on the host no longer apply to the launch. This file will be
+> rewritten for the PHP server as it is built.
+
 ## Where things stand
 
 | | Today (Vercel, for testing) | At launch (the real host) |
@@ -88,9 +94,8 @@ My estimates, to be checked against real use on Vercel:
 
 ## A cPanel host with MySQL
 
-The app runs on it as it is: no rebuild. The same code works with PostgreSQL (Vercel, for testing) and
-with MySQL or MariaDB (cPanel); the switch is the address in `DATABASE_URL`. Every test runs against
-both.
+This section assumed a cPanel plan that runs Node.js. The chosen host does not, so the server is being
+rebuilt in PHP (see the note at the top). The MySQL requirements below still hold.
 
 **What the cPanel plan must include.** Many cPanel plans are for PHP sites only. This one needs:
 

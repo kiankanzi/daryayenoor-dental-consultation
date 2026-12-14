@@ -24,7 +24,7 @@ in page addresses). A case has one **main doctor** («پزشک اصلی»); ever
 | Platform | Responsive web app (phone + desktop), installable to the home screen |
 | Language / locale | Persian, RTL, Jalali (Shamsi) dates, prices in toman |
 | Login | Phone number + one-time code by SMS (sms.ir) |
-| Hosting | Beta on Vercel with a PostgreSQL database (Next.js for pages and server). The app runs unchanged on any Node.js host with PostgreSQL, MySQL or MariaDB (cPanel hosts with Node.js included), so it can move to an Iranian host for the launch; see [HOSTING.md](HOSTING.md). Code on GitHub |
+| Hosting | Beta on Vercel with a PostgreSQL database (Next.js for pages and server). The launch host supports PHP and MySQL only, so the server will be rebuilt in PHP with MySQL and Next.js kept for the pages, exported as plain files; see [HOSTING.md](HOSTING.md). Code on GitHub |
 | Calls | In-app video and voice calling, plus in-app chat |
 | Payments | No online payment; staff record payments manually, patient sees history |
 | Account manager assignment | New patients enter a queue with a 30-minute countdown; an account manager claims them; admin can reassign |
