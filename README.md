@@ -239,6 +239,9 @@ another host, put the app behind a proxy that sets `x-forwarded-for` itself.
 The app does not depend on Vercel. Any host that runs Node.js with a PostgreSQL database works the same
 way: `npm run build`, `npm start`, and the variables above.
 
+Vercel is for testing. What the host for the final launch needs, and the questions to ask a provider,
+are in [docs/HOSTING.md](docs/HOSTING.md).
+
 ## How the server works
 
 - **Actions.** Every action of a page is one request to `/api/rpc` naming a function of

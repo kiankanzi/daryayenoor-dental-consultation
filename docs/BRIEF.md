@@ -248,6 +248,6 @@ whole brief except calls between two devices, SMS reminders and patient self-ser
 1. A larger or vector (SVG) version of the logo — the supplied file is 80×60 px and will
    look soft at large sizes.
 2. The clinic's medical licence number, address and phone for the login screen.
-3. A PostgreSQL database connected to the Vercel project (Storage → Neon). Later, if the site must be reachable from Iran without a VPN, an Iranian hosting account.
+3. A PostgreSQL database connected to the Vercel project (Storage → Neon). For the final launch, an Iranian hosting account; what it needs is in [HOSTING.md](HOSTING.md).
 4. A production sms.ir key and approved OTP template before real patients use it, set on the host together with the owner's mobile number. Turning SMS on erases everything entered while testing and starts the clinic empty, with the owner as its admin (README, "Deploying").
 5. A media service for the calls (sound, picture and recording).
