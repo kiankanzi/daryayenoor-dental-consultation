@@ -10,6 +10,10 @@ import { ApiError } from "./core";
 // screen per tick, answers to questions (get…, list…, count…) are remembered for as long as the
 // clinic's data has not changed: one small "pulse" request tells the page the data's version, and a
 // question is only sent again once that version has moved or the answer has grown old.
+//
+// A page that nobody touches asks less and less often, and after an hour stops asking until someone
+// uses it again. Hosts count every request (Vercel's free plan pauses the whole account past a
+// million a month), and a database that is asked every few seconds never gets to sleep.
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const OFFLINE = "ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.";
@@ -48,8 +52,32 @@ export function getMode(): Promise<Mode> {
 
 /** Fired in this window when the clinic's data, or who is signed in, has changed on the server. */
 export const DATA_CHANGED = "clinic-data-changed";
-const PULSE_SECONDS = 5;
-const ANSWER_MAX_AGE = 30_000;
+const MINUTE = 60_000;
+
+let lastUse = Date.now();
+/** Screens that must stay current while nobody touches them: the call room, while someone waits in it. */
+let awake = 0;
+const hidden = () => typeof document !== "undefined" && document.visibilityState !== "visible";
+const idleFor = () => (awake > 0 ? 0 : Date.now() - lastUse);
+
+/** How often to ask whether anything changed; null: not until someone uses the page again. */
+function pulseEvery(): number | null {
+  const idle = idleFor();
+  if (idle < 2 * MINUTE) return 5_000;
+  if (idle < 10 * MINUTE) return 15_000;
+  if (idle < 60 * MINUTE) return MINUTE;
+  return null;
+}
+
+/** How long a remembered answer is trusted while the data's version has not moved. */
+function answerMaxAge(): number {
+  if (hidden()) return Infinity;
+  const idle = idleFor();
+  if (idle < 2 * MINUTE) return 30_000;
+  if (idle < 10 * MINUTE) return MINUTE;
+  if (idle < 60 * MINUTE) return 5 * MINUTE;
+  return Infinity;
+}
 
 let version = -1;
 let who: string | null | undefined;
@@ -72,20 +100,65 @@ function learn(v: unknown, pulse?: { user: string | null }) {
   return changed;
 }
 
+let lastBeat = 0;
+let nextBeat: number | undefined;
+
+function beat() {
+  window.clearTimeout(nextBeat);
+  if (hidden()) return;
+  lastBeat = Date.now();
+  fetch(`${BASE}/api/pulse/`, { cache: "no-store", credentials: "same-origin" })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((body: { v?: number; u?: string | null } | null) => {
+      if (body && learn(body.v, { user: body.u ?? null })) window.dispatchEvent(new Event(DATA_CHANGED));
+    })
+    .catch(() => {});
+  schedule();
+}
+
+function schedule() {
+  window.clearTimeout(nextBeat);
+  const every = pulseEvery();
+  if (every === null || hidden()) return;
+  nextBeat = window.setTimeout(beat, Math.max(0, lastBeat + every - Date.now()));
+}
+
+/** Someone touched the page (`back`: or brought it back to the front after it was hidden). */
+function used(back = false) {
+  const wasIdle = idleFor();
+  lastUse = Date.now();
+  if (wasIdle < 2 * MINUTE && !back) return;
+  // a page that had slowed down, or was hidden, catches up at once: with what changed, and with
+  // what the passing time changed
+  if (Date.now() - lastBeat > 5_000) beat();
+  else schedule();
+  window.dispatchEvent(new Event(DATA_CHANGED));
+}
+
 function startPulse() {
   if (pulseStarted || typeof window === "undefined") return;
   pulseStarted = true;
-  const beat = () => {
-    if (document.visibilityState !== "visible") return;
-    fetch(`${BASE}/api/pulse/`, { cache: "no-store", credentials: "same-origin" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((body: { v?: number; u?: string | null } | null) => {
-        if (body && learn(body.v, { user: body.u ?? null })) window.dispatchEvent(new Event(DATA_CHANGED));
-      })
-      .catch(() => {});
+  const touched = () => used();
+  for (const kind of ["pointerdown", "pointermove", "keydown", "touchstart", "wheel", "scroll"]) document.addEventListener(kind, touched, { capture: true, passive: true });
+  window.addEventListener("focus", touched);
+  document.addEventListener("visibilitychange", () => (hidden() ? window.clearTimeout(nextBeat) : used(true)));
+  // the page's own first questions have just told it the version
+  lastBeat = Date.now();
+  schedule();
+}
+
+/**
+ * Keep this page asking every few seconds even while nobody touches it, until the returned function
+ * is called. For screens where someone waits without touching anything: the call room.
+ */
+export function stayAwake(): () => void {
+  awake++;
+  if (pulseStarted && Date.now() - lastBeat > 5_000) beat();
+  else if (pulseStarted) schedule();
+  return () => {
+    awake--;
+    if (awake === 0) lastUse = Date.now();
   };
-  window.setInterval(beat, PULSE_SECONDS * 1000);
-  document.addEventListener("visibilitychange", beat);
 }
 
 const isQuestion = (fn: string) => /^(get|list|count)/.test(fn);
@@ -120,7 +193,7 @@ export async function call<R>(fn: string, args: unknown[]): Promise<R> {
   }
   const key = `${fn}:${JSON.stringify(args)}`;
   const known = answers.get(key);
-  if (known && known.version === version && Date.now() - known.at < ANSWER_MAX_AGE) return structuredClone(await known.value) as R;
+  if (known && known.version === version && Date.now() - known.at < answerMaxAge()) return structuredClone(await known.value) as R;
   const asked = { version, at: Date.now(), value: post(fn, args) };
   answers.set(key, asked);
   try {

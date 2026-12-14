@@ -203,6 +203,14 @@ Three things are set in the Vercel project, none of them in this repository:
 2. **Trying it out.** Login codes are shown on the screen, the sample accounts are listed on the login
    page, and the admin can wipe everything in *تنظیمات*. **Anyone who has the address can sign in as
    anyone in this mode: enter test data only.**
+
+   **Vercel's and Neon's free plans** are enough for testing, within their limits. Vercel's allows a
+   million requests to the server a month; past that it pauses the whole account until the month is
+   over. Neon's database holds about 1 GB, files included, and allows 100 hours of work a month; it
+   sleeps when nobody has asked anything for five minutes. Pages are built to stay well inside this
+   (see "Staying current" below), but test with small files rather than many 10 MB ones, and watch
+   *Usage* in the Vercel dashboard. Vercel's free plan is also for non-commercial use only: fine for
+   trying the app, not for running the clinic.
 3. **Going live with SMS.** In *Settings → Environment Variables* add the three values marked "needed
    for SMS" below and redeploy.
 
@@ -258,7 +266,10 @@ are in [docs/HOSTING.md](docs/HOSTING.md).
   only if the version is still the one that was read; otherwise the action is run again on the newer
   data, so two people saving at the same moment cannot overwrite each other.
 - **Staying current.** Each open page asks every five seconds whether the version has changed, and only
-  then asks for its data again.
+  then asks for its data again. A page nobody touches asks less often: every 15 seconds after two
+  minutes, once a minute after ten, and not at all after an hour, until someone touches it or brings
+  it back to the front; a hidden page asks nothing. The call room keeps asking every few seconds,
+  because whoever waits in it touches nothing.
 - **Files** are stored in the database in 2 MB pieces (a host limits the size of one request) and are
   only ever sent back as downloads to someone who may read that patient's record. Pictures and PDFs are
   shown by the page itself; everything else is saved to the device.
@@ -301,7 +312,7 @@ E2E_MYSQL_URL=mysql://user:password@localhost:3306/clinic_e2e npm run test:e2e -
 | `admin-flow` | queue, patients, staff, price list, clinic details, activity, deactivation |
 | `messages-flow` | writing before an account manager is assigned, conversations, files, unread counts, who can read which conversation |
 | `appointments-flow` | moving and cancelling, the call room, notices, a missed appointment, closing a case, a referral and its answer, the patient's dashboard, payments and history, the mixed dentition, keyboard use of the chart, a session that ends elsewhere |
-| `server-flow` (server only) | two people on two devices seeing each other's changes without reloading; a 5 MB file going up in pieces and coming back identical; the session cookie and signing out; requests the server must refuse (not signed in, another patient's record, staff actions by a patient, functions that are not on the list, another site, someone else's upload); made-up uploads, oversized requests, a flood of messages; what a doctor and a patient may read in the history; going live with SMS against a stand-in for sms.ir: the test data erased, sessions from test mode ended, the owner's number as the only admin, the limits on codes, and no codes on the screen when the SMS settings go missing |
+| `server-flow` (server only) | two people on two devices seeing each other's changes without reloading; a page left open untouched for two hours slowing down and then going quiet, and the call room staying awake; a 5 MB file going up in pieces and coming back identical; the session cookie and signing out; requests the server must refuse (not signed in, another patient's record, staff actions by a patient, functions that are not on the list, another site, someone else's upload); made-up uploads, oversized requests, a flood of messages; what a doctor and a patient may read in the history; going live with SMS against a stand-in for sms.ir: the test data erased, sessions from test mode ended, the owner's number as the only admin, the limits on codes, and no codes on the screen when the SMS settings go missing |
 
 A flow fails on any refused check and on any browser console error. `npm run typecheck` checks the types.
 

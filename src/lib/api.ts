@@ -11,7 +11,7 @@ import { call, download, getMode, upload } from "./remote";
 // against this browser's own storage in the browser-only demo.
 
 export * from "./core";
-export { DATA_CHANGED, getMode, type Mode } from "./remote";
+export { DATA_CHANGED, getMode, stayAwake, type Mode } from "./remote";
 
 type Action<A extends unknown[], R> = (...args: A) => Promise<R>;
 

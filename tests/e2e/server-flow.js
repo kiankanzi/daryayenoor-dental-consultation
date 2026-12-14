@@ -242,6 +242,45 @@ const piece = (base, cookie, id, part) => fetch(`${base}/api/file/?${new URLSear
   await desk.ctx.close();
   await phone.ctx.close();
 
+  /* ================= a page left open, untouched ================= */
+  // Hosts count requests (Vercel's free plan pauses the account past a million a month), and a
+  // database asked every few seconds never sleeps. The page's clock is run forward to see two hours pass.
+  {
+    const idle = await person(browser, 'idle', { width: 1280, height: 800 });
+    await idle.ctx.clock.install();
+    await idle.login(data.ADMIN);
+    await idle.page.goto(B + '/admin/settings/');
+    await idle.page.waitForSelector('main h1');
+    await idle.page.waitForTimeout(1500);
+    let pulses = 0, asks = 0;
+    idle.page.on('request', (r) => { if (r.url().includes('/api/pulse/')) pulses++; if (r.url().includes('/api/rpc/')) asks++; });
+    const during = async (ms) => { await idle.page.waitForTimeout(200); pulses = 0; asks = 0; await idle.page.clock.runFor(ms); await idle.page.waitForTimeout(500); return { pulses, asks }; };
+    const busy = await during(60_000);
+    ok(`while someone is using it, a page checks every few seconds (${busy.pulses} checks in a minute)`, busy.pulses >= 10);
+    await during(14 * 60_000);
+    const slow = await during(10 * 60_000);
+    ok(`left alone for a quarter of an hour, it checks about once a minute (${slow.pulses} in ten minutes)`, slow.pulses >= 8 && slow.pulses <= 11);
+    await during(40 * 60_000);
+    const asleep = await during(60 * 60_000);
+    ok(`after an hour untouched it sends nothing at all (${asleep.pulses + asleep.asks} requests in the next hour)`, asleep.pulses + asleep.asks === 0);
+    pulses = 0;
+    await idle.page.mouse.click(5, 5);
+    await idle.page.waitForTimeout(800);
+    ok('touching the page wakes it at once', pulses >= 1);
+    const after = await during(60_000);
+    ok(`…and it checks every few seconds again (${after.pulses} in a minute)`, after.pulses >= 10);
+
+    // the call room: someone waiting for the other side touches nothing and must still see them arrive
+    await idle.ctx.addCookies([{ name: 'clinic_session', value: patientJar.cookie.split('=')[1], url: B }]);
+    await idle.page.goto(`${B}/call/?id=${booked.result.id}`);
+    await idle.page.waitForSelector('main');
+    await idle.page.waitForTimeout(1500);
+    await during(80 * 60_000);
+    const waiting = await during(5 * 60_000);
+    ok(`the call room keeps checking however long nobody touches it (${waiting.pulses} checks in five minutes, after 80 untouched)`, waiting.pulses >= 50);
+    await idle.ctx.close();
+  }
+
   /* ================= login codes by SMS ================= */
   // a stand-in for sms.ir that remembers what it was asked to send
   const inbox = [];

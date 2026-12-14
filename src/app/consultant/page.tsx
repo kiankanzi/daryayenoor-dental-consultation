@@ -22,7 +22,7 @@ export default function QueuePage() {
     load();
     listDoctors().then(setDoctors, () => {});
     // new sign-ups arrive while the page is open
-    const refresh = setInterval(load, 5000);
+    const refresh = setInterval(() => document.visibilityState === "visible" && load(), 5000);
     const tick = setInterval(() => setNow(Date.now()), 1000);
     window.addEventListener("storage", load);
     window.addEventListener(DATA_CHANGED, load);

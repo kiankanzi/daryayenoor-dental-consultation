@@ -8,7 +8,7 @@ import { useNow } from "@/components/appointments";
 import { usePolling } from "@/components/chat/useUnread";
 import { useArea, useSession } from "@/components/SessionProvider";
 import { errorText } from "@/components/Toast";
-import { PHASE_LABEL, appointmentPhase, getCall, joinCall, type Appointment } from "@/lib/api";
+import { PHASE_LABEL, appointmentPhase, getCall, joinCall, stayAwake, type Appointment } from "@/lib/api";
 import { CALL_OPENS_MINUTES_BEFORE, LATE_WINDOW_MINUTES, SLOT_MINUTES } from "@/lib/case-meta";
 import { formatDateTime, toFa } from "@/lib/format";
 
@@ -55,6 +55,8 @@ function Room() {
       .catch((e) => setMissing(errorText(e, "این نوبت پیدا نشد.")));
   }, [id]);
   usePolling(load, 3);
+  // someone waiting for the other side touches nothing, and must still see them arrive
+  useEffect(() => stayAwake(), []);
 
   // the camera and microphone are released when the page is left
   useEffect(() => () => stream?.getTracks().forEach((t) => t.stop()), [stream]);
