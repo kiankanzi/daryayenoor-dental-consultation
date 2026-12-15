@@ -718,11 +718,11 @@ export default function ToothChart({ marks, dentition, age, view, picker, still,
         {dentition === "mixed" && !bare && <p className="mt-3 text-center text-xs leading-6 text-muted">در دورهٔ دندانی مخلوط، هر جایگاه دندانی را نشان می‌دهد که برای آن سابقه ثبت شده است؛ اگر سابقه‌ای نباشد، دندان معمول در سن بیمار نمایش داده می‌شود و دندانی که هنوز زمان رویش آن نرسیده، نمایش داده نمی‌شود. برای دیدن همهٔ دندان‌های یک مجموعه، «دائمی» یا «شیری» را انتخاب کنید.</p>}
       </div>
 
-      {/* details: a side panel on wide screens, a sheet that slides up on phones */}
+      {/* details: a side panel on wide screens that stays in view beside the chart, a sheet that slides up on phones */}
       {!bare && (
       <aside
         aria-label="جزئیات دندان"
-        className={`fixed inset-x-0 bottom-[4.25rem] z-30 max-h-[46vh] overflow-y-auto rounded-t-3xl border border-line bg-white p-5 shadow-(--shadow-lift) transition-transform duration-300 ease-(--ease-out) lg:static lg:z-auto lg:max-h-none lg:translate-y-0 lg:rounded-3xl lg:bg-brand-50 lg:shadow-none lg:border-0 ${current ? "translate-y-0" : "translate-y-[calc(100%+5rem)]"}`}
+        className={`fixed inset-x-0 bottom-[4.25rem] z-30 max-h-[46vh] overflow-y-auto rounded-t-3xl border border-line bg-white p-5 shadow-(--shadow-lift) transition-transform duration-300 ease-(--ease-out) lg:sticky lg:top-6 lg:z-auto lg:max-h-none lg:self-start lg:translate-y-0 lg:rounded-3xl lg:bg-brand-50 lg:shadow-none lg:border-0 ${current ? "translate-y-0" : "translate-y-[calc(100%+5rem)]"}`}
       >
         {current ? (
           <>
