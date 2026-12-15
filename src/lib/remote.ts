@@ -76,9 +76,10 @@ export const DATA_CHANGED = "clinic-data-changed";
 
 /**
  * The script at the top of every page that sends the first two questions straight away, before the
- * page's code has arrived. Its answers are taken by getMode and the first getCurrentUser call.
+ * page's code has arrived: what kind of deployment this is, and then, only where there is a server,
+ * who is signed in. Its answers are taken by getMode and the first getCurrentUser call.
  */
-export const EARLY_SCRIPT = `(function(){try{var b=${JSON.stringify(BASE)},r=function(x){return x.json().then(function(d){return{ok:x.ok,body:d}},function(){return{ok:x.ok,body:null}})},e=window.__clinicEarly={mode:fetch(b+"/api/mode/",{cache:"no-store"}).then(r),me:fetch(b+"/api/rpc/",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:'{"fn":"getCurrentUser","args":[]}'}).then(r)};e.mode.catch(function(){});e.me.catch(function(){})}catch(_){}})();`;
+export const EARLY_SCRIPT = `(function(){try{var b=${JSON.stringify(BASE)},r=function(x){return x.json().then(function(d){return{ok:x.ok,body:d}},function(){return{ok:x.ok,body:null}})},e=window.__clinicEarly={};e.mode=fetch(b+"/api/mode/",{cache:"no-store"}).then(r);e.mode.catch(function(){});e.mode.then(function(m){if(!m.ok||!m.body||m.body.server!==true)return;e.me=fetch(b+"/api/rpc/",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:'{"fn":"getCurrentUser","args":[]}'}).then(r);e.me.catch(function(){})},function(){})}catch(_){}})();`;
 const MINUTE = 60_000;
 
 let lastUse = Date.now();
