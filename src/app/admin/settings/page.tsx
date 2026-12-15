@@ -6,6 +6,7 @@ import { useSession } from "@/components/SessionProvider";
 import { PageHeader } from "@/components/ui";
 import { useMode } from "@/components/useMode";
 import { ApiError, getClinicInfo, resetDemo, setClinicInfo, type ClinicInfo } from "@/lib/api";
+import Spinner from "@/components/Spinner";
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -40,7 +41,7 @@ export default function SettingsPage() {
 
   async function reset() {
     const where = mode?.server ? "همهٔ داده‌های آزمایشی روی سرور، برای همهٔ کاربران، پاک می‌شود" : "همهٔ داده‌های آزمایشی این مرورگر پاک می‌شود";
-    if (!window.confirm(`${where}: بیماران، پرونده‌ها، نوبت‌ها، فایل‌ها، کارکنان افزوده‌شده و تنظیمات. ادامه می‌دهید؟`)) return;
+    if (!window.confirm(`${where}: بیماران، مشاوره‌ها، نوبت‌ها، فایل‌ها، کارکنان افزوده‌شده و تنظیمات. ادامه می‌دهید؟`)) return;
     try {
       await resetDemo();
     } catch (err) {
@@ -82,7 +83,7 @@ export default function SettingsPage() {
           )}
           <div className="flex items-center gap-3 sm:col-span-2">
             <button type="submit" className="btn btn-primary" disabled={busy}>
-              {busy ? "در حال ذخیره…" : "ذخیره"}
+              {busy && <Spinner />}{busy ? "در حال ذخیره…" : "ذخیره"}
             </button>
             {saved && <span className="text-sm font-semibold text-emerald-700">ذخیره شد.</span>}
           </div>

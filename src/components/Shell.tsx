@@ -10,6 +10,7 @@ import { usePolling } from "@/components/chat/useUnread";
 import { toast } from "@/components/Toast";
 import { countUnreadNotices, displayName, listNotices, logout, markNoticesRead, type Notice } from "@/lib/api";
 import { formatAgo, toFa } from "@/lib/format";
+import { Loading } from "@/components/Loading";
 
 /** `also` lists other addresses that belong to the same section of the menu */
 export type NavItem = readonly [href: string, label: string, icon: ComponentType<{ size?: number }>, also?: readonly string[]];
@@ -30,7 +31,7 @@ export default function Shell({ nav, subtitle, badges = {}, locked, children }: 
   }, []);
   usePolling(count, 5);
   useEffect(() => setNotices(null), [path]);
-  if (!user) return null;
+  if (!user) return <Loading full />;
 
   async function toggleNotices() {
     if (notices) return setNotices(null);

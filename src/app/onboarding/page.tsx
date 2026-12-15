@@ -7,6 +7,7 @@ import { ApiError, completeProfile, displayName, listDoctors, type Gender, type 
 import { currentJalaliYear, toFa } from "@/lib/format";
 import { useSession, useArea } from "@/components/SessionProvider";
 import { CLINIC_NAME, Logo } from "@/components/Brand";
+import { Loading } from "@/components/Loading";
 
 type Errors = Partial<Record<"firstName" | "lastName" | "year" | "gender" | "form", string>>;
 
@@ -70,7 +71,7 @@ export default function OnboardingPage() {
     }
   }
 
-  if (!ready || (user?.profileCompletedAt && !submitted.current)) return null;
+  if (!ready || (user?.profileCompletedAt && !submitted.current)) return <Loading full />;
   const err = (k: keyof Errors) =>
     errors[k] ? (
       <p role="alert" className="mt-1.5 text-sm text-danger">

@@ -9,6 +9,7 @@ import { PaymentList } from "@/components/records";
 import { useMode } from "@/components/useMode";
 import { displayName, getPerson, listPayments, logout, resetDemo, type Payment, type User } from "@/lib/api";
 import { ageFromBirthYear, formatJalali, formatMobile, toFa } from "@/lib/format";
+import { Loading } from "@/components/Loading";
 
 export default function AccountPage() {
   const { user, setUser } = useSession();
@@ -21,7 +22,7 @@ export default function AccountPage() {
     listPayments(user.id).then(setPayments);
     if (user.preferredDoctorId) getPerson(user.preferredDoctorId).then(setPreferred, () => {});
   }, [user]);
-  if (!user) return null;
+  if (!user) return <Loading />;
   const age = user.birthYear ? ageFromBirthYear(user.birthYear) : null;
 
   async function signOut() {

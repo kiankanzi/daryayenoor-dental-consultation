@@ -7,6 +7,7 @@ import { StatusPill } from "@/components/records";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { caseStatus, displayName, listAppointments, listCases, listMyPatients, listPlans, upcoming, type Appointment, type Case, type TreatmentPlan, type User } from "@/lib/api";
 import { formatDateTime, formatMobile, toEn, toFa } from "@/lib/format";
+import { LoadingList } from "@/components/Loading";
 
 interface Row {
   patient: User;
@@ -35,7 +36,7 @@ export default function PatientsPage() {
   return (
     <>
       <PageHeader title="بیماران من" text="بیمارانی که پذیرفته‌اید. برای کار روی پرونده، بیمار را باز کنید." />
-      {rows === null ? null : rows.length === 0 ? (
+      {rows === null ? <LoadingList /> : rows.length === 0 ? (
         <section className="card">
           <EmptyState icon={UsersRound} title="هنوز بیماری نپذیرفته‌اید" text="از صف انتظار، بیماری را بپذیرید تا اینجا نمایش داده شود." />
         </section>
@@ -67,11 +68,11 @@ export default function PatientsPage() {
                         {next && <span className="font-semibold text-emerald-700">{formatDateTime(next.start)}</span>}
                         {latest ? (
                           <>
-                            <span>{toFa(cases.length)} پرونده</span>
+                            <span>{toFa(cases.length)} مشاوره</span>
                             <StatusPill status={caseStatus(latest, appointments, plans)} />
                           </>
                         ) : (
-                          <span className="rounded-full bg-note px-2.5 py-1 text-xs font-semibold text-note-ink">بدون پرونده</span>
+                          <span className="rounded-full bg-note px-2.5 py-1 text-xs font-semibold text-note-ink">بدون مشاوره</span>
                         )}
                       </span>
                       <ChevronLeft size={18} className="shrink-0 text-faint transition-transform group-hover:-translate-x-1 group-hover:text-brand-600" />

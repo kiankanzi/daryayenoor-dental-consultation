@@ -6,8 +6,8 @@ import type * as core from "./core";
 export const ACTIONS = [
   "requestOtp", "verifyOtp", "getCurrentUser", "completeProfile", "logout", "listDemoAccounts", "resetDemo", "getPerson", "listDoctors", "listQueue",
   "claimPatient", "confirmContact", "listMyPatients", "getPatient", "getToothMarks", "listCases", "createCase", "setCaseTeam", "saveDiagnosis",
-  "setCaseClosed", "getAvailableSlots", "bookAppointment", "rescheduleAppointment", "getRescheduleSlots", "cancelAppointment", "joinCall", "getCall",
-  "listAppointments", "listMyAppointments", "listFiles", "uploadFile", "getFileMeta", "deleteFile", "listPayments", "addPayment", "removePayment",
+  "setCaseClosed", "getAvailableSlots", "bookAppointment", "rescheduleAppointment", "getRescheduleSlots", "getDoctorCalendar", "getRescheduleCalendar", "cancelAppointment", "joinCall", "getCall",
+  "listAppointments", "listMyAppointments", "listFiles", "uploadFile", "updateFileDetails", "getFileMeta", "deleteFile", "listPayments", "addPayment", "removePayment",
   "listDoctorPatients", "listDoctorAppointments", "completeAppointment", "setMyHours", "listReferrals", "listInvitations", "createReferral",
   "replyReferral", "listPlans", "addPlanItem", "removePlanItem", "setPlanItemStatus", "setPlanSummary", "submitPlan", "listTreatments",
   "setTreatment", "addTreatment", "removeTreatment", "listUsers", "createUser", "updateUser", "setUserActive", "listAllPatients", "assignConsultant",

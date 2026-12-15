@@ -339,3 +339,86 @@ body {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* ---------- loading ---------- */
+
+/* the small turning ring next to anything that is waiting */
+.spinner {
+  display: inline-block;
+  width: 1.1rem;
+  height: 1.1rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  border: 2px solid color-mix(in oklab, currentColor 20%, transparent);
+  border-top-color: currentColor;
+  vertical-align: -0.2em;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* a loading message appears only if the wait is long enough to notice, so quick loads do not flash */
+.loading-in {
+  animation: fade 0.3s ease-out 0.15s both;
+}
+
+/* the thin bar along the top of the screen while the app waits for the server */
+.loading-bar {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  z-index: 60;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease-out;
+}
+.loading-bar[data-on] {
+  opacity: 1;
+}
+.loading-bar::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 40%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, transparent, var(--color-brand-500), var(--color-brand-600), transparent);
+  animation: loading-slide 1.15s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes loading-slide {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(260%);
+  }
+}
+
+/* placeholder blocks with a soft shimmer, the shape of what is coming */
+.skeleton {
+  border-radius: 0.75rem;
+  background: linear-gradient(100deg, var(--color-brand-50) 30%, var(--color-brand-100) 50%, var(--color-brand-50) 70%);
+  background-size: 300% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner,
+  .loading-bar::before,
+  .skeleton {
+    animation-duration: 2.4s;
+  }
+}

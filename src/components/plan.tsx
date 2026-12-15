@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Check, RotateCcw, Send, Trash2 } from "lucide-react";
 import { ApiError, addPlanItem, displayName, listTreatments, removePlanItem, setPlanItemStatus, setPlanSummary, submitPlan, type Case, type CatalogItem, type PlanItem, type PlanItemInput, type TreatmentPlan, type User } from "@/lib/api";
 import { amountDigits, formatAmount, formatJalali, formatToman, toFa } from "@/lib/format";
-import { PERMANENT_TEETH, PRIMARY_TEETH, SURFACES, fullName, surfaceLabel, toothByFdi, type Surface } from "@/lib/teeth";
+import { AREAS, AREA_LABEL, PERMANENT_TEETH, PRIMARY_TEETH, SURFACES, fullName, isArea, surfaceLabel, toothByFdi, type Surface } from "@/lib/teeth";
+import { ARCHES, TREATMENT_BY_ID, archOrder, optionText } from "@/lib/treatments";
+import LocationPicker from "@/components/LocationPicker";
 import { DiagnosisView } from "@/components/records";
-import { STATE_BY_ID } from "@/lib/tooth-states";
+import Spinner from "@/components/Spinner";
 
 // A treatment plan has three parts: what the dentist found (the diagnosis of the case), what they
 // propose, and what has been done. The patient and the account manager only read it; the main
@@ -17,12 +19,34 @@ const surfacesText = (fdi: number, surfaces?: Surface[]) => {
   return tooth && surfaces?.length ? surfaces.map((s) => surfaceLabel(tooth, s).name).join("، ") : "";
 };
 
-function ToothTag({ fdi }: { fdi: number }) {
+function ToothTag({ fdi, more }: { fdi: number; more?: number }) {
   return (
-    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-sm font-bold text-brand-700" title={toothByFdi(fdi) ? fullName(toothByFdi(fdi)!) : undefined}>
+    <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-sm font-bold text-brand-700" title={toothByFdi(fdi) ? fullName(toothByFdi(fdi)!) : undefined}>
       {toFa(fdi)}
+      {more ? <span className="absolute -left-1.5 -top-1.5 rounded-full bg-brand-600 px-1 text-[10px] leading-4 text-white">+{toFa(more)}</span> : null}
     </span>
   );
+}
+
+const list = (teeth: number[]) => teeth.map(toFa).join("، ");
+
+/** Where an item is done and what was chosen for it, in words. */
+function itemDetails(i: PlanItem): string[] {
+  const teeth = i.teeth ?? (i.fdi ? [i.fdi] : []);
+  const out: string[] = [];
+  if (i.pontics?.length) {
+    const ordered = archOrder(teeth);
+    out.push(`از دندان ${toFa(ordered[0])} تا ${toFa(ordered[ordered.length - 1])}، ${toFa(teeth.length)} واحد`, `پایه: ${list(ordered.filter((f) => !i.pontics!.includes(f)))}`, `پونتیک: ${list(ordered.filter((f) => i.pontics!.includes(f)))}`);
+  } else if (teeth.length > 1) out.push(`دندان‌های ${list(archOrder(teeth))}`);
+  else if (teeth.length === 1 && toothByFdi(teeth[0])) out.push(fullName(toothByFdi(teeth[0])!));
+  if (i.arches?.length) out.push(i.arches.map((a) => ARCHES.find(([id]) => id === a)?.[1] ?? a).join(" و "));
+  if (i.areas?.length) out.push(i.areas.filter(isArea).map((a) => AREA_LABEL[a]).join("، "));
+  if (teeth.length === 1) {
+    const sides = surfacesText(teeth[0], i.surfaces);
+    if (sides) out.push(`سطوح: ${sides}`);
+  }
+  out.push(...optionText(TREATMENT_BY_ID[i.treatment], i.options));
+  return out;
 }
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
@@ -40,11 +64,11 @@ function Items({ items, actions }: { items: PlanItem[]; actions?: (i: PlanItem) 
     <ul className="divide-y divide-line rounded-2xl border border-line">
       {items.map((i) => (
         <li key={i.id} className="rise flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-3 sm:px-4">
-          {i.fdi ? <ToothTag fdi={i.fdi} /> : <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-canvas text-xs text-muted">کلی</span>}
+          {i.fdi ? <ToothTag fdi={i.fdi} more={(i.teeth?.length ?? 1) - 1} /> : <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-canvas text-xs text-muted">{i.arches?.length ? "فک" : "کلی"}</span>}
           <div className="min-w-0 flex-1">
             <p className="font-semibold">{i.title}</p>
-            <p className="text-xs text-muted">
-              {[i.fdi && toothByFdi(i.fdi) ? fullName(toothByFdi(i.fdi)!) : "", i.fdi ? surfacesText(i.fdi, i.surfaces) : "", i.completedAt ? `انجام‌شده در ${formatJalali(i.completedAt)}` : ""].filter(Boolean).join(" | ")}
+            <p className="text-xs leading-5 text-muted" data-item-details>
+              {[...itemDetails(i), i.completedAt ? `انجام‌شده در ${formatJalali(i.completedAt)}` : ""].filter(Boolean).join(" | ")}
             </p>
             {i.note && <p className="mt-0.5 text-sm leading-6">{i.note}</p>}
           </div>
@@ -84,7 +108,7 @@ export function PlanView({ plan, c, doctors, itemActions }: ViewProps) {
       {plan.summary && <p className="mt-3 whitespace-pre-line rounded-2xl bg-brand-50 px-4 py-3 text-sm leading-7">{plan.summary}</p>}
 
       <Section title="تشخیص پزشک" hint="آنچه پزشک پس از مشاوره در فرم تشخیص ثبت کرده است.">
-        {c?.diagnosis ? <DiagnosisView diagnosis={c.diagnosis} doctors={doctors} /> : <p className="text-sm text-muted">تشخیصی برای این پرونده ثبت نشده است.</p>}
+        {c?.diagnosis ? <DiagnosisView diagnosis={c.diagnosis} doctors={doctors} /> : <p className="text-sm text-muted">تشخیصی برای این مشاوره ثبت نشده است.</p>}
       </Section>
 
       <Section title="درمان‌های پیشنهادی">{proposed.length === 0 ? <p className="text-sm text-muted">{completed.length ? "همهٔ درمان‌های پیشنهادی انجام شده است." : "هنوز درمانی پیشنهاد نشده است."}</p> : <Items items={proposed} actions={itemActions} />}</Section>
@@ -128,10 +152,12 @@ interface EditorProps {
   doctors: User[];
   me: User;
   onChange: () => void;
+  /** the patient, whose age decides which teeth the picker shows */
+  person?: { birthYear?: number } | null;
 }
 
 /** The main doctor writes the plan: a summary, priced treatments, and which of them are done. */
-export function PlanEditor({ c, plan, doctors, me, onChange }: EditorProps) {
+export function PlanEditor({ c, plan, doctors, me, onChange, person = null }: EditorProps) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState(plan?.summary ?? "");
@@ -192,7 +218,7 @@ export function PlanEditor({ c, plan, doctors, me, onChange }: EditorProps) {
         )}
       />
 
-      {treatments && <ItemForm treatments={treatments} onAdd={add} />}
+      {treatments && <ItemForm treatments={treatments} onAdd={add} person={person} />}
 
       <div className="mt-6">
         <label className="block text-sm font-semibold">
@@ -251,7 +277,7 @@ export function PlanEditor({ c, plan, doctors, me, onChange }: EditorProps) {
               }}
             >
               <Send size={17} className="-scale-x-100" />
-              {busy ? "در حال ارسال…" : "ارسال طرح درمان برای بیمار"}
+              {busy && <Spinner />}{busy ? "در حال ارسال…" : "ارسال طرح درمان برای بیمار"}
             </button>
           </>
         )}
@@ -260,40 +286,122 @@ export function PlanEditor({ c, plan, doctors, me, onChange }: EditorProps) {
   );
 }
 
-function ItemForm({ treatments, onAdd }: { treatments: CatalogItem[]; onAdd: (input: PlanItemInput) => Promise<string | null> }) {
+function Chips<T extends string>({ label, options, value, onChange, many }: { label: string; options: readonly (readonly [T, string])[]; value: T[]; onChange: (next: T[]) => void; many?: boolean }) {
+  return (
+    <div role={many ? "group" : "radiogroup"} aria-label={label}>
+      <p className="text-sm font-semibold">{label}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {options.map(([id, text]) => {
+          const on = value.includes(id);
+          return (
+            <button
+              key={id}
+              type="button"
+              role={many ? undefined : "radio"}
+              aria-checked={many ? undefined : on}
+              aria-pressed={many ? on : undefined}
+              data-choice={id}
+              onClick={() => onChange(many ? (on ? value.filter((x) => x !== id) : [...value, id]) : [id])}
+              className={`rounded-full border px-3 py-1 text-sm transition-colors ${on ? "border-brand-600 bg-brand-600 text-white" : "border-line bg-white text-muted hover:border-brand-300"}`}
+            >
+              {text}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+const toothOptions = (teeth: typeof PERMANENT_TEETH) =>
+  teeth.map((x) => (
+    <option key={x.fdi} value={x.fdi}>
+      {toFa(x.fdi)} – {fullName(x)}
+    </option>
+  ));
+
+/** The neighbouring permanent teeth from one tooth to another along the same arch, or null. */
+function spanOf(from: number, to: number): number[] | null {
+  const a = toothByFdi(from);
+  const b = toothByFdi(to);
+  if (!a || !b || a.arch !== b.arch) return null;
+  const line = archOrder(PERMANENT_TEETH.filter((t) => t.arch === a.arch).map((t) => t.fdi));
+  const [i, j] = [line.indexOf(from), line.indexOf(to)].sort((x, y) => x - y);
+  return line.slice(i, j + 1);
+}
+
+/** Adds one treatment. What it asks for depends on the treatment: a tooth, several, a bridge's span, a jaw, parts of the mouth, and its own choices. */
+function ItemForm({ treatments, onAdd, person }: { treatments: CatalogItem[]; onAdd: (input: PlanItemInput) => Promise<string | null>; person: { birthYear?: number } | null }) {
   const [treatment, setTreatment] = useState(treatments[0].id);
-  const [title, setTitle] = useState("");
-  const [fdi, setFdi] = useState("");
-  const [surfaces, setSurfaces] = useState<Surface[]>([]);
-  // starts from the clinic's usual price; the doctor may change it for this patient
-  const [price, setPrice] = useState(treatments[0].price ? String(treatments[0].price) : "");
-  const [note, setNote] = useState("");
   const t = treatments.find((x) => x.id === treatment) ?? treatments[0];
-  const tooth = fdi ? toothByFdi(Number(fdi)) : undefined;
-  const bySurface = !!t.state && STATE_BY_ID[t.state]?.scope === "surface";
-  const value = Number(amountDigits(price));
+  const [title, setTitle] = useState("");
+  const [tooth, setTooth] = useState("");
+  const [teeth, setTeeth] = useState<number[]>([]);
+  const [spanFrom, setSpanFrom] = useState("");
+  const [spanTo, setSpanTo] = useState("");
+  const [pontics, setPontics] = useState<number[]>([]);
+  const [arches, setArches] = useState<string[]>(["upper"]);
+  const [areas, setAreas] = useState<string[]>([]);
+  const [surfaces, setSurfaces] = useState<Surface[]>([]);
+  const [options, setOptions] = useState<Record<string, string>>({});
+  // starts from the clinic's usual price (for every unit); the doctor may change it for this patient
+  const [price, setPrice] = useState<string | null>(null);
+  const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
+
+  const span = useMemo(() => (spanFrom && spanTo ? spanOf(Number(spanFrom), Number(spanTo)) : null), [spanFrom, spanTo]);
+  const units = t.where === "tooth" ? 1 : t.where === "teeth" ? teeth.length : t.where === "span" ? span?.length ?? 0 : t.where === "arch" ? arches.length : 1;
+  const usual = t.price ? (t.perUnit ? t.price * Math.max(1, units) : t.price) : 0;
+  const value = price === null ? usual : Number(amountDigits(price));
+  const chosen = tooth ? toothByFdi(Number(tooth)) : undefined;
+
+  function choose(id: string) {
+    setTreatment(id);
+    setOptions({});
+    setPrice(null);
+    setPontics([]);
+    setSurfaces([]);
+  }
+  function setSpan(from: string, to: string) {
+    setSpanFrom(from);
+    setSpanTo(to);
+    // the teeth between the two ends are the ones usually replaced
+    const s = from && to ? spanOf(Number(from), Number(to)) : null;
+    setPontics(s && s.length > 2 ? s.slice(1, -1) : s ? [s[s.length - 1]] : []);
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const refused = await onAdd({ treatment, title: treatment === "other" ? title : undefined, fdi: fdi ? Number(fdi) : undefined, surfaces: bySurface ? surfaces : undefined, price: value, note });
+    const where = t.where;
+    const input: PlanItemInput = {
+      treatment,
+      title: treatment === "other" ? title : undefined,
+      fdi: where === "tooth" && tooth ? Number(tooth) : undefined,
+      teeth: where === "teeth" ? teeth : where === "span" ? span ?? [] : undefined,
+      pontics: where === "span" ? pontics : undefined,
+      arches: where === "arch" ? arches : undefined,
+      areas: where === "areas" ? areas : undefined,
+      surfaces: t.surfaces ? surfaces : undefined,
+      options: t.options?.length ? Object.fromEntries(t.options.map((o) => [o.id, options[o.id] ?? o.choices[0][0]])) : undefined,
+      price: value,
+      note,
+    };
+    const refused = await onAdd(input);
     setError(refused);
     if (refused) return;
     setTitle("");
+    setTooth("");
+    setTeeth([]);
+    setSpan("", "");
     setSurfaces([]);
-    setPrice(t.price ? String(t.price) : "");
+    setPrice(null);
     setNote("");
-  }
-  function choose(id: string) {
-    setTreatment(id);
-    const next = treatments.find((x) => x.id === id);
-    setPrice(next?.price ? String(next.price) : "");
   }
 
   return (
-    <form onSubmit={submit} noValidate className="mt-6 rounded-2xl border border-line bg-canvas p-4">
+    <form onSubmit={submit} noValidate className="mt-6 rounded-2xl border border-line bg-canvas p-4" data-item-form={treatment}>
       <p className="font-bold">افزودن درمان</p>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.2fr_1.2fr_1fr]">
+      <div className="mt-3 grid gap-4 sm:grid-cols-2">
         <label className="block text-sm font-semibold">
           نوع درمان
           <select className="field mt-2" value={treatment} onChange={(e) => choose(e.target.value)}>
@@ -304,54 +412,112 @@ function ItemForm({ treatments, onAdd }: { treatments: CatalogItem[]; onAdd: (in
             ))}
           </select>
         </label>
-        <label className="block text-sm font-semibold">
-          دندان{!t.tooth && <span className="font-normal text-muted"> (اختیاری)</span>}
-          <select className="field mt-2" value={fdi} onChange={(e) => setFdi(e.target.value)}>
-            <option value="">{t.tooth ? "انتخاب کنید" : "کل دهان / بدون دندان مشخص"}</option>
-            <optgroup label="دندان‌های دائمی">
-              {PERMANENT_TEETH.map((x) => (
-                <option key={x.fdi} value={x.fdi}>
-                  {toFa(x.fdi)} – {fullName(x)}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="دندان‌های شیری">
-              {PRIMARY_TEETH.map((x) => (
-                <option key={x.fdi} value={x.fdi}>
-                  {toFa(x.fdi)} – {fullName(x)}
-                </option>
-              ))}
-            </optgroup>
-          </select>
-        </label>
-        <label className="block text-sm font-semibold">
-          هزینهٔ تقریبی (تومان)
-          <input className="field mt-2 text-left tabular-nums" dir="ltr" inputMode="numeric" value={value ? formatAmount(value) : ""} onChange={(e) => setPrice(e.target.value)} placeholder="۲٬۵۰۰٬۰۰۰" />
-        </label>
         {treatment === "other" && (
-          <label className="block text-sm font-semibold sm:col-span-2 lg:col-span-3">
+          <label className="block text-sm font-semibold">
             عنوان درمان
             <input className="field mt-2" value={title} onChange={(e) => setTitle(e.target.value)} />
           </label>
         )}
-        {bySurface && tooth && (
-          <div className="sm:col-span-2 lg:col-span-3">
+
+        {/* where: one tooth */}
+        {t.where === "tooth" && (
+          <label className="block text-sm font-semibold">
+            دندان{!t.tooth && <span className="font-normal text-muted"> (اختیاری)</span>}
+            <select className="field mt-2" value={tooth} onChange={(e) => setTooth(e.target.value)} data-field="tooth">
+              <option value="">{t.tooth ? "انتخاب کنید" : "بدون دندان مشخص"}</option>
+              <optgroup label="دندان‌های دائمی">{toothOptions(PERMANENT_TEETH)}</optgroup>
+              <optgroup label="دندان‌های شیری">{toothOptions(PRIMARY_TEETH)}</optgroup>
+            </select>
+          </label>
+        )}
+
+        {/* where: a bridge from one tooth to another */}
+        {t.where === "span" && (
+          <div className="grid grid-cols-2 gap-3 sm:col-span-2" data-span>
+            <label className="block text-sm font-semibold">
+              از دندان
+              <select className="field mt-2" value={spanFrom} onChange={(e) => setSpan(e.target.value, spanTo)} data-field="span-from">
+                <option value="">انتخاب کنید</option>
+                {toothOptions(PERMANENT_TEETH)}
+              </select>
+            </label>
+            <label className="block text-sm font-semibold">
+              تا دندان
+              <select className="field mt-2" value={spanTo} onChange={(e) => setSpan(spanFrom, e.target.value)} data-field="span-to">
+                <option value="">انتخاب کنید</option>
+                {toothOptions(PERMANENT_TEETH)}
+              </select>
+            </label>
+            {spanFrom && spanTo && !span && <p className="col-span-2 text-sm text-danger">دو سر بریج باید در یک فک باشند.</p>}
+            {span && (
+              <div className="col-span-2">
+                <p className="text-sm font-semibold">
+                  واحدهای بریج <span className="font-normal text-muted">(روی هر دندان بزنید تا پایه یا پونتیک شود)</span>
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2" dir="ltr">
+                  {span.map((f) => {
+                    const replaced = pontics.includes(f);
+                    return (
+                      <button key={f} type="button" data-unit={f} aria-pressed={replaced} onClick={() => setPontics((v) => (replaced ? v.filter((x) => x !== f) : [...v, f]))} className={`flex min-w-16 flex-col items-center rounded-xl border px-2.5 py-1.5 text-sm transition-colors ${replaced ? "border-dashed border-amber-600 bg-amber-50 text-amber-800" : "border-brand-600 bg-brand-600 text-white"}`}>
+                        <span className="font-bold">{toFa(f)}</span>
+                        <span className="text-xs">{replaced ? "پونتیک" : "پایه"}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* where: a jaw */}
+        {t.where === "arch" && <Chips label="فک" options={ARCHES} value={arches as ("upper" | "lower")[]} onChange={setArches} many />}
+
+        {/* where: parts of the mouth, if any */}
+        {t.where === "areas" && (
+          <Chips label="ناحیه (اختیاری)" options={AREAS.filter((a) => a.group === "mouth" || a.group === "quadrant").map((a) => [a.id, a.label] as const)} value={areas as never[]} onChange={setAreas} many />
+        )}
+
+        {/* the treatment's own choices */}
+        {t.options?.map((o) => (
+          <Chips key={o.id} label={o.label} options={o.choices} value={[options[o.id] ?? o.choices[0][0]]} onChange={([v]) => setOptions((x) => ({ ...x, [o.id]: v }))} />
+        ))}
+
+        {t.surfaces && chosen && (
+          <div className="sm:col-span-2">
             <p className="text-sm font-semibold">
               سطوح <span className="font-normal text-muted">(اختیاری)</span>
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
-              {SURFACES.map((s) => {
-                const on = surfaces.includes(s);
+              {SURFACES.map((x) => {
+                const on = surfaces.includes(x);
                 return (
-                  <button key={s} type="button" aria-pressed={on} onClick={() => setSurfaces((v) => (on ? v.filter((x) => x !== s) : [...v, s]))} className={`rounded-full border px-3 py-1 text-sm transition-colors ${on ? "border-brand-600 bg-brand-600 text-white" : "border-line bg-white text-muted hover:border-brand-300"}`}>
-                    {surfaceLabel(tooth, s).name}
+                  <button key={x} type="button" aria-pressed={on} onClick={() => setSurfaces((v) => (on ? v.filter((y) => y !== x) : [...v, x]))} className={`rounded-full border px-3 py-1 text-sm transition-colors ${on ? "border-brand-600 bg-brand-600 text-white" : "border-line bg-white text-muted hover:border-brand-300"}`}>
+                    {surfaceLabel(chosen, x).name}
                   </button>
                 );
               })}
             </div>
           </div>
         )}
-        <label className="block text-sm font-semibold sm:col-span-2 lg:col-span-3">
+      </div>
+
+      {/* where: several teeth, chosen on the chart */}
+      {t.where === "teeth" && (
+        <div className="mt-4">
+          <p className="mb-2 text-sm font-semibold">
+            {t.tooth ? "دندان‌ها" : "دندان‌ها (اختیاری)"} <span className="font-normal text-muted">(روی نمودار بزنید؛ برای هر دندان یک واحد)</span>
+          </p>
+          <LocationPicker teeth={teeth} areas={[]} onChange={(next) => setTeeth(next.teeth)} person={person} withAreas={false} hint="روی دندان‌هایی بزنید که این درمان برایشان انجام می‌شود." />
+        </div>
+      )}
+
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <label className="block text-sm font-semibold">
+          هزینهٔ تقریبی (تومان){t.perUnit && units > 1 && <span className="font-normal text-muted"> برای {toFa(units)} واحد</span>}
+          <input className="field mt-2 text-left tabular-nums" dir="ltr" inputMode="numeric" value={value ? formatAmount(value) : ""} onChange={(e) => setPrice(e.target.value)} placeholder="۲٬۵۰۰٬۰۰۰" data-field="price" />
+        </label>
+        <label className="block text-sm font-semibold">
           یادداشت برای این درمان <span className="font-normal text-muted">(اختیاری)</span>
           <input className="field mt-2" value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
@@ -368,7 +534,7 @@ function ItemForm({ treatments, onAdd }: { treatments: CatalogItem[]; onAdd: (in
         {value > 0 && (
           <span className="text-sm text-muted">
             {formatToman(value)}
-            {t.price === value && "، طبق تعرفهٔ کلینیک"}
+            {usual === value && t.price ? (t.perUnit && units > 1 ? `، ${toFa(units)} × تعرفهٔ کلینیک` : "، طبق تعرفهٔ کلینیک") : ""}
           </span>
         )}
       </div>

@@ -6,6 +6,8 @@ import { ApiError, CONSULTANT_PROMISE_MINUTES, OTP_LENGTH, displayName, getClini
 import { formatMobile, toEn, toFa } from "@/lib/format";
 import { AREA_HOME, areaOf, useArea, useSession } from "@/components/SessionProvider";
 import { ArchDrawing, BetaTag, CLINIC_NAME, CLINIC_SITE, Logo } from "@/components/Brand";
+import { Loading } from "@/components/Loading";
+import Spinner from "@/components/Spinner";
 
 const STEPS = ["با شماره موبایل ثبت‌نام می‌کنید.", `اکانت منیجر کلینیک حداکثر تا ${toFa(CONSULTANT_PROMISE_MINUTES)} دقیقه با شما تماس می‌گیرد و پرونده‌تان را تشکیل می‌دهد.`, "با دندانپزشک متخصص تماس تصویری می‌گیرید و طرح درمان خود را دریافت می‌کنید."];
 
@@ -84,7 +86,7 @@ export default function LoginPage() {
     verify(code);
   };
 
-  if (!ready) return null;
+  if (!ready) return <Loading full />;
 
   return (
     <div className="grid min-h-screen grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:grid-rows-1">
@@ -147,7 +149,7 @@ export default function LoginPage() {
                 </p>
               )}
               <button type="submit" className="btn btn-primary mt-6 w-full" disabled={busy || !mobileInput.trim()}>
-                {busy ? "در حال ارسال…" : "دریافت کد تأیید"}
+                {busy && <Spinner />}{busy ? "در حال ارسال…" : "دریافت کد تأیید"}
               </button>
               <p className="mt-6 text-sm leading-7 text-muted">اگر قبلاً ثبت‌نام کرده‌اید، با همین شماره وارد پروندهٔ خود می‌شوید.</p>
               <ClinicContact className="mt-6 lg:hidden" />
@@ -216,7 +218,7 @@ export default function LoginPage() {
                 </p>
               )}
               <button type="submit" className="btn btn-primary mt-6 w-full" disabled={busy || code.length !== OTP_LENGTH}>
-                {busy ? "در حال بررسی…" : "تأیید و ورود"}
+                {busy && <Spinner />}{busy ? "در حال بررسی…" : "تأیید و ورود"}
               </button>
               <div className="mt-3 flex items-center justify-between text-sm">
                 <button

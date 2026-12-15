@@ -3,6 +3,7 @@ import "vazirmatn/Vazirmatn-Variable-font-face.css";
 import "./globals.css";
 import { SessionProvider } from "@/components/SessionProvider";
 import { Toaster } from "@/components/Toast";
+import { LoadingBar } from "@/components/Loading";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="fa" dir="rtl" className="h-full antialiased">
       <body className="min-h-full">
+        <LoadingBar />
         <SessionProvider>{children}</SessionProvider>
         <Toaster />
       </body>

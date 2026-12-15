@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { smsConfigured } from "./sms";
 import { getStore } from "./store";
+import { requestScope } from "./scope";
 
 // Who is asking. Signing in puts a random token in a cookie the page's scripts cannot read; the
 // server keeps only the token's hash, so reading the database does not let anyone sign in.
@@ -17,12 +18,21 @@ const wellFormed = (token: string | undefined): token is string => typeof token 
 
 /** The id of the signed-in person, or null. */
 export async function sessionUserId(): Promise<string | null> {
-  const token = (await cookies()).get(COOKIE)?.value;
-  if (!wellFormed(token)) return null;
-  return (await getStore()).sessionUser(hash(token));
+  // asked once per request: every call of a batch belongs to the same person
+  const scope = requestScope();
+  if (scope?.session) return scope.session;
+  const found = (async () => {
+    const token = (await cookies()).get(COOKIE)?.value;
+    if (!wellFormed(token)) return null;
+    return (await getStore()).sessionUser(hash(token));
+  })();
+  if (scope) scope.session = found;
+  return found;
 }
 
 export async function startSession(userId: string): Promise<void> {
+  const scope = requestScope();
+  if (scope) scope.session = Promise.resolve(userId);
   const token = randomBytes(32).toString("base64url");
   const expires = new Date(Date.now() + DAYS * 86_400_000);
   await (await getStore()).createSession(hash(token), userId, expires);
@@ -32,6 +42,8 @@ export async function startSession(userId: string): Promise<void> {
 }
 
 export async function endSession(): Promise<void> {
+  const scope = requestScope();
+  if (scope) scope.session = Promise.resolve(null);
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
   if (wellFormed(token)) await (await getStore()).deleteSession(hash(token));

@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { ClipboardList, Lock, PhoneCall, RotateCcw, Sparkles, Stethoscope } from "lucide-react";
 import ToothChart from "@/components/ToothChart";
+import Segmented from "@/components/Segmented";
+import { VIEWS, useChartView } from "@/components/chart-options";
 import { LOCKED_NOTICE } from "@/lib/case-meta";
 import { toFa } from "@/lib/format";
 import { areaTeeth } from "@/lib/teeth";
@@ -57,12 +59,16 @@ export default function ChartDemo() {
   }, [step, done]);
   const current = STEPS[Math.min(step, STEPS.length - 1)];
   const Icon = current.icon;
+  const [view, setView] = useChartView();
 
   return (
     <div className="grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,19rem)]" data-chart-demo data-done={done || undefined}>
       <div className="relative">
-        <div className={`mx-auto max-w-[400px] transition-[filter,opacity] duration-700 ${done ? "opacity-35 grayscale" : ""}`} aria-hidden="true">
-          <ToothChart marks={done ? [] : current.marks} dentition="permanent" view="occlusal" still lit={done ? [] : current.lit} />
+        <div className="mb-3 flex justify-center">
+          <Segmented label="نمای نمودار" options={VIEWS} value={view} onChange={setView} />
+        </div>
+        <div className={`mx-auto transition-[filter,opacity] duration-700 ${view === "occlusal" ? "max-w-[400px]" : ""} ${done ? "opacity-35 grayscale" : ""}`} aria-hidden="true">
+          <ToothChart marks={done ? [] : current.marks} dentition="permanent" view={view} still lit={done ? [] : current.lit} />
         </div>
         {done && (
           <div className="fade absolute inset-0 grid place-items-center p-4">

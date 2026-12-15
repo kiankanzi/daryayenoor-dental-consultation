@@ -103,6 +103,53 @@ export function marksAt(marks: ToothMark[], at?: string): ToothMark[] {
   return marks.filter((m) => (at ? m.date <= at && (!m.until || m.until > at) : !m.until));
 }
 
+// What a finished treatment does to what was recorded on the tooth before it.
+const SURFACE_WORK = new Set(["filling_amalgam", "filling_composite", "filling_other", "sealant", "inlay_onlay"]);
+const SURFACE_DAMAGE = new Set(["caries", "fracture", "wear"]);
+const COVERING = new Set(["crown", "veneer", "bridge_abutment"]);
+
+/**
+ * The mouth as it is, from the records that apply: a treatment that has been done replaces the
+ * problem it treated (a filling, the decay on its surfaces; a crown, whatever was on the crown
+ * before; an extraction, everything on the tooth) and a newer filling replaces an older one on the
+ * same surfaces. Planned treatments are kept, to be drawn as outlines; a problem found after a
+ * treatment stays.
+ */
+export function currentState(marks: ToothMark[]): ToothMark[] {
+  const done = marks.filter((m) => m.layer === "completed");
+  const out: ToothMark[] = [];
+  for (const m of marks) {
+    if (m.layer === "proposed") {
+      out.push(m);
+      continue;
+    }
+    const later = done.filter((d) => d.fdi === m.fdi && d.id !== m.id && d.date > m.date);
+    if (later.length === 0) {
+      out.push(m);
+      continue;
+    }
+    // the tooth was taken out afterwards: nothing recorded on it before still applies
+    if (m.state !== "missing" && later.some((d) => d.state === "missing")) continue;
+    const onCrown = SURFACE_DAMAGE.has(m.state) || SURFACE_WORK.has(m.state) || m.state === "discoloration";
+    if (onCrown && later.some((d) => COVERING.has(d.state))) continue;
+    if (SURFACE_DAMAGE.has(m.state) || SURFACE_WORK.has(m.state)) {
+      const work = later.filter((d) => SURFACE_WORK.has(d.state));
+      // done on the whole tooth, or on surfaces the record did not name: the record no longer applies
+      if (work.some((d) => !d.surfaces?.length)) continue;
+      if (m.surfaces?.length) {
+        const left = m.surfaces.filter((s) => !work.some((d) => d.surfaces!.includes(s)));
+        if (left.length === 0) continue;
+        if (left.length < m.surfaces.length) {
+          out.push({ ...m, surfaces: left });
+          continue;
+        }
+      }
+    }
+    out.push(m);
+  }
+  return out;
+}
+
 /** One entry of the chart's history: everything that came from the same form entry. */
 export interface MarkEntry {
   source: string;

@@ -11,10 +11,11 @@ import { errorText } from "@/components/Toast";
 import { PHASE_LABEL, appointmentPhase, getCall, joinCall, stayAwake, type Appointment } from "@/lib/api";
 import { CALL_OPENS_MINUTES_BEFORE, LATE_WINDOW_MINUTES, SLOT_MINUTES } from "@/lib/case-meta";
 import { formatDateTime, toFa } from "@/lib/format";
+import { Loading } from "@/components/Loading";
 
 export default function CallPage() {
   const ready = useArea("patient", "doctor");
-  if (!ready) return null;
+  if (!ready) return <Loading full />;
   // the appointment is named in the address (?id=…), which is only known in the browser
   return (
     <Suspense fallback={null}>

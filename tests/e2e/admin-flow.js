@@ -79,22 +79,22 @@ const P = '09125014873', C1 = '09351962084', C2 = '09197305428', D2 = '093827519
     const patientId = await page.locator('li:has-text("کیان کنزی")').getAttribute('data-patient');
 
     // admin opens the file and creates a case
-    await page.click('li:has-text("کیان کنزی") a:has-text("پرونده")');
+    await page.click('li:has-text("کیان کنزی") a:has-text("مشاوره")');
     await page.waitForURL(/admin\/patient/);
     // the admin can record the call and open a case, as an account manager would
-    say('no case before the call is recorded:', await page.locator('button:has-text("پروندهٔ جدید")').isDisabled());
+    say('no case before the call is recorded:', await page.locator('button:has-text("مشاورهٔ جدید")').isDisabled());
     await page.click('button:has-text("تماس گرفته شد")');
     await page.waitForSelector('[data-contact-gate]', { state: 'detached' });
-    await page.click('button:has-text("پروندهٔ جدید")');
+    await page.click('button:has-text("مشاورهٔ جدید")');
     await page.fill('#problem-text-0', 'دندان عقب سمت راست بالا هنگام جویدن درد می‌گیرد.');
     await page.click('[data-problem-open] button:has-text("درد")');
     await page.click('[data-problem-open] [data-area="q1"]');
     await page.click('button:has-text("ادامه")');
     await page.click('button:has-text("نگه داشتن دندان تا حد امکان")');
     await page.click('button:has-text("ادامه")');
-    say('no doctor chosen yet when the patient was not sure:', await page.locator('[role=radio][aria-checked=true]').count() === 0, '| create disabled:', await page.locator('button:has-text("ایجاد پرونده و رزرو نوبت")').isDisabled());
+    say('no doctor chosen yet when the patient was not sure:', await page.locator('[role=radio][aria-checked=true]').count() === 0, '| create disabled:', await page.locator('button:has-text("ایجاد مشاوره و رزرو نوبت")').isDisabled());
     await page.click('[role=radio]:has-text("رزا")');
-    await page.click('text=ایجاد پرونده و رزرو نوبت');
+    await page.click('text=ایجاد مشاوره و رزرو نوبت');
     await page.waitForSelector('text=اکنون می‌توانید نوبت');
     await page.locator('[data-day]:not([disabled])').nth(1).click();
     await page.click('[data-slot="10:30"]');

@@ -15,6 +15,7 @@ import { EmptyState } from "@/components/ui";
 import { ChartTab, FilesTab, PatientHeader } from "@/components/workspace";
 import { displayName, getPatient, getToothMarks, listAppointments, listCases, listDoctors, listFiles, listPlans, listReferrals, type Appointment, type Case, type MediaFile, type Referral, type TreatmentPlan, type User } from "@/lib/api";
 import type { ToothMark } from "@/lib/tooth-states";
+import { Loading } from "@/components/Loading";
 
 const TABS = [
   ["cases", "تاریخچه"],
@@ -72,7 +73,7 @@ function Workspace() {
         <EmptyState icon={FolderOpen} title="این بیمار در دسترس شما نیست" text="فقط پروندهٔ بیمارانی را می‌بینید که پزشک اصلی یا پزشک مشاور آن‌ها هستید." />
       </section>
     );
-  if (!data || !user) return null;
+  if (!data || !user) return <Loading />;
   const { patient } = data;
   const mine = data.cases.filter((c) => c.doctorIds.includes(user.id));
   const chosen = mine.find((c) => c.id === planCase) ?? mine.find((c) => c.leadDoctorId === user.id) ?? mine[0];
@@ -111,7 +112,7 @@ function Workspace() {
               </div>
             )}
             {!chosen ? (
-              <EmptyState icon={FolderOpen} title="پرونده‌ای با شما نیست" text="تشخیص و طرح درمان برای پرونده‌هایی نوشته می‌شود که پزشک آن‌ها هستید." />
+              <EmptyState icon={FolderOpen} title="مشاوره‌ای با شما نیست" text="تشخیص و طرح درمان برای مشاوره‌هایی نوشته می‌شود که پزشک آن‌ها هستید." />
             ) : tab === "plan" ? (
               <PlanTab key={chosen.id} c={chosen} data={data} me={user} onChange={load} />
             ) : (
@@ -133,7 +134,7 @@ function CasesTab({ data, me, onChange, onOpen }: { data: Data; me: User; onChan
 
   return (
     <>
-      <h2 className="text-lg font-extrabold">پرونده‌ها</h2>
+      <h2 className="text-lg font-extrabold">مشاوره‌ها</h2>
       <div className="mt-4 space-y-4">
         {cases.map((c) => {
           const onTeam = c.doctorIds.includes(me.id);
@@ -142,7 +143,7 @@ function CasesTab({ data, me, onChange, onOpen }: { data: Data; me: User; onChan
             <div key={c.id}>
               <CaseCard c={c} appointments={appointments} doctors={doctors} plans={plans}>
                 {c.closedAt ? (
-                  <p className="text-sm text-muted">این پرونده بسته شده است و تغییری در آن ثبت نمی‌شود.</p>
+                  <p className="text-sm text-muted">این مشاوره بسته شده است و تغییری در آن ثبت نمی‌شود.</p>
                 ) : onTeam ? (
                   <>
                     <button type="button" className="btn btn-quiet !py-2 text-sm" aria-expanded={referring === c.id} onClick={() => setReferring(referring === c.id ? null : c.id)}>
@@ -159,7 +160,7 @@ function CasesTab({ data, me, onChange, onOpen }: { data: Data; me: User; onChan
                     </button>
                   </>
                 ) : (
-                  <p className="text-sm text-muted">شما پزشک این پرونده نیستید.</p>
+                  <p className="text-sm text-muted">شما پزشک این مشاوره نیستید.</p>
                 )}
               </CaseCard>
               {referring === c.id && (
@@ -178,7 +179,7 @@ function CasesTab({ data, me, onChange, onOpen }: { data: Data; me: User; onChan
               )}
               {ofCase.length > 0 && (
                 <div className="mx-2 mt-3">
-                  <p className="mb-2 text-sm font-semibold text-muted">ارجاع‌های این پرونده</p>
+                  <p className="mb-2 text-sm font-semibold text-muted">ارجاع‌های این مشاوره</p>
                   <ReferralList referrals={ofCase} doctors={doctors} viewerId={me.id} onChange={onChange} />
                 </div>
               )}
@@ -205,12 +206,12 @@ function CasesTab({ data, me, onChange, onOpen }: { data: Data; me: User; onChan
 
 function PlanTab({ c, data, me, onChange }: { c: Case; data: Data; me: User; onChange: () => void }) {
   const plan = data.plans.find((p) => p.caseId === c.id);
-  if (c.leadDoctorId === me.id) return <PlanEditor c={c} plan={plan} doctors={data.doctors} me={me} onChange={onChange} />;
+  if (c.leadDoctorId === me.id) return <PlanEditor c={c} plan={plan} doctors={data.doctors} me={me} onChange={onChange} person={data.patient} />;
   const lead = displayName(data.doctors.find((d) => d.id === c.leadDoctorId));
-  if (!plan) return <EmptyState icon={ClipboardList} title="طرح درمانی نوشته نشده است" text={`طرح درمان این پرونده را پزشک اصلی، ${lead}، می‌نویسد. نظر خود را در پاسخ ارجاع بنویسید.`} />;
+  if (!plan) return <EmptyState icon={ClipboardList} title="طرح درمانی نوشته نشده است" text={`طرح درمان این مشاوره را پزشک اصلی، ${lead}، می‌نویسد. نظر خود را در پاسخ ارجاع بنویسید.`} />;
   return (
     <>
-      <p className="mb-5 rounded-xl bg-brand-50 px-4 py-2.5 text-sm text-brand-700">طرح درمان این پرونده را پزشک اصلی، {lead}، می‌نویسد.</p>
+      <p className="mb-5 rounded-xl bg-brand-50 px-4 py-2.5 text-sm text-brand-700">طرح درمان این مشاوره را پزشک اصلی، {lead}، می‌نویسد.</p>
       <PlanView plan={plan} c={c} doctors={data.doctors} />
     </>
   );
@@ -223,7 +224,7 @@ function DiagnosisTab({ c, data, me, onChange }: { c: Case; data: Data; me: User
     return (
       <>
         <h2 className="text-lg font-extrabold">تشخیص: {c.title}</h2>
-        <p className="mb-5 mt-2 rounded-xl bg-brand-50 px-4 py-2.5 text-sm text-brand-700">{c.closedAt ? "این پرونده بسته شده است و تغییری در آن ثبت نمی‌شود." : `تشخیص این پرونده را پزشک اصلی، ${lead}، ثبت می‌کند.`}</p>
+        <p className="mb-5 mt-2 rounded-xl bg-brand-50 px-4 py-2.5 text-sm text-brand-700">{c.closedAt ? "این مشاوره بسته شده است و تغییری در آن ثبت نمی‌شود." : `تشخیص این مشاوره را پزشک اصلی، ${lead}، ثبت می‌کند.`}</p>
         {c.diagnosis ? <DiagnosisView diagnosis={c.diagnosis} doctors={data.doctors} /> : <EmptyState icon={Stethoscope} title="تشخیصی ثبت نشده است" text="پزشک اصلی پس از مشاوره، تشخیص خود را در فرم ثبت می‌کند." />}
       </>
     );

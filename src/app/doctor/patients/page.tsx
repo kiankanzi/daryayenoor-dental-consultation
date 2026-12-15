@@ -8,6 +8,7 @@ import { useSession } from "@/components/SessionProvider";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { caseStatus, displayName, listAppointments, listCases, listDoctorPatients, listPlans, upcoming, type Appointment, type Case, type TreatmentPlan, type User } from "@/lib/api";
 import { ageFromBirthYear, formatDateTime, toEn, toFa } from "@/lib/format";
+import { Loading, LoadingList } from "@/components/Loading";
 
 interface Row {
   patient: User;
@@ -34,13 +35,13 @@ export default function DoctorPatientsPage() {
     return rows.filter(({ patient }) => displayName(patient).includes(q) || patient.mobile.includes(q));
   }, [rows, query]);
 
-  if (!user) return null;
+  if (!user) return <Loading />;
   return (
     <>
-      <PageHeader title="بیماران" text="بیمارانی که پزشک اصلی یا پزشک مشاور پرونده‌شان هستید." />
-      {rows === null ? null : rows.length === 0 ? (
+      <PageHeader title="بیماران" text="بیمارانی که در مشاوره‌هایشان پزشک اصلی یا پزشک مشاور هستید." />
+      {rows === null ? <LoadingList /> : rows.length === 0 ? (
         <section className="card">
-          <EmptyState icon={UsersRound} title="هنوز بیماری ندارید" text="وقتی اکانت منیجر پرونده‌ای را به شما بسپارد یا همکاری پرونده‌ای را به شما ارجاع دهد، بیمار اینجا دیده می‌شود." />
+          <EmptyState icon={UsersRound} title="هنوز بیماری ندارید" text="وقتی اکانت منیجر مشاوره‌ای را به شما بسپارد یا همکاری مشاوره‌ای را به شما ارجاع دهد، بیمار اینجا دیده می‌شود." />
         </section>
       ) : (
         <section className="card p-4 sm:p-6" style={{ "--i": 1 } as CSSProperties}>

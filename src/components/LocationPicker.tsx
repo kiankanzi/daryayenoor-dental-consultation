@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { defaultDentition, dentitionOptions, ageOf } from "@/components/chart-options";
+import { VIEWS, defaultDentition, dentitionOptions, ageOf, useChartView } from "@/components/chart-options";
 import ToothChart from "@/components/ToothChart";
 import Segmented from "@/components/Segmented";
 import { toFa } from "@/lib/format";
@@ -21,15 +21,18 @@ interface Props {
   person: { birthYear?: number } | null;
   /** what to say while nothing is chosen */
   hint?: string;
+  /** offer named areas of the mouth as well as single teeth */
+  withAreas?: boolean;
 }
 
 /**
  * Where in the mouth something is: single teeth that are pointed at, whole areas that are named, or
  * both. Part of a form; the patient's own chart is drawn from what is saved.
  */
-export default function LocationPicker({ teeth, areas, onChange, person, hint = "یک ناحیه را انتخاب کنید یا روی دندان‌ها بزنید. اگر محل مشخص نیست، خالی بگذارید." }: Props) {
+export default function LocationPicker({ teeth, areas, onChange, person, hint = "یک ناحیه را انتخاب کنید یا روی دندان‌ها بزنید. اگر محل مشخص نیست، خالی بگذارید.", withAreas = true }: Props) {
   const [dentition, setDentition] = useState<ChartDentition>(() => defaultDentition(person));
   const options = dentitionOptions(ageOf(person));
+  const [view, setView] = useChartView();
   // a chosen area is shown on the small chart as a wash over its teeth
   const wash = useMemo<ToothMark[]>(() => areas.filter(isArea).flatMap((a) => areaTeeth(a).map((t) => ({ id: `${a}-${t.fdi}`, source: a, fdi: t.fdi, area: a, state: "complaint", layer: "reported", date: "", by: "" }))), [areas]);
   const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
@@ -37,7 +40,7 @@ export default function LocationPicker({ teeth, areas, onChange, person, hint = 
 
   return (
     <div className="rounded-2xl border border-line p-4" data-location>
-      <div className="space-y-2.5">
+      {withAreas && <div className="mb-4 space-y-2.5 border-b border-line pb-4">
         {GROUPS.map(([group, label]) => (
           <div key={group} className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
             <span className="w-full text-xs font-semibold text-muted sm:w-28">{label}</span>
@@ -51,15 +54,14 @@ export default function LocationPicker({ teeth, areas, onChange, person, hint = 
             })}
           </div>
         ))}
-      </div>
-      <div className="mt-4 border-t border-line pt-4">
-        {options.length > 2 || dentition !== "permanent" ? (
-          <div className="mb-2 flex justify-center">
-            <Segmented label="نوع دندان‌ها" options={options} value={dentition} onChange={setDentition} />
-          </div>
-        ) : null}
-        <div className="mx-auto max-w-[340px]">
-          <ToothChart marks={wash} dentition={dentition} age={ageOf(person)} view="occlusal" picker={{ selected: teeth, onToggle: (fdi) => onChange({ teeth: toggle(teeth, fdi).sort((a, b) => a - b), areas }) }} />
+      </div>}
+      <div>
+        <div className="mb-2 flex flex-wrap justify-center gap-2">
+          {(options.length > 2 || dentition !== "permanent") && <Segmented label="نوع دندان‌ها" options={options} value={dentition} onChange={setDentition} />}
+          <Segmented label="نمای نمودار" options={VIEWS} value={view} onChange={setView} />
+        </div>
+        <div className={view === "occlusal" ? "mx-auto max-w-[340px]" : ""}>
+          <ToothChart marks={wash} dentition={dentition} age={ageOf(person)} view={view} picker={{ selected: teeth, onToggle: (fdi) => onChange({ teeth: toggle(teeth, fdi).sort((a, b) => a - b), areas }) }} />
         </div>
       </div>
       <p className={`mt-3 rounded-xl px-3 py-2 text-center text-sm ${where ? "bg-amber-50 font-semibold text-amber-800" : "bg-brand-50/70 text-muted"}`} aria-live="polite" data-where>

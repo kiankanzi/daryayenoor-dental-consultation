@@ -8,6 +8,7 @@ import { StatusPill } from "@/components/records";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { ApiError, assignConsultant, caseStatus, createUser, displayName, listAllPatients, listAppointments, listCases, listPlans, listUsers, setUserActive, updateUser, type Appointment, type Case, type TreatmentPlan, type User } from "@/lib/api";
 import { formatJalali, formatMobile, toEn, toFa } from "@/lib/format";
+import { LoadingList } from "@/components/Loading";
 
 interface Row {
   patient: User;
@@ -86,7 +87,7 @@ export default function AdminPatientsPage() {
         </p>
       )}
 
-      {rows === null ? null : rows.length === 0 ? (
+      {rows === null ? <LoadingList /> : rows.length === 0 ? (
         <section className="card">
           <EmptyState icon={UsersRound} title="هنوز بیماری ثبت نشده است" text="بیماران با ثبت‌نام در برنامه، یا با افزودن توسط شما، اینجا دیده می‌شوند." />
         </section>
@@ -121,11 +122,11 @@ export default function AdminPatientsPage() {
                         <>
                           {cases[0] ? (
                             <>
-                              <span className="hidden whitespace-nowrap text-muted lg:inline">{toFa(cases.length)} پرونده</span>
+                              <span className="hidden whitespace-nowrap text-muted lg:inline">{toFa(cases.length)} مشاوره</span>
                               <StatusPill status={caseStatus(cases[0], appointments, plans)} />
                             </>
                           ) : (
-                            <span className="whitespace-nowrap rounded-full bg-note px-2.5 py-1 text-xs font-semibold text-note-ink">{p.consultantId ? "بدون پرونده" : "در صف انتظار"}</span>
+                            <span className="whitespace-nowrap rounded-full bg-note px-2.5 py-1 text-xs font-semibold text-note-ink">{p.consultantId ? "بدون مشاوره" : "در صف انتظار"}</span>
                           )}
                           <select aria-label={`اکانت منیجر ${displayName(p)}`} className="field !w-auto min-w-44 flex-1 !py-2 text-sm sm:flex-none" value={p.consultantId ?? ""} onChange={(e) => {
                             const to = consultants.find((c) => c.id === e.target.value);
@@ -154,7 +155,7 @@ export default function AdminPatientsPage() {
                         {p.disabledAt ? <RotateCcw size={15} /> : <Ban size={15} />}
                       </button>
                       <Link href={`/admin/patient?id=${p.id}`} className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 font-semibold text-brand-600 hover:bg-brand-50 sm:px-3">
-                        پرونده
+                        مشاوره
                         <ChevronLeft size={16} />
                       </Link>
                       </div>

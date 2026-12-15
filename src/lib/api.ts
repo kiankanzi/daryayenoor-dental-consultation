@@ -2,6 +2,7 @@ import type { ActionName } from "./actions";
 import { MAX_FILE_BYTES } from "./case-meta";
 import * as core from "./core";
 import { toFa } from "./format";
+import { track } from "./activity";
 import { call, download, getMode, upload } from "./remote";
 
 // What the pages import.
@@ -16,7 +17,7 @@ export { DATA_CHANGED, getMode, stayAwake, type Mode } from "./remote";
 type Action<A extends unknown[], R> = (...args: A) => Promise<R>;
 
 function action<A extends unknown[], R>(name: ActionName, local: Action<A, R>): Action<A, R> {
-  return async (...args: A) => ((await getMode()).server ? call<R>(name, args) : local(...args));
+  return async (...args: A) => ((await getMode()).server ? call<R>(name, args) : track(local(...args)));
 }
 
 export const requestOtp = action("requestOtp", core.requestOtp);
@@ -43,6 +44,8 @@ export const getAvailableSlots = action("getAvailableSlots", core.getAvailableSl
 export const bookAppointment = action("bookAppointment", core.bookAppointment);
 export const rescheduleAppointment = action("rescheduleAppointment", core.rescheduleAppointment);
 export const getRescheduleSlots = action("getRescheduleSlots", core.getRescheduleSlots);
+export const getDoctorCalendar = action("getDoctorCalendar", core.getDoctorCalendar);
+export const getRescheduleCalendar = action("getRescheduleCalendar", core.getRescheduleCalendar);
 export const cancelAppointment = action("cancelAppointment", core.cancelAppointment);
 export const joinCall = action("joinCall", core.joinCall);
 export const getCall = action("getCall", core.getCall);
@@ -50,6 +53,7 @@ export const listAppointments = action("listAppointments", core.listAppointments
 export const listMyAppointments = action("listMyAppointments", core.listMyAppointments);
 export const listFiles = action("listFiles", core.listFiles);
 export const deleteFile = action("deleteFile", core.deleteFile);
+export const updateFileDetails = action("updateFileDetails", core.updateFileDetails);
 export const listPayments = action("listPayments", core.listPayments);
 export const addPayment = action("addPayment", core.addPayment);
 export const removePayment = action("removePayment", core.removePayment);
@@ -92,10 +96,10 @@ export const listTimeline = action("listTimeline", core.listTimeline);
 
 /* ---- actions that carry a file: on the server the contents go up first, then the action names the upload ---- */
 
-export const uploadFile: typeof core.uploadFile = async (patientId, file, kind, caseId) => {
-  if (!(await getMode()).server) return core.uploadFile(patientId, file, kind, caseId);
+export const uploadFile: typeof core.uploadFile = async (patientId, file, details) => {
+  if (!(await getMode()).server) return core.uploadFile(patientId, file, details);
   checkSize(file);
-  return call("uploadFile" satisfies ActionName, [patientId, await upload(file as File), kind, caseId]);
+  return call("uploadFile" satisfies ActionName, [patientId, await upload(file as File), details]);
 };
 
 export const sendMessage: typeof core.sendMessage = async (patientId, peer, input) => {

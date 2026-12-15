@@ -1,10 +1,10 @@
 import { STATE_BY_ID, type ToothMark, type Layer } from "./tooth-states";
 import { SURFACES, areaTeeth, isArea, toothByFdi, whereText, type Surface } from "./teeth";
 import type { CallType, FileKind, Severity } from "./case-meta";
-import { BOOKING_DAYS_AHEAD, CALL_OPENS_MINUTES_BEFORE, LATE_WINDOW_MINUTES, MAX_FILE_BYTES, MAX_NAME_LENGTH, PATIENT_FILES_BYTES, SLOT_MINUTES } from "./case-meta";
+import { BOOKING_DAYS_AHEAD, CALL_OPENS_MINUTES_BEFORE, FILE_KINDS, FILE_TYPES, LATE_WINDOW_MINUTES, MAX_FILE_BYTES, MAX_FILE_NOTE, MAX_FILE_TITLE, MAX_NAME_LENGTH, PATIENT_FILES_BYTES, SLOT_MINUTES } from "./case-meta";
 import * as browserFiles from "./files";
-import { ageFromBirthYear, clinicTime, clinicWeekday, currentJalaliYear, formatDateTime, formatToman, isoDay, normalizeMobile, toEn, toFa } from "./format";
-import { TREATMENTS, TREATMENT_BY_ID } from "./treatments";
+import { ageFromBirthYear, clinicTime, clinicWeekday, currentJalaliYear, formatDateTime, formatTime, formatToman, isoDay, normalizeMobile, toEn, toFa } from "./format";
+import { ARCHES, CUSTOM_TREATMENT, TREATMENTS, TREATMENT_BY_ID, archOrder, type TreatmentOption, type Where } from "./treatments";
 
 // The clinic's rules: who may do what, and what each action changes.
 //
@@ -174,8 +174,19 @@ export interface PlanItem {
   treatment: string;
   /** shown name; the treatment's label unless the doctor wrote their own */
   title: string;
+  /** the first tooth of `teeth` (items written before several teeth were possible have only this) */
   fdi?: number;
+  /** every tooth the treatment is done on; for a bridge, its units in order along the arch */
+  teeth?: number[];
+  /** for a bridge: the teeth it replaces; the other teeth of the span carry it */
+  pontics?: number[];
+  /** for a treatment of a whole jaw */
+  arches?: string[];
+  /** for a treatment of parts of the mouth */
+  areas?: string[];
   surfaces?: Surface[];
+  /** the treatment's own choices, such as the material, by the option's id */
+  options?: Record<string, string>;
   /** toman */
   price: number;
   status: "proposed" | "completed";
@@ -205,9 +216,53 @@ export interface MediaFile {
   mime: string;
   size: number;
   kind: FileKind;
+  /** the exact kind within `kind`: a panoramic x-ray, a lab result… (see FILE_TYPES) */
+  type?: string;
+  /** a name for the file other than its file name */
+  title?: string;
+  /** the day the picture was taken or the document written, as YYYY-MM-DD */
+  takenOn?: string;
+  /** teeth the file shows or is about */
+  teeth?: number[];
+  note?: string;
   uploadedAt: string;
   uploadedBy: string;
   uploadedById?: string;
+}
+
+/** What the person uploading says about a file. */
+export interface FileDetails {
+  kind: FileKind;
+  /** the consultation the file belongs to; none when it is about the patient in general */
+  caseId?: string;
+  type?: string;
+  title?: string;
+  takenOn?: string;
+  teeth?: number[];
+  note?: string;
+}
+
+function checkedFileDetails(db: Db, patientId: string, d: unknown): Pick<MediaFile, "kind" | "caseId" | "type" | "title" | "takenOn" | "teeth" | "note"> {
+  const given = (d && typeof d === "object" ? d : { kind: d }) as Partial<Record<keyof FileDetails, unknown>>;
+  const kind = FILE_KINDS.find(([id]) => id === given.kind)?.[0];
+  if (!kind) throw new ApiError("نوع فایل را انتخاب کنید.");
+  const caseId = typeof given.caseId === "string" && given.caseId ? given.caseId : undefined;
+  if (caseId && !db.cases.some((c) => c.id === caseId && c.patientId === patientId)) throw new ApiError("مشاورهٔ انتخاب‌شده از این بیمار نیست.");
+  const type = FILE_TYPES[kind].find(([id]) => id === given.type)?.[0];
+  const text = (v: unknown, max: number, what: string) => {
+    const t = typeof v === "string" ? v.trim() : "";
+    if (t.length > max) throw new ApiError(`${what} را کوتاه‌تر بنویسید.`);
+    return t || undefined;
+  };
+  let takenOn: string | undefined;
+  if (typeof given.takenOn === "string" && given.takenOn) {
+    const at = /^\d{4}-\d{2}-\d{2}$/.test(given.takenOn) ? new Date(`${given.takenOn}T12:00:00Z`) : null;
+    if (!at || Number.isNaN(at.getTime()) || at.toISOString().slice(0, 10) !== given.takenOn || at.getTime() > Date.now() + 36 * 3600_000 || at.getUTCFullYear() < 1950) throw new ApiError("تاریخ تهیهٔ فایل درست نیست.");
+    takenOn = given.takenOn;
+  }
+  const teeth = Array.isArray(given.teeth) ? [...new Set(given.teeth.filter((n): n is number => Number.isInteger(n)))] : [];
+  if (teeth.some((f) => !toothByFdi(f)) || teeth.length > 32) throw new ApiError("شمارهٔ دندان درست نیست.");
+  return { kind, caseId, type, title: text(given.title, MAX_FILE_TITLE, "عنوان"), takenOn, teeth: teeth.length ? teeth.sort((a, b) => a - b) : undefined, note: text(given.note, MAX_FILE_NOTE, "توضیح") };
 }
 
 /** Something that happened and that a person should know about. */
@@ -301,6 +356,12 @@ export interface CatalogItem {
   state?: string;
   /** a tooth must be named */
   tooth: boolean;
+  /** what the treatment is done on: see treatments.ts */
+  where: Where;
+  surfaces?: boolean;
+  options?: TreatmentOption[];
+  /** the usual price is per tooth or unit */
+  perUnit?: boolean;
   /** usual price in toman; unset until an admin enters it */
   price?: number;
   /** offered to doctors when they write a plan */
@@ -808,7 +869,8 @@ export async function getToothMarks(patientId: string): Promise<ToothMark[]> {
   for (const c of db.cases.filter((x) => x.patientId === patientId)) {
     for (const p of c.problems) {
       const note = [p.tags.join("، "), p.text].filter(Boolean).join(": ") || undefined;
-      for (const [fdi, area] of spread(p.teeth, p.areas)) marks.push({ id: `${p.id}-${fdi}`, source: p.id, fdi, area, state: "complaint", layer: "reported", note, caseId: c.id, date: c.createdAt, by: c.createdBy });
+      // what the patient said stands until the doctor's diagnosis of the consultation replaces it
+      for (const [fdi, area] of spread(p.teeth, p.areas)) marks.push({ id: `${p.id}-${fdi}`, source: p.id, fdi, area, state: "complaint", layer: "reported", note, caseId: c.id, date: c.createdAt, until: c.diagnosis?.submittedAt, by: c.createdBy });
     }
     for (const f of c.diagnosis?.findings ?? []) {
       for (const [fdi, area] of spread(f.teeth, f.areas)) marks.push({ id: `${f.id}-${fdi}`, source: f.id, fdi, area, state: f.state, layer: "existing", note: f.note, caseId: c.id, date: f.addedAt, until: f.removedAt, by: name(c.diagnosis!.doctorId) });
@@ -816,12 +878,21 @@ export async function getToothMarks(patientId: string): Promise<ToothMark[]> {
   }
   for (const p of db.plans.filter((x) => x.patientId === patientId && x.submittedAt)) {
     for (const i of p.items) {
-      const state = TREATMENT_BY_ID[i.treatment]?.state;
-      if (!i.fdi || !state) continue;
+      const t = TREATMENT_BY_ID[i.treatment];
+      if (!t?.state) continue;
+      // only a fixed brace shows on the teeth; aligners and plates do not
+      if (i.treatment === "orthodontic" && i.options?.appliance && i.options.appliance !== "fixed") continue;
+      const teeth = i.teeth ?? (i.fdi ? [i.fdi] : []);
+      const spots: [number, string | undefined, string][] =
+        t.where === "arch"
+          ? (i.arches ?? []).flatMap((a) => spread([], [a]).map(([fdi, area]): [number, string | undefined, string] => [fdi, area, t.state!]))
+          : teeth.map((fdi) => [fdi, undefined, i.pontics?.includes(fdi) ? "bridge_pontic" : t.state!]);
       const from = i.addedAt && i.addedAt > p.submittedAt! ? i.addedAt : p.submittedAt!;
-      const base = { source: `plan-${i.id}`, fdi: i.fdi, state, surfaces: i.surfaces, note: i.note, caseId: p.caseId, by: name(p.doctorId) };
-      marks.push({ ...base, id: `plan-${i.id}-p`, layer: "proposed" as Layer, date: from, until: i.completedAt });
-      if (i.completedAt) marks.push({ ...base, id: `plan-${i.id}-c`, layer: "completed" as Layer, date: i.completedAt });
+      for (const [fdi, area, state] of spots) {
+        const base = { source: `plan-${i.id}`, fdi, area, state, surfaces: teeth.length === 1 ? i.surfaces : undefined, note: i.note, caseId: p.caseId, by: name(p.doctorId) };
+        marks.push({ ...base, id: `plan-${i.id}-${fdi}-p`, layer: "proposed" as Layer, date: from, until: i.completedAt });
+        if (i.completedAt) marks.push({ ...base, id: `plan-${i.id}-${fdi}-c`, layer: "completed" as Layer, date: i.completedAt });
+      }
     }
   }
   return marks;
@@ -853,7 +924,7 @@ function checkedTeam(db: Db, doctorIds: string[], already: string[] = []): strin
   const ids = [...new Set(doctorIds)];
   for (const id of ids) {
     const doctor = db.users.find((u) => u.id === id && u.role === "doctor");
-    if (!doctor) throw new ApiError("پزشکان پرونده فقط از پزشکان کلینیک انتخاب می‌شوند.");
+    if (!doctor) throw new ApiError("پزشکان مشاوره فقط از پزشکان کلینیک انتخاب می‌شوند.");
     if (doctor.disabledAt && !already.includes(id)) throw new ApiError(`${displayName(doctor)} دیگر در کلینیک فعال نیست.`);
   }
   return ids;
@@ -881,9 +952,9 @@ export async function createCase(patientId: string, input: CaseInput): Promise<C
   const db = read();
   const actor = requireCoordinator(db, patientId);
   const patient = openPatient(db, patientId);
-  if (!patient.contactedAt) throw new ApiError("پیش از باز کردن پرونده، تماس با بیمار را ثبت کنید.");
+  if (!patient.contactedAt) throw new ApiError("پیش از ثبت مشاوره، تماس با بیمار را ثبت کنید.");
   const [doctorId] = checkedTeam(db, [input.doctorId]);
-  if (!doctorId) throw new ApiError("پزشک پرونده را انتخاب کنید.");
+  if (!doctorId) throw new ApiError("پزشک مشاوره را انتخاب کنید.");
   const problems: Problem[] = input.problems
     .map((p) => ({ ...p, ...cleanWhere(p.teeth, p.areas), tags: [...new Set(p.tags)], text: p.text.trim() }))
     .filter((p) => p.text || p.tags.length || p.teeth.length || p.areas.length)
@@ -893,7 +964,7 @@ export async function createCase(patientId: string, input: CaseInput): Promise<C
   const created: Case = {
     id: newId(),
     patientId,
-    title: input.title.trim() || problems[0]?.tags[0] || (problems.length === 0 ? "معاینهٔ کامل" : `پروندهٔ ${toFa(number)}`),
+    title: input.title.trim() || problems[0]?.tags[0] || (problems.length === 0 ? "معاینهٔ کامل" : `مشاورهٔ ${toFa(number)}`),
     problems,
     goal: { fullCheckup: input.goal.fullCheckup === true, text: String(input.goal.text ?? "").trim() },
     doctorIds: [doctorId],
@@ -902,9 +973,9 @@ export async function createCase(patientId: string, input: CaseInput): Promise<C
     createdBy: displayName(actor),
   };
   db.cases.push(created);
-  record(db, actor, `پروندهٔ «${created.title}» را باز کرد`, patientId);
-  notify(db, actor, [patientId], `پروندهٔ «${created.title}» برای شما باز شد.`, patientId);
-  notify(db, actor, [doctorId], `پروندهٔ «${created.title}» (${displayName(patient)}) به شما سپرده شد.`, patientId);
+  record(db, actor, `مشاورهٔ «${created.title}» را باز کرد`, patientId);
+  notify(db, actor, [patientId], `مشاورهٔ «${created.title}» برای شما باز شد.`, patientId);
+  notify(db, actor, [doctorId], `مشاورهٔ «${created.title}» (${displayName(patient)}) به شما سپرده شد.`, patientId);
   write(db);
   return created;
 }
@@ -916,22 +987,22 @@ export async function createCase(patientId: string, input: CaseInput): Promise<C
 export async function setCaseTeam(caseId: string, doctorIds: string[], leadDoctorId?: string): Promise<Case> {
   const db = read();
   const found = db.cases.find((c) => c.id === caseId);
-  if (!found) throw new ApiError("پرونده پیدا نشد.");
+  if (!found) throw new ApiError("مشاوره پیدا نشد.");
   const actor = requireCoordinator(db, found.patientId);
   if (found.closedAt) throw new ApiError(CASE_CLOSED);
   const team = checkedTeam(db, doctorIds, found.doctorIds);
-  if (team.length === 0) throw new ApiError("هر پرونده یک پزشک اصلی دارد.");
+  if (team.length === 0) throw new ApiError("هر مشاوره یک پزشک اصلی دارد.");
   const booked = db.appointments.filter((a) => a.caseId === caseId && a.status === "booked" && new Date(a.start) > new Date()).map((a) => a.doctorId);
   const missing = booked.find((id) => !team.includes(id));
-  if (missing) throw new ApiError("پزشکی که نوبت فعال دارد را نمی‌توان از پرونده حذف کرد. ابتدا نوبت را لغو کنید.");
+  if (missing) throw new ApiError("پزشکی که نوبت فعال دارد را نمی‌توان از مشاوره حذف کرد. ابتدا نوبت را لغو کنید.");
   const lead = team.includes(leadDoctorId ?? "") ? leadDoctorId! : team.includes(found.leadDoctorId ?? "") ? found.leadDoctorId! : team[0];
   const added = team.filter((id) => !found.doctorIds.includes(id));
   const newLead = lead !== found.leadDoctorId;
   found.doctorIds = [lead, ...team.filter((id) => id !== lead)];
   found.leadDoctorId = lead;
-  record(db, actor, `پزشکان پروندهٔ «${found.title}» را تغییر داد`, found.patientId);
-  notify(db, actor, added.filter((id) => id !== lead), `به‌عنوان پزشک مشاور به پروندهٔ «${found.title}» (${nameOf(db, found.patientId)}) اضافه شدید.`, found.patientId);
-  if (newLead) notify(db, actor, [lead], `پزشک اصلی پروندهٔ «${found.title}» (${nameOf(db, found.patientId)}) شدید.`, found.patientId);
+  record(db, actor, `پزشکان مشاورهٔ «${found.title}» را تغییر داد`, found.patientId);
+  notify(db, actor, added.filter((id) => id !== lead), `به‌عنوان پزشک مشاور به مشاورهٔ «${found.title}» (${nameOf(db, found.patientId)}) اضافه شدید.`, found.patientId);
+  if (newLead) notify(db, actor, [lead], `پزشک اصلی مشاورهٔ «${found.title}» (${nameOf(db, found.patientId)}) شدید.`, found.patientId);
   write(db);
   return found;
 }
@@ -953,8 +1024,8 @@ export async function saveDiagnosis(caseId: string, input: DiagnosisInput): Prom
   const db = read();
   const actor = requireDoctor(db);
   const c = db.cases.find((x) => x.id === caseId);
-  if (!c || !c.doctorIds.includes(actor.id)) throw new ApiError("پرونده پیدا نشد.");
-  if (c.leadDoctorId !== actor.id) throw new ApiError("تشخیص را پزشک اصلی پرونده ثبت می‌کند.");
+  if (!c || !c.doctorIds.includes(actor.id)) throw new ApiError("مشاوره پیدا نشد.");
+  if (c.leadDoctorId !== actor.id) throw new ApiError("تشخیص را پزشک اصلی مشاوره ثبت می‌کند.");
   if (c.closedAt) throw new ApiError(CASE_CLOSED);
   const summary = input.summary.trim();
   const now = new Date().toISOString();
@@ -976,25 +1047,25 @@ export async function saveDiagnosis(caseId: string, input: DiagnosisInput): Prom
   const ended = before.filter((x) => !kept.has(x.id)).map((x) => ({ ...x, removedAt: x.removedAt ?? now }));
   const first = !c.diagnosis;
   c.diagnosis = { doctorId: actor.id, summary, findings: [...current, ...ended], submittedAt: c.diagnosis?.submittedAt ?? now, updatedAt: now };
-  record(db, actor, first ? `تشخیص پروندهٔ «${c.title}» را ثبت کرد` : `تشخیص پروندهٔ «${c.title}» را به‌روز کرد`, c.patientId);
-  notify(db, actor, [c.patientId, consultantOf(db, c.patientId)], `${displayName(actor)} تشخیص پروندهٔ «${c.title}» (${nameOf(db, c.patientId)}) را ${first ? "ثبت" : "به‌روز"} کرد.`, c.patientId);
+  record(db, actor, first ? `تشخیص مشاورهٔ «${c.title}» را ثبت کرد` : `تشخیص مشاورهٔ «${c.title}» را به‌روز کرد`, c.patientId);
+  notify(db, actor, [c.patientId, consultantOf(db, c.patientId)], `${displayName(actor)} تشخیص مشاورهٔ «${c.title}» (${nameOf(db, c.patientId)}) را ${first ? "ثبت" : "به‌روز"} کرد.`, c.patientId);
   write(db);
   return c;
 }
 
-const CASE_CLOSED = "این پرونده بسته شده است. برای ادامه، آن را بازگشایی کنید.";
+const CASE_CLOSED = "این مشاوره بسته شده است. برای ادامه، آن را بازگشایی کنید.";
 
 /** Close a finished case, or open it again. A case with an appointment ahead cannot be closed. */
 export async function setCaseClosed(caseId: string, closed: boolean): Promise<Case> {
   const db = read();
   const found = db.cases.find((c) => c.id === caseId);
-  if (!found) throw new ApiError("پرونده پیدا نشد.");
+  if (!found) throw new ApiError("مشاوره پیدا نشد.");
   const actor = requireCoordinator(db, found.patientId);
   if (closed === !!found.closedAt) return found;
-  if (closed && db.appointments.some((a) => a.caseId === caseId && a.status === "booked" && new Date(a.start).getTime() > Date.now())) throw new ApiError("این پرونده نوبت رزروشده دارد. ابتدا نوبت را لغو کنید یا تا پایان آن صبر کنید.");
+  if (closed && db.appointments.some((a) => a.caseId === caseId && a.status === "booked" && new Date(a.start).getTime() > Date.now())) throw new ApiError("این مشاوره نوبت رزروشده دارد. ابتدا نوبت را لغو کنید یا تا پایان آن صبر کنید.");
   found.closedAt = closed ? new Date().toISOString() : undefined;
-  record(db, actor, closed ? `پروندهٔ «${found.title}» را بست` : `پروندهٔ «${found.title}» را بازگشایی کرد`, found.patientId);
-  notify(db, actor, [found.patientId, ...found.doctorIds], closed ? `پروندهٔ «${found.title}» (${nameOf(db, found.patientId)}) بسته شد.` : `پروندهٔ «${found.title}» (${nameOf(db, found.patientId)}) بازگشایی شد.`, found.patientId);
+  record(db, actor, closed ? `مشاورهٔ «${found.title}» را بست` : `مشاورهٔ «${found.title}» را بازگشایی کرد`, found.patientId);
+  notify(db, actor, [found.patientId, ...found.doctorIds], closed ? `مشاورهٔ «${found.title}» (${nameOf(db, found.patientId)}) بسته شد.` : `مشاورهٔ «${found.title}» (${nameOf(db, found.patientId)}) بازگشایی شد.`, found.patientId);
   write(db);
   return found;
 }
@@ -1053,11 +1124,11 @@ export async function bookAppointment(input: { caseId: string; doctorId: string;
   await delay();
   const db = read();
   const found = db.cases.find((c) => c.id === input.caseId);
-  if (!found) throw new ApiError("پرونده پیدا نشد.");
+  if (!found) throw new ApiError("مشاوره پیدا نشد.");
   const actor = requireCoordinator(db, found.patientId);
   const patient = openPatient(db, found.patientId);
   if (found.closedAt) throw new ApiError(CASE_CLOSED);
-  if (!found.doctorIds.includes(input.doctorId)) throw new ApiError("ابتدا این پزشک را به پرونده اضافه کنید.");
+  if (!found.doctorIds.includes(input.doctorId)) throw new ApiError("ابتدا این پزشک را به مشاوره اضافه کنید.");
   if (input.type !== "video" && input.type !== "voice") throw new ApiError("نوع تماس را انتخاب کنید.");
   const start = checkedStart(db, { patientId: found.patientId, doctorId: input.doctorId }, input.start);
   const doctor = db.users.find((u) => u.id === input.doctorId)!;
@@ -1114,6 +1185,81 @@ export async function getRescheduleSlots(id: string, day: string): Promise<Slot[
   const db = read();
   const { a } = changeableAppointment(db, id);
   return freeSlots(db, a.doctorId, day, a.id);
+}
+
+/** One time on a doctor's calendar. */
+export interface CalendarSlot {
+  start: string;
+  /** HH:MM on the clinic's clock */
+  time: string;
+  /** free to book; booked by someone; or the appointment that is being moved */
+  state: "free" | "booked" | "current";
+  /** the patient of a booked time, for staff who may see that patient */
+  patient?: string;
+}
+
+export interface CalendarDay {
+  /** yyyy-mm-dd on the clinic's clock */
+  day: string;
+  /** the doctor works on this day */
+  open: boolean;
+  slots: CalendarSlot[];
+}
+
+/**
+ * A doctor's days from today to the end of the booking window: every time within their working
+ * hours, free or booked, and booked times outside them too. Times already past are left out.
+ */
+function calendarOf(db: Db, doctorId: string, viewer: User, movingId?: string): CalendarDay[] {
+  const doctor = db.users.find((u) => u.id === doctorId && u.role === "doctor");
+  if (!doctor) throw new ApiError("پزشک پیدا نشد.");
+  const booked = db.appointments.filter((a) => a.doctorId === doctorId && a.status === "booked");
+  const now = Date.now();
+  const days: CalendarDay[] = [];
+  for (let i = 0; i < BOOKING_DAYS_AHEAD; i++) {
+    const day = isoDay(new Date(now + i * 86_400_000));
+    const weekday = clinicWeekday(clinicTime(day, "12:00"));
+    const ranges = doctor.disabledAt ? [] : (doctor.hours ?? []).filter((h) => h.day === weekday);
+    const times = new Set<string>();
+    for (const range of ranges) for (let m = minutesOf(range.from); m + SLOT_MINUTES <= minutesOf(range.to); m += SLOT_MINUTES) times.add(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
+    const dayStart = clinicTime(day).getTime();
+    const onDay = booked.filter((a) => {
+      const t = new Date(a.start).getTime();
+      return t >= dayStart && t < dayStart + 86_400_000;
+    });
+    // a booking outside the hours (the hours changed after it was made) is still shown
+    for (const a of onDay) times.add(toEn(formatTime(a.start)));
+    const slots: CalendarSlot[] = [];
+    for (const time of [...times].sort()) {
+      const start = clinicTime(day, time).getTime();
+      if (start <= now) continue;
+      const taken = onDay.find((a) => Math.abs(new Date(a.start).getTime() - start) < SLOT_MS);
+      if (!taken) {
+        if (ranges.length) slots.push({ start: new Date(start).toISOString(), time, state: "free" });
+        continue;
+      }
+      const seen = viewer.role !== "patient" && canAccess(db, viewer, taken.patientId);
+      slots.push({ start: new Date(start).toISOString(), time, state: taken.id === movingId ? "current" : "booked", patient: seen ? nameOf(db, taken.patientId) : undefined });
+    }
+    days.push({ day, open: ranges.length > 0, slots });
+  }
+  return days;
+}
+
+/** A doctor's free and booked times, for the staff who book appointments. */
+export async function getDoctorCalendar(doctorId: string): Promise<CalendarDay[]> {
+  const db = read();
+  const actor = me(db);
+  if (actor.role === "patient") throw new ApiError("نوبت را اکانت منیجر رزرو می‌کند.");
+  if (actor.role === "doctor" && actor.id !== doctorId) throw new ApiError("فقط تقویم خودتان را می‌بینید.");
+  return calendarOf(db, doctorId, actor);
+}
+
+/** The calendar of an appointment's doctor, for moving that appointment. */
+export async function getRescheduleCalendar(id: string): Promise<CalendarDay[]> {
+  const db = read();
+  const { a, actor } = changeableAppointment(db, id);
+  return calendarOf(db, a.doctorId, actor, a.id);
 }
 
 /** The patient, the doctor of the appointment and the consultant may each cancel, until the start time. */
@@ -1192,13 +1338,12 @@ export async function listFiles(patientId: string): Promise<MediaFile[]> {
   return db.files.filter((f) => f.patientId === patientId).sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
 }
 
-export async function uploadFile(patientId: string, file: FileLike, kind: FileKind, caseId?: string): Promise<MediaFile> {
+export async function uploadFile(patientId: string, file: FileLike, details: FileDetails): Promise<MediaFile> {
   const db = read();
   const actor = requireAccess(db, patientId, true);
   if (file.size > MAX_FILE_BYTES) throw new ApiError(`حجم «${file.name}» بیشتر از ${toFa(MAX_FILE_BYTES / 1024 / 1024)} مگابایت است.`);
   if (file.size === 0) throw new ApiError(`فایل «${file.name}» خالی است.`);
-  if (caseId && !db.cases.some((c) => c.id === caseId && c.patientId === patientId)) throw new ApiError("پروندهٔ انتخاب‌شده از این بیمار نیست.");
-  const meta: MediaFile = { id: newId(), patientId, caseId, name: file.name, mime: file.type || "application/octet-stream", size: file.size, kind, uploadedAt: new Date().toISOString(), uploadedBy: displayName(actor), uploadedById: actor.id };
+  const meta: MediaFile = { id: newId(), patientId, name: file.name, mime: file.type || "application/octet-stream", size: file.size, ...checkedFileDetails(db, patientId, details), uploadedAt: new Date().toISOString(), uploadedBy: displayName(actor), uploadedById: actor.id };
   try {
     await backing.putBlob(meta.id, file);
   } catch {
@@ -1209,6 +1354,21 @@ export async function uploadFile(patientId: string, file: FileLike, kind: FileKi
   fresh.files.push(meta);
   record(fresh, actor, `فایل «${meta.name}» را بارگذاری کرد`, patientId);
   write(fresh);
+  return meta;
+}
+
+/** Change what is said about a file: its consultation, kind, name, date, teeth and note. */
+export async function updateFileDetails(fileId: string, details: FileDetails): Promise<MediaFile> {
+  const db = read();
+  const meta = db.files.find((f) => f.id === fileId);
+  if (!meta) throw new ApiError("فایل پیدا نشد.");
+  const actor = requireAccess(db, meta.patientId, true);
+  if (actor.role === "doctor" && meta.uploadedById !== actor.id) throw new ApiError("جزئیات فایل‌هایی را که دیگران بارگذاری کرده‌اند، اکانت منیجر ویرایش می‌کند.");
+  const next = checkedFileDetails(db, meta.patientId, details);
+  for (const key of ["caseId", "type", "title", "takenOn", "teeth", "note"] as const) delete meta[key];
+  Object.assign(meta, Object.fromEntries(Object.entries(next).filter(([, v]) => v !== undefined)));
+  record(db, actor, `جزئیات فایل «${meta.title ?? meta.name}» را ویرایش کرد`, meta.patientId);
+  write(db);
   return meta;
 }
 
@@ -1256,7 +1416,7 @@ export async function addPayment(patientId: string, input: { amount: number; des
   const actor = requireCoordinator(db, patientId);
   if (!Number.isFinite(input.amount) || input.amount <= 0) throw new ApiError("مبلغ را به تومان و بزرگ‌تر از صفر وارد کنید.");
   if (!input.description.trim()) throw new ApiError("بنویسید این پرداخت بابت چیست.");
-  if (input.caseId && !db.cases.some((c) => c.id === input.caseId && c.patientId === patientId)) throw new ApiError("پروندهٔ انتخاب‌شده از این بیمار نیست.");
+  if (input.caseId && !db.cases.some((c) => c.id === input.caseId && c.patientId === patientId)) throw new ApiError("مشاورهٔ انتخاب‌شده از این بیمار نیست.");
   const payment: Payment = { id: newId(), patientId, caseId: input.caseId, amount: Math.round(input.amount), description: input.description.trim(), method: input.method, paidAt: new Date().toISOString(), recordedBy: displayName(actor) };
   db.payments.push(payment);
   record(db, actor, `پرداخت ${formatToman(payment.amount)} را بابت «${payment.description}» ثبت کرد`, patientId, "payment");
@@ -1385,7 +1545,7 @@ export async function createReferral(input: { caseId: string; toDoctorId: string
   const db = read();
   const actor = requireDoctor(db);
   const c = db.cases.find((x) => x.id === input.caseId);
-  if (!c || !c.doctorIds.includes(actor.id)) throw new ApiError("فقط پزشکان همین پرونده می‌توانند ارجاع بدهند.");
+  if (!c || !c.doctorIds.includes(actor.id)) throw new ApiError("فقط پزشکان همین مشاوره می‌توانند ارجاع بدهند.");
   if (c.closedAt) throw new ApiError(CASE_CLOSED);
   const target = db.users.find((u) => u.id === input.toDoctorId && u.role === "doctor" && !u.disabledAt);
   if (!target || target.id === actor.id) throw new ApiError("همکار موردنظر را انتخاب کنید.");
@@ -1397,9 +1557,9 @@ export async function createReferral(input: { caseId: string; toDoctorId: string
   db.referrals.push(referral);
   const joined = !c.doctorIds.includes(target.id);
   if (joined) c.doctorIds.push(target.id);
-  record(db, actor, joined ? `پروندهٔ «${c.title}» را به ${displayName(target)} ارجاع داد؛ ${displayName(target)} پزشک مشاور پرونده شد` : `دربارهٔ پروندهٔ «${c.title}» از ${displayName(target)} نظر خواست`, c.patientId);
-  notify(db, actor, [target.id], `${displayName(actor)} پروندهٔ «${c.title}» (${nameOf(db, c.patientId)}) را به شما ارجاع داد. پروندهٔ بیمار در دسترس شماست.`, undefined, "/doctor");
-  if (joined) notify(db, actor, [c.patientId, consultantOf(db, c.patientId)], `${displayName(target)} به‌عنوان پزشک مشاور به پروندهٔ «${c.title}» (${nameOf(db, c.patientId)}) اضافه شد.`, c.patientId);
+  record(db, actor, joined ? `مشاورهٔ «${c.title}» را به ${displayName(target)} ارجاع داد؛ ${displayName(target)} به‌عنوان پزشک مشاور به این مشاوره پیوست` : `دربارهٔ مشاورهٔ «${c.title}» از ${displayName(target)} نظر خواست`, c.patientId);
+  notify(db, actor, [target.id], `${displayName(actor)} مشاورهٔ «${c.title}» (${nameOf(db, c.patientId)}) را به شما ارجاع داد. پروندهٔ بیمار در دسترس شماست.`, undefined, "/doctor");
+  if (joined) notify(db, actor, [c.patientId, consultantOf(db, c.patientId)], `${displayName(target)} به‌عنوان پزشک مشاور به مشاورهٔ «${c.title}» (${nameOf(db, c.patientId)}) اضافه شد.`, c.patientId);
   write(db);
   return referral;
 }
@@ -1418,7 +1578,7 @@ export async function replyReferral(id: string, text: string): Promise<Referral>
   r.reply = reply;
   r.repliedAt = new Date().toISOString();
   record(db, actor, `به ارجاع ${nameOf(db, r.fromDoctorId)} پاسخ داد`, r.patientId);
-  notify(db, actor, [r.fromDoctorId, consultantOf(db, r.patientId)], `${displayName(actor)} به ارجاع پروندهٔ ${nameOf(db, r.patientId)} پاسخ داد.`, r.patientId);
+  notify(db, actor, [r.fromDoctorId, consultantOf(db, r.patientId)], `${displayName(actor)} به ارجاع مشاورهٔ ${nameOf(db, r.patientId)} پاسخ داد.`, r.patientId);
   write(db);
   return r;
 }
@@ -1438,8 +1598,8 @@ export async function listPlans(patientId: string): Promise<TreatmentPlan[]> {
 function editablePlan(db: Db, caseId: string): TreatmentPlan {
   const actor = me(db);
   const c = db.cases.find((x) => x.id === caseId);
-  if (!c) throw new ApiError("پرونده پیدا نشد.");
-  if (actor.role !== "doctor" || c.leadDoctorId !== actor.id) throw new ApiError("طرح درمان را پزشک اصلی پرونده می‌نویسد.");
+  if (!c) throw new ApiError("مشاوره پیدا نشد.");
+  if (actor.role !== "doctor" || c.leadDoctorId !== actor.id) throw new ApiError("طرح درمان را پزشک اصلی مشاوره می‌نویسد.");
   if (c.closedAt) throw new ApiError(CASE_CLOSED);
   let plan = db.plans.find((p) => p.caseId === caseId);
   const now = new Date().toISOString();
@@ -1455,10 +1615,70 @@ function editablePlan(db: Db, caseId: string): TreatmentPlan {
 export interface PlanItemInput {
   treatment: string;
   title?: string;
+  /** the tooth of a one-tooth treatment */
   fdi?: number;
+  teeth?: number[];
+  /** for a bridge: the teeth it replaces */
+  pontics?: number[];
+  arches?: string[];
+  areas?: string[];
   surfaces?: Surface[];
+  options?: Record<string, string>;
   price: number;
   note?: string;
+}
+
+/** Where and how a treatment is done, checked against what the treatment asks for. */
+function planPlace(treatment: CatalogItem, input: PlanItemInput) {
+  const numbers = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((n): n is number => Number.isInteger(n)))] : []);
+  let teeth = numbers(input.teeth);
+  if (teeth.length === 0 && Number.isInteger(input.fdi) && input.fdi) teeth = [input.fdi];
+  if (teeth.some((f) => !toothByFdi(f))) throw new ApiError("شمارهٔ دندان درست نیست.");
+  if (teeth.length > 32) throw new ApiError("تعداد دندان‌ها بیش از حد است.");
+  let pontics: number[] | undefined;
+  let arches: string[] | undefined;
+  let areas: string[] | undefined;
+  switch (treatment.where) {
+    case "tooth":
+      if (teeth.length > 1) throw new ApiError("این درمان برای یک دندان است.");
+      if (treatment.tooth && teeth.length === 0) throw new ApiError("دندان این درمان را مشخص کنید.");
+      break;
+    case "teeth":
+      if (treatment.tooth && teeth.length === 0) throw new ApiError("دست‌کم یک دندان را برای این درمان مشخص کنید.");
+      break;
+    case "span": {
+      if (teeth.length < 2) throw new ApiError("دندان اول و آخر بریج را مشخص کنید.");
+      const all = teeth.map((f) => toothByFdi(f)!);
+      if (all.some((t) => t.dentition !== "permanent") || new Set(all.map((t) => t.arch)).size > 1) throw new ApiError("دندان‌های بریج باید دائمی و در یک فک باشند.");
+      const row = archOrder(teeth);
+      const line = archOrder(areaTeeth(all[0].arch).filter((t) => t.dentition === "permanent").map((t) => t.fdi));
+      const start = line.indexOf(row[0]);
+      if (row.some((f, i) => line[start + i] !== f)) throw new ApiError("دندان‌های بریج باید کنار هم باشند.");
+      teeth = row;
+      pontics = numbers(input.pontics).filter((f) => teeth.includes(f));
+      if (pontics.length === 0 || pontics.length === teeth.length) throw new ApiError("بریج دست‌کم یک دندان پایه و یک دندان جایگزین (پونتیک) دارد.");
+      break;
+    }
+    case "arch":
+      arches = ARCHES.map(([id]) => id).filter((a) => Array.isArray(input.arches) && input.arches.includes(a));
+      if (arches.length === 0) throw new ApiError("فک این درمان را انتخاب کنید.");
+      teeth = [];
+      break;
+    case "areas":
+      areas = Array.isArray(input.areas) ? [...new Set(input.areas.filter(isArea))] : [];
+      teeth = [];
+      break;
+  }
+  const surfaces = treatment.surfaces && teeth.length === 1 && Array.isArray(input.surfaces) && input.surfaces.some((x) => SURFACES.includes(x)) ? SURFACES.filter((x) => input.surfaces!.includes(x)) : undefined;
+  // each option takes the chosen value if it is one of its choices, and its usual one otherwise
+  const given = input.options && typeof input.options === "object" ? input.options : {};
+  const options = treatment.options?.length
+    ? Object.fromEntries(treatment.options.map((o) => {
+        const v = Object.hasOwn(given, o.id) ? given[o.id] : undefined;
+        return [o.id, typeof v === "string" && o.choices.some(([id]) => id === v) ? v : o.choices[0][0]];
+      }))
+    : undefined;
+  return { teeth, pontics, arches, areas: areas?.length ? areas : undefined, surfaces, options };
 }
 
 export async function addPlanItem(caseId: string, input: PlanItemInput): Promise<TreatmentPlan> {
@@ -1468,10 +1688,24 @@ export async function addPlanItem(caseId: string, input: PlanItemInput): Promise
   if (!treatment) throw new ApiError("نوع درمان را انتخاب کنید.");
   const title = input.title?.trim() || (treatment.id === "other" ? "" : treatment.label);
   if (!title) throw new ApiError("عنوان درمان را بنویسید.");
-  if (treatment.tooth && !input.fdi) throw new ApiError("دندان این درمان را مشخص کنید.");
-  if (input.fdi && !toothByFdi(input.fdi)) throw new ApiError("شمارهٔ دندان درست نیست.");
+  const place = planPlace(treatment, input);
   if (!Number.isFinite(input.price) || input.price < 0) throw new ApiError("هزینه را به تومان وارد کنید.");
-  plan.items.push({ id: newId(), treatment: treatment.id, title, fdi: input.fdi || undefined, surfaces: input.fdi && Array.isArray(input.surfaces) && input.surfaces.some((x) => SURFACES.includes(x)) ? SURFACES.filter((x) => input.surfaces!.includes(x)) : undefined, price: Math.round(input.price), status: "proposed", note: input.note?.trim() || undefined, addedAt: new Date().toISOString() });
+  plan.items.push({
+    id: newId(),
+    treatment: treatment.id,
+    title,
+    fdi: place.teeth[0],
+    teeth: place.teeth.length ? place.teeth : undefined,
+    pontics: place.pontics,
+    arches: place.arches,
+    areas: place.areas,
+    surfaces: place.surfaces,
+    options: place.options,
+    price: Math.round(input.price),
+    status: "proposed",
+    note: typeof input.note === "string" ? input.note.trim() || undefined : undefined,
+    addedAt: new Date().toISOString(),
+  });
   record(db, me(db), `«${title}» را به طرح درمان افزود`, plan.patientId, plan.submittedAt ? undefined : "plan-draft");
   write(db);
   return plan;
@@ -1532,7 +1766,7 @@ export async function submitPlan(caseId: string): Promise<TreatmentPlan> {
 
 function catalogOf(db: Db): CatalogItem[] {
   const builtIn = TREATMENTS.filter((t) => t.id !== "other").map((t) => ({ ...t, custom: false }));
-  const custom = db.catalog.custom.map((c) => ({ ...c, state: undefined, custom: true }));
+  const custom = db.catalog.custom.map((c) => ({ ...CUSTOM_TREATMENT, ...c, state: undefined, custom: true }));
   const listed = [...builtIn, ...custom].map((t) => ({ ...t, price: db.catalog.prices[t.id], active: !db.catalog.hidden.includes(t.id) }));
   // "other" lets a doctor name a treatment that is not on the list; it has no usual price
   return [...listed, { ...TREATMENT_BY_ID.other, custom: false, active: true }];
@@ -1974,7 +2208,7 @@ export async function listTimeline(patientId: string): Promise<Activity[]> {
 export type CaseStatus = "preparing" | "awaiting_booking" | "booked" | "awaiting_diagnosis" | "awaiting_plan" | "plan_ready" | "closed";
 
 export const CASE_STATUS_LABEL: Record<CaseStatus, string> = {
-  preparing: "در حال تکمیل پرونده",
+  preparing: "در حال تکمیل مشاوره",
   awaiting_booking: "در انتظار رزرو نوبت",
   booked: "نوبت رزرو شده",
   awaiting_diagnosis: "در انتظار تشخیص پزشک",

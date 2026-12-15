@@ -1,3 +1,4 @@
+import { requestScope } from "./scope";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { ACTIONS, type ActionName } from "@/lib/actions";
 import * as core from "@/lib/core";
@@ -84,7 +85,19 @@ function remember(doc: Doc): Doc {
   return doc;
 }
 
-async function readDoc(store: Store): Promise<Doc> {
+/**
+ * The clinic's document. Within one request it is read from the database once: the calls of a batch
+ * answer from the same reading, and a change that finds it out of date reads it again (`fresh`).
+ */
+async function readDoc(store: Store, fresh = false): Promise<Doc> {
+  const scope = requestScope();
+  if (!fresh && scope?.doc) return scope.doc as Doc;
+  const doc = await readStored(store);
+  if (scope) scope.doc = doc;
+  return doc;
+}
+
+async function readStored(store: Store): Promise<Doc> {
   // Other requests may replace the remembered copy while this one waits for the database, so the
   // answer is read against the copy that was asked about, not against whatever is remembered by then.
   const have = seen.__clinicDoc;
@@ -112,7 +125,8 @@ export async function run(actorId: string | null, name: keyof typeof core, args:
     for (const [uploadId, fileId] of claims) await store.claimUpload(uploadId, null, fileId).catch(() => {});
   };
   for (let attempt = 0; ; attempt++) {
-    const doc = await readDoc(store);
+    // a second try means someone else saved first: read what they saved
+    const doc = await readDoc(store, attempt > 0);
     const stored = doc.json ? (JSON.parse(doc.json) as Partial<core.Db>) : null;
     const call: Call = { db: { ...(stored ?? {}), sessionUserId: actorId }, changed: false, afterSave: [], claims };
     let result: unknown;
@@ -138,7 +152,10 @@ export async function run(actorId: string | null, name: keyof typeof core, args:
           throw new Error(`The clinic's data kept changing; the call was given up after ${MAX_TRIES} tries.`);
         }
         version = doc.version + 1;
-        remember({ version, json, live: call.db?.live === true });
+        const saved = { version, json, live: call.db?.live === true };
+        remember(saved);
+        const scope = requestScope();
+        if (scope) scope.doc = saved;
       }
       for (const work of call.afterSave) await work().catch((e) => console.error("[rpc] clean-up after a change failed:", e));
     }

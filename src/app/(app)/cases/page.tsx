@@ -13,9 +13,10 @@ import { ReferralList } from "@/components/referrals";
 import { useSession } from "@/components/SessionProvider";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { listAppointments, listCases, listDoctors, listPayments, listPlans, listReferrals, listTimeline, type Activity, type Appointment, type Case, type Payment, type Referral, type TreatmentPlan, type User } from "@/lib/api";
+import { LoadingList } from "@/components/Loading";
 
 const TABS = [
-  ["cases", "پرونده‌ها"],
+  ["cases", "مشاوره‌ها"],
   ["appointments", "نوبت‌ها"],
   ["plans", "طرح درمان"],
   ["payments", "پرداخت‌ها"],
@@ -24,7 +25,7 @@ const TABS = [
 type Tab = (typeof TABS)[number][0];
 
 const EMPTY = {
-  cases: { icon: FolderOpen, title: "هنوز پرونده‌ای ندارید", text: "اکانت منیجر مشکلات شما را ثبت می‌کند و اولین پرونده را باز می‌کند. هر پرونده پزشک، نوبت‌ها و طرح درمان خودش را دارد." },
+  cases: { icon: FolderOpen, title: "هنوز مشاوره‌ای ندارید", text: "اکانت منیجر مشکلات شما را ثبت می‌کند و اولین مشاوره را ثبت می‌کند. هر مشاوره پزشک، نوبت‌ها و طرح درمان خودش را دارد." },
   appointments: { icon: CalendarClock, title: "نوبتی ثبت نشده است", text: "زمان تماس صوتی یا تصویری با دندانپزشک، پس از رزرو توسط اکانت منیجر اینجا نمایش داده می‌شود." },
   plans: { icon: ClipboardList, title: "طرح درمانی صادر نشده است", text: "دندانپزشک پس از مشاوره، درمان‌های پیشنهادی و هزینهٔ تقریبی هر کدام را به تومان ثبت می‌کند." },
   payments: { icon: Wallet, title: "پرداختی ثبت نشده است", text: "هر پرداختی که به کلینیک انجام دهید، اکانت منیجر یا مدیر کلینیک اینجا ثبت می‌کند." },
@@ -65,13 +66,19 @@ function Inner() {
   // the account manager and the doctors work on the file while the patient is looking: the page keeps up
   usePolling(load, 10);
 
-  if (!data) return <PageHeader title="تاریخچه" text="پرونده‌ها، نوبت‌ها، طرح‌های درمان و پرداخت‌های شما." />;
+  if (!data)
+    return (
+      <>
+        <PageHeader title="تاریخچه" text="مشاوره‌ها، نوبت‌ها، طرح‌های درمان و پرداخت‌های شما." />
+        <LoadingList />
+      </>
+    );
   const { cases, appointments, doctors, plans, referrals, payments, timeline } = data;
   const count = { cases: cases.length, appointments: appointments.length, plans: plans.length, payments: payments.length, history: timeline.length }[tab];
 
   return (
     <>
-      <PageHeader title="تاریخچه" text="پرونده‌ها، نوبت‌ها، طرح‌های درمان و پرداخت‌های شما." />
+      <PageHeader title="تاریخچه" text="مشاوره‌ها، نوبت‌ها، طرح‌های درمان و پرداخت‌های شما." />
       <section className="card p-4 sm:p-6" style={{ "--i": 1 } as CSSProperties}>
         <Segmented label="بخش‌های تاریخچه" options={TABS} value={tab} onChange={setTab} className="sm:inline-grid sm:min-w-[34rem]" />
         {count === 0 ? (

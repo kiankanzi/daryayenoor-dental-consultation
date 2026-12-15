@@ -1,4 +1,5 @@
 import { CHUNK_BYTES } from "./case-meta";
+import { track } from "./activity";
 import { ApiError } from "./core";
 
 // How a page reaches the clinic's server.
@@ -163,7 +164,7 @@ export function stayAwake(): () => void {
 
 const isQuestion = (fn: string) => /^(get|list|count)/.test(fn);
 
-async function post(fn: string, args: unknown[]): Promise<unknown> {
+async function postOne(fn: string, args: unknown[]): Promise<unknown> {
   let res: Response;
   try {
     res = await fetch(`${BASE}/api/rpc/`, { method: "POST", headers: { "content-type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ fn, args }) });
@@ -177,6 +178,50 @@ async function post(fn: string, args: unknown[]): Promise<unknown> {
   return body.result;
 }
 
+/* ---- several questions at once travel as one request ---- */
+
+/** Actions that change who is signed in go alone; the server refuses them inside a batch. */
+const SOLO = new Set(["requestOtp", "verifyOtp", "logout", "resetDemo"]);
+const MAX_CALLS = 16;
+let queue: { fn: string; args: unknown[]; resolve: (v: unknown) => void; reject: (e: unknown) => void }[] = [];
+let flushing: ReturnType<typeof setTimeout> | null = null;
+
+function post(fn: string, args: unknown[]): Promise<unknown> {
+  if (SOLO.has(fn)) return postOne(fn, args);
+  return new Promise((resolve, reject) => {
+    queue.push({ fn, args, resolve, reject });
+    // whatever else the page asks in this same moment joins the request
+    flushing ??= setTimeout(flush, 0);
+  });
+}
+
+async function flush() {
+  flushing = null;
+  const batch = queue.slice(0, MAX_CALLS);
+  queue = queue.slice(MAX_CALLS);
+  if (queue.length) flushing = setTimeout(flush, 0);
+  if (batch.length === 1) {
+    const [one] = batch;
+    postOne(one.fn, one.args).then(one.resolve, one.reject);
+    return;
+  }
+  const fail = (message: string) => batch.forEach((b) => b.reject(new ApiError(message)));
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/api/rpc/`, { method: "POST", headers: { "content-type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ calls: batch.map(({ fn, args }) => ({ fn, args })) }) });
+  } catch {
+    return fail(OFFLINE);
+  }
+  const body = (await res.json().catch(() => null)) as { results?: { result?: unknown; error?: string }[]; error?: string; v?: number } | null;
+  if (!res.ok || !body || !Array.isArray(body.results)) return fail(body?.error ?? OFFLINE);
+  learn(body.v);
+  batch.forEach((b, i) => {
+    const r = body.results![i];
+    if (!r || r.error) b.reject(new ApiError(r?.error ?? OFFLINE));
+    else b.resolve(r.result);
+  });
+}
+
 /** Ask the server to run one of the clinic's functions as the signed-in person. */
 export async function call<R>(fn: string, args: unknown[]): Promise<R> {
   startPulse();
@@ -186,7 +231,7 @@ export async function call<R>(fn: string, args: unknown[]): Promise<R> {
     // something is being changed: whatever was remembered may no longer be true
     answers.clear();
     try {
-      return (await post(fn, args)) as R;
+      return (await track(post(fn, args))) as R;
     } finally {
       answers.clear();
     }
@@ -194,7 +239,9 @@ export async function call<R>(fn: string, args: unknown[]): Promise<R> {
   const key = `${fn}:${JSON.stringify(args)}`;
   const known = answers.get(key);
   if (known && known.version === version && Date.now() - known.at < answerMaxAge()) return structuredClone(await known.value) as R;
-  const asked = { version, at: Date.now(), value: post(fn, args) };
+  // a first answer is waited for, and the loading bar shows it; a refresh of an answer already on
+  // the screen happens quietly
+  const asked = { version, at: Date.now(), value: known ? post(fn, args) : track(post(fn, args)) };
   answers.set(key, asked);
   try {
     const value = await asked.value;
@@ -211,7 +258,11 @@ export async function call<R>(fn: string, args: unknown[]): Promise<R> {
 
 
 /** Send a file's contents to the server; the answer names the upload so a call can refer to it. */
-export async function upload(file: File): Promise<{ $upload: string }> {
+export function upload(file: File): Promise<{ $upload: string }> {
+  return track(sendFile(file));
+}
+
+async function sendFile(file: File): Promise<{ $upload: string }> {
   const id = crypto.randomUUID();
   const parts = Math.max(1, Math.ceil(file.size / CHUNK_BYTES));
   for (let part = 0; part < parts; part++) {
@@ -231,7 +282,11 @@ export async function upload(file: File): Promise<{ $upload: string }> {
 }
 
 /** Fetch a stored file's contents, piece by piece. */
-export async function download(fileId: string): Promise<Blob | null> {
+export function download(fileId: string): Promise<Blob | null> {
+  return track(fetchFile(fileId));
+}
+
+async function fetchFile(fileId: string): Promise<Blob | null> {
   const pieces: ArrayBuffer[] = [];
   let parts = 1;
   let type = "application/octet-stream";

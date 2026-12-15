@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import Segmented from "@/components/Segmented";
-import SlotPicker from "@/components/SlotPicker";
-import { ApiError, bookAppointment, displayName, getAvailableSlots, type Case, type User } from "@/lib/api";
+import BookingCalendar from "@/components/BookingCalendar";
+import { ApiError, bookAppointment, displayName, getDoctorCalendar, type Case, type User } from "@/lib/api";
 import { CALL_TYPES, type CallType } from "@/lib/case-meta";
 import { formatToman } from "@/lib/format";
+import Spinner from "@/components/Spinner";
 
 /** Book a call for a case from the free hours of one of its doctors. */
 export default function BookingForm({ c, doctors, onBooked, onCancel }: { c: Case; doctors: User[]; onBooked: () => void; onCancel: () => void }) {
@@ -30,7 +31,7 @@ export default function BookingForm({ c, doctors, onBooked, onCancel }: { c: Cas
     }
   }
 
-  if (team.length === 0) return <p className="text-sm text-muted">برای رزرو نوبت، ابتدا دست‌کم یک پزشک به پرونده اضافه کنید.</p>;
+  if (team.length === 0) return <p className="text-sm text-muted">برای رزرو نوبت، ابتدا دست‌کم یک پزشک به مشاوره اضافه کنید.</p>;
 
   return (
     <div className="fade space-y-5">
@@ -49,7 +50,7 @@ export default function BookingForm({ c, doctors, onBooked, onCancel }: { c: Cas
         </div>
       </div>
 
-      <SlotPicker key={doctorId} hours={doctor?.hours} load={(day) => getAvailableSlots(doctorId, day)} value={slot} onChange={setSlot} />
+      <BookingCalendar key={doctorId} load={() => getDoctorCalendar(doctorId)} value={slot} onChange={setSlot} />
 
       <div className="flex flex-wrap items-center gap-4">
         <Segmented label="نوع تماس" options={CALL_TYPES} value={type} onChange={setType} />
@@ -63,7 +64,7 @@ export default function BookingForm({ c, doctors, onBooked, onCancel }: { c: Cas
       )}
       <div className="flex gap-2">
         <button type="button" className="btn btn-primary" disabled={!slot || busy} onClick={submit}>
-          {busy ? "در حال رزرو…" : "رزرو نوبت"}
+          {busy && <Spinner />}{busy ? "در حال رزرو…" : "رزرو نوبت"}
         </button>
         <button type="button" className="btn btn-quiet" onClick={onCancel}>
           انصراف

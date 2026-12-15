@@ -108,12 +108,28 @@ const piece = (base, cookie, id, part) => fetch(`${base}/api/file/?${new URLSear
   await desk.page.click('a:has-text("کیان کنزی")');
   await desk.page.click('[role=group][aria-label="بخش‌های پروندهٔ بیمار"] button:has-text("مدارک")');
   await desk.page.setInputFiles('#file-input', { name: 'رادیوگرافی.bin', mimeType: 'application/octet-stream', buffer: big });
-  await desk.page.waitForSelector('text=رادیوگرافی.bin', { timeout: 30000 });
+  // the file's details are given before it goes up
+  await desk.page.waitForSelector('[data-file-details]');
+  await desk.page.click('[data-file-details] [data-kind="xray"]');
+  await desk.page.click('[data-file-details] [data-type="opg"]');
+  await desk.page.fill('[data-file-details] [data-field=title]', 'پانورامیک پیش از درمان');
+  await desk.page.click('[data-submit-file]');
+  await desk.page.waitForSelector('[data-file] >> text=پانورامیک پیش از درمان', { timeout: 30000 });
   await desk.shot('05-uploaded');
   const managerJar = { cookie: await desk.cookie() };
   const patientJar = { cookie: await phone.cookie() };
   const files = (await data.rpc(B, 'listFiles', [PATIENT], patientJar)).result;
   const file = files.find((f) => f.name === 'رادیوگرافی.bin');
+  const isRefusal = (r) => r.result === undefined && typeof r.error === 'string';
+  ok('the file keeps the details given with it', file && file.kind === 'xray' && file.type === 'opg' && file.title === 'پانورامیک پیش از درمان');
+  ok('details are checked: an unknown kind is refused', isRefusal(await data.rpc(B, 'updateFileDetails', [file.id, { kind: 'photo-of-cat' }], managerJar)));
+  ok('…and a date in the future', isRefusal(await data.rpc(B, 'updateFileDetails', [file.id, { kind: 'xray', takenOn: '2099-01-01' }], managerJar)));
+  ok('the patient cannot change them', isRefusal(await data.rpc(B, 'updateFileDetails', [file.id, { kind: 'document' }], patientJar)));
+
+  // several questions at once go as one request, answered in order; signing in never rides along
+  const batch = await fetch(`${B}/api/rpc/`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: managerJar.cookie }, body: JSON.stringify({ calls: [{ fn: 'getCurrentUser', args: [] }, { fn: 'listFiles', args: [PATIENT] }, { fn: 'verifyOtp', args: ['09120000000', '00000'] }, { fn: 'noSuchThing', args: [] }] }) }).then((r) => r.json());
+  ok('a batch of calls is answered in order', Array.isArray(batch.results) && batch.results[0].result?.role === 'consultant' && Array.isArray(batch.results[1].result) && batch.results[1].result.length === files.length);
+  ok('signing in inside a batch, or an unknown function, is refused on its own', batch.results[2].status === 400 && batch.results[3].status === 400);
   ok('the patient sees the file the account manager uploaded', Boolean(file) && file.size === big.length);
   const first = await piece(B, patientJar.cookie, file.id, 0);
   const parts = Number(first.headers.get('x-parts'));
@@ -122,8 +138,8 @@ const piece = (base, cookie, id, part) => fetch(`${base}/api/file/?${new URLSear
   ok('a 5 MB file travels in three pieces and comes back identical', parts === 3 && sha(Buffer.concat(got)) === sha(big));
   ok('stored files only ever leave as downloads', first.headers.get('content-type') === 'application/octet-stream' && first.headers.get('x-content-type-options') === 'nosniff' && (first.headers.get('content-disposition') || '').startsWith('attachment'));
   await phone.page.click('nav:visible a[href$="documents/"]');
-  await phone.page.waitForSelector('text=رادیوگرافی.bin');
-  ok('the file is listed on the patient\'s documents page', true);
+  await phone.page.waitForSelector('[data-file] >> text=پانورامیک پیش از درمان');
+  ok('the file is listed on the patient\'s documents page, under its title, with its exact kind', await phone.page.locator('[data-file]:has-text("پانورامیک (OPG)")').count() === 1);
 
   /* ================= what the server refuses ================= */
   const refused = (r) => r.result === undefined && typeof r.error === 'string';

@@ -7,6 +7,8 @@ import { PageHeader, Switch } from "@/components/ui";
 import { ApiError, setMyHours, type DayHours } from "@/lib/api";
 import { SLOT_MINUTES } from "@/lib/case-meta";
 import { WEEKDAYS, formatToman, toFa } from "@/lib/format";
+import { Loading } from "@/components/Loading";
+import Spinner from "@/components/Spinner";
 
 // the Iranian week starts on Saturday
 const ORDER = [6, 0, 1, 2, 3, 4, 5];
@@ -42,7 +44,7 @@ export default function SchedulePage() {
     setBusy(false);
   }
 
-  if (!user) return null;
+  if (!user) return <Loading />;
   return (
     <>
       <PageHeader title="ساعات کاری" text="اکانت منیجرهای کلینیک فقط در این ساعت‌ها برای شما نوبت مشاوره رزرو می‌کنند." />
@@ -94,7 +96,7 @@ export default function SchedulePage() {
         )}
         <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-line pt-5">
           <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>
-            {busy ? "در حال ذخیره…" : "ذخیرهٔ ساعات کاری"}
+            {busy && <Spinner />}{busy ? "در حال ذخیره…" : "ذخیرهٔ ساعات کاری"}
           </button>
           {saved && <span className="text-sm font-semibold text-emerald-700">ذخیره شد.</span>}
           <p className="text-sm text-muted">

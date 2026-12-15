@@ -10,7 +10,7 @@ import { WEEKDAYS, formatMobile, formatToman } from "@/lib/format";
 
 const GROUPS: { role: Role; title: string; one: string; hint: string }[] = [
   { role: "doctor", title: "پزشکان", one: "پزشک", hint: "پزشک پس از ورود، ساعات کاری خود را تعیین می‌کند؛ تا آن زمان نوبتی برای او قابل رزرو نیست." },
-  { role: "consultant", title: "اکانت منیجرها", one: "اکانت منیجر", hint: "اکانت منیجر بیماران تازه را از صف انتظار می‌پذیرد و پرونده و نوبت‌هایشان را پیگیری می‌کند." },
+  { role: "consultant", title: "اکانت منیجرها", one: "اکانت منیجر", hint: "اکانت منیجر بیماران تازه را از صف انتظار می‌پذیرد و مشاوره و نوبت‌هایشان را پیگیری می‌کند." },
   { role: "admin", title: "مدیران", one: "مدیر", hint: "مدیر به همهٔ بیماران و همهٔ بخش‌های مدیریت دسترسی دارد." },
 ];
 

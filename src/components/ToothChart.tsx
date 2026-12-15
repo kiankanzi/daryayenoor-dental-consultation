@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { X } from "lucide-react";
-import { layoutFrontal, layoutOcclusal, occlusalFissures, occlusalOutline, occlusalSurfaces, type FrontalItem, type OcclusalItem } from "@/lib/chart-geometry";
+import { frontalGum, layoutFrontal, layoutOcclusal, occlusalDetail, occlusalFissures, occlusalGum, occlusalOutline, occlusalSurfaces, type FrontalItem, type OcclusalItem } from "@/lib/chart-geometry";
 import { AREA_LABEL, GROUP_LABEL, SURFACES, fullName, isArea, mixedTeeth, surfaceLabel, teethOf, whereText, type ChartDentition, type Surface, type Tooth } from "@/lib/teeth";
 import { CATEGORY_LABEL, LAYERS, LAYER_BY_ID, STATE_BY_ID, TOOTH_STATES, markEntries, type Layer, type StateCategory, type ToothMark } from "@/lib/tooth-states";
 import { formatJalali, toFa } from "@/lib/format";
@@ -13,16 +13,18 @@ const PLUM = "#6B4FBB";
 
 /* ---------- what the records of one tooth mean for how it is drawn ---------- */
 
-function analyse(marks: ToothMark[]) {
+function analyse(all: ToothMark[]) {
+  // planned treatment is drawn on top, as outlines only; everything else is the tooth as it is
+  const planned = all.filter((m) => m.layer === "proposed");
+  const marks = all.filter((m) => m.layer !== "proposed");
   const has = (id: string) => marks.some((m) => m.state === id);
-  const scope = (s: string) => marks.filter((m) => STATE_BY_ID[m.state]?.scope === s);
+  const scope = (list: ToothMark[], s: string) => list.filter((m) => STATE_BY_ID[m.state]?.scope === s);
   const order: Layer[] = ["proposed", "reported", "completed", "existing"];
   // a tooth that was pointed at gets a ring; a tooth that is only part of a named area gets a soft wash
-  const ring = order.slice(0, 3).find((l) => marks.some((m) => m.layer === l && !m.area));
-  const wide = order.map((l) => marks.find((m) => m.layer === l && m.area)).find(Boolean);
+  const ring = order.slice(0, 3).find((l) => all.some((m) => m.layer === l && !m.area));
+  const wide = order.map((l) => all.find((m) => m.layer === l && m.area)).find(Boolean);
   return {
-    // a proposed extraction does not make the tooth absent yet
-    absent: marks.some((m) => (m.state === "missing" && solid(m)) || m.state === "congenitally_missing"),
+    absent: marks.some((m) => m.state === "missing" || m.state === "congenitally_missing"),
     hidden: has("unerupted") || has("impacted"),
     impacted: has("impacted"),
     partial: has("partially_erupted"),
@@ -30,19 +32,28 @@ function analyse(marks: ToothMark[]) {
     implant: marks.find((m) => m.state === "implant"),
     pontic: marks.find((m) => m.state === "bridge_pontic"),
     // a record that names no surface covers the whole crown
-    crown: [...scope("crown"), ...scope("surface").filter((m) => !m.surfaces?.length)],
-    surface: scope("surface").filter((m) => m.surfaces?.length),
+    crown: [...scope(marks, "crown"), ...scope(marks, "surface").filter((m) => !m.surfaces?.length)],
+    surface: scope(marks, "surface").filter((m) => m.surfaces?.length),
     rootCanal: marks.find((m) => m.state === "root_canal"),
     post: marks.find((m) => m.state === "post_core"),
     lesion: marks.find((m) => m.state === "periapical_lesion"),
     ortho: marks.find((m) => m.state === "orthodontic"),
-    badges: marks.filter((m) => ["supernumerary", "mobility", "recession", "denture", "finding"].includes(m.state)),
+    badges: all.filter((m) => ["supernumerary", "mobility", "recession", "denture", "finding"].includes(m.state)),
+    plan: {
+      crown: [...scope(planned, "crown"), ...scope(planned, "surface").filter((m) => !m.surfaces?.length)].filter((m) => m.state !== "bridge_pontic"),
+      surface: scope(planned, "surface").filter((m) => m.surfaces?.length),
+      root: scope(planned, "root"),
+      extraction: planned.find((m) => m.state === "missing"),
+      implant: planned.find((m) => m.state === "implant"),
+      pontic: planned.find((m) => m.state === "bridge_pontic"),
+      ortho: planned.find((m) => m.state === "orthodontic"),
+    },
     overlay: ring,
     wash: wide && !ring ? (wide.layer === "existing" ? STATE_BY_ID[wide.state].color : LAYER_BY_ID[wide.layer].color) : undefined,
   };
 }
 
-/** Confirmed and completed records are drawn solid; reported and proposed ones are drawn light and dashed. */
+/** Found and done is drawn solid; what the patient reported is drawn light and dashed. */
 const solid = (m: ToothMark) => m.layer === "existing" || m.layer === "completed";
 const paint = (m: ToothMark) => ({
   fill: STATE_BY_ID[m.state].color,
@@ -51,6 +62,8 @@ const paint = (m: ToothMark) => ({
   strokeWidth: solid(m) ? 0 : 1,
   strokeDasharray: solid(m) ? undefined : "2.5 2",
 });
+/** Planned treatment: only its outline, dashed, in the treatment's colour. */
+const outlined = (m: ToothMark, width = 1.5) => ({ fill: "none", stroke: STATE_BY_ID[m.state].color, strokeWidth: width, strokeDasharray: "3 2", strokeLinecap: "round" as const, strokeLinejoin: "round" as const });
 
 interface ToothProps {
   marks: ToothMark[];
@@ -93,6 +106,35 @@ function interactive(t: Tooth, selected: boolean, onSelect: (byKeyboard?: boolea
   };
 }
 
+/** Shading shared by every tooth of one chart. */
+function ChartDefs({ uid }: { uid: string }) {
+  return (
+    <defs>
+      <radialGradient id={`${uid}-enamel`} cx="50%" cy="46%" r="62%">
+        <stop offset="0" stopColor="#F7F5FB" />
+        <stop offset="0.72" stopColor="#EDEAF4" />
+        <stop offset="1" stopColor="#DDD7E9" />
+      </radialGradient>
+      <radialGradient id={`${uid}-cusp`}>
+        <stop offset="0" stopColor="#FFFFFF" stopOpacity="1" />
+        <stop offset="0.6" stopColor="#FFFFFF" stopOpacity="0.7" />
+        <stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
+      </radialGradient>
+      <linearGradient id={`${uid}-crown`} x1="0" x2="1" y1="0" y2="0">
+        <stop offset="0" stopColor="#E4DFEE" />
+        <stop offset="0.32" stopColor="#FFFFFF" />
+        <stop offset="0.68" stopColor="#FFFFFF" />
+        <stop offset="1" stopColor="#E1DCEC" />
+      </linearGradient>
+      <linearGradient id={`${uid}-root`} x1="0" x2="1" y1="0" y2="0">
+        <stop offset="0" stopColor="#E8DDC8" />
+        <stop offset="0.5" stopColor="#FAF6EE" />
+        <stop offset="1" stopColor="#E5D9C2" />
+      </linearGradient>
+    </defs>
+  );
+}
+
 /* ---------- occlusal view ---------- */
 
 function OcclusalTooth({ item, marks, selected, onSelect, tabbable, uid, still }: ToothProps & { item: OcclusalItem }) {
@@ -101,7 +143,10 @@ function OcclusalTooth({ item, marks, selected, onSelect, tabbable, uid, still }
   const outline = occlusalOutline(t, w, d);
   const clip = `${uid}-o-${t.fdi}`;
   const surfaces = occlusalSurfaces(t, w, d);
+  const detail = occlusalDetail(t, w, d);
   const ghost = a.absent || a.remnant;
+  const stroke = selected ? PLUM : INK;
+  const inset = occlusalOutline(t, w, d, 0.8, 0.8);
   return (
     <g {...interactive(t, selected, onSelect, marks.length, tabbable, still)}>
       <g transform={`matrix(${item.ux} ${item.uy} ${item.vx} ${item.vy} ${item.cx} ${item.cy})`}>
@@ -113,7 +158,7 @@ function OcclusalTooth({ item, marks, selected, onSelect, tabbable, uid, still }
         <path
           className="tooth-body"
           d={outline}
-          fill={ghost ? "transparent" : "#fff"}
+          fill={ghost ? "transparent" : `url(#${uid}-enamel)`}
           stroke={selected ? PLUM : ghost ? SOFT : INK}
           strokeWidth={selected ? 2 : 1.1}
           strokeDasharray={ghost ? "3 2.5" : a.hidden ? "1.5 2.5" : undefined}
@@ -124,14 +169,24 @@ function OcclusalTooth({ item, marks, selected, onSelect, tabbable, uid, still }
             <clipPath id={clip}>
               <path d={outline} />
             </clipPath>
-            <g clipPath={`url(#${clip})`}>
+            <g clipPath={`url(#${clip})`} opacity={a.hidden ? 0.7 : 1}>
+              {/* the relief of the crown: raised cusps catching the light */}
+              {detail.cusps.map((c, i) => (
+                <ellipse key={i} cx={c.cx} cy={c.cy} rx={c.rx} ry={c.ry} fill={`url(#${uid}-cusp)`} />
+              ))}
               {a.crown.map((m) => (
                 <path key={m.id} className="mark" d={outline} {...paint(m)} strokeWidth={0} />
               ))}
               {a.surface.flatMap((m) => m.surfaces!.map((s) => <path key={m.id + s} className="mark" d={surfaces[s]} {...paint(m)} />))}
+              {a.plan.surface.flatMap((m) => m.surfaces!.map((s) => <path key={m.id + s} className="mark" d={surfaces[s]} {...outlined(m, 1.7)} />))}
             </g>
-            <path d={occlusalFissures(t, w, d)} fill="none" stroke={a.hidden ? SOFT : "#A6A2B8"} strokeWidth={0.8} strokeLinecap="round" strokeLinejoin="round" />
-            <path d={outline} fill="none" stroke={selected ? PLUM : INK} strokeWidth={selected ? 2 : 1.1} strokeDasharray={a.hidden ? "1.5 2.5" : undefined} opacity={a.hidden ? 0.7 : 1} />
+            {detail.table && <path d={detail.table} fill="none" stroke="#D3CDE0" strokeWidth={0.6} />}
+            {detail.ridges && <path d={detail.ridges} fill="none" stroke="#C4BDD4" strokeWidth={0.8} strokeLinecap="round" strokeLinejoin="round" />}
+            <path d={occlusalFissures(t, w, d)} fill="none" stroke={a.hidden ? SOFT : "#8E87A5"} strokeWidth={0.85} strokeLinecap="round" strokeLinejoin="round" />
+            {detail.pits.map((p, i) => (
+              <circle key={i} cx={p.cx} cy={p.cy} r={0.95} fill="#7D7694" />
+            ))}
+            <path d={outline} fill="none" stroke={stroke} strokeWidth={selected ? 2 : 1.1} strokeDasharray={a.hidden ? "1.5 2.5" : undefined} opacity={a.hidden ? 0.7 : 1} />
           </>
         )}
         {a.absent && !a.implant && !a.pontic && <path d={`M${-w * 0.2} ${-d * 0.2}L${w * 0.2} ${d * 0.2}M${-w * 0.2} ${d * 0.2}L${w * 0.2} ${-d * 0.2}`} stroke={SOFT} strokeWidth={1.2} strokeLinecap="round" />}
@@ -139,24 +194,64 @@ function OcclusalTooth({ item, marks, selected, onSelect, tabbable, uid, still }
         {a.pontic && <path d={outline} {...paint(a.pontic)} />}
         {a.implant && (
           <>
-            <circle r={Math.min(w, d) * 0.3} fill="#fff" stroke={STATE_BY_ID.implant.color} strokeWidth={1.4} strokeDasharray={solid(a.implant) ? undefined : "2.5 2"} />
+            <circle r={Math.min(w, d) * 0.3} fill="#fff" stroke={STATE_BY_ID.implant.color} strokeWidth={1.4} />
             <circle r={Math.min(w, d) * 0.1} fill={STATE_BY_ID.implant.color} />
           </>
         )}
         {a.rootCanal && !a.absent && <circle r={1.9} fill={STATE_BY_ID.root_canal.color} />}
         {a.ortho && <rect x={-w * 0.16} y={d * 0.5 - 1} width={w * 0.32} height={3.4} rx={1} fill={STATE_BY_ID.orthodontic.color} />}
+        {/* planned treatment: outlines only */}
+        {a.plan.crown.map((m) => (
+          <path key={m.id} className="mark" d={inset} {...outlined(m, 1.8)} />
+        ))}
+        {a.plan.pontic && <path className="mark" d={inset} {...outlined(a.plan.pontic, 1.8)} />}
+        {a.plan.root.map((m) => (
+          <circle key={m.id} className="mark" r={2.6} {...outlined(m, 1.3)} />
+        ))}
+        {a.plan.implant && <circle className="mark" r={Math.min(w, d) * 0.3} {...outlined(a.plan.implant, 1.6)} />}
+        {a.plan.extraction && <path className="mark" d={`M${-w * 0.26} ${-d * 0.26}L${w * 0.26} ${d * 0.26}M${-w * 0.26} ${d * 0.26}L${w * 0.26} ${-d * 0.26}`} {...outlined(a.plan.extraction, 1.8)} />}
+        {a.plan.ortho && <rect className="mark" x={-w * 0.16} y={d * 0.5 - 1} width={w * 0.32} height={3.4} rx={1} {...outlined(a.plan.ortho, 1)} />}
       </g>
       <text x={item.labelX} y={item.labelY} className="tooth-number" textAnchor="middle" dominantBaseline="central">
         {toFa(t.fdi)}
       </text>
       {a.badges.map((m, i) => (
-        <circle key={m.id} cx={item.labelX + (i - (a.badges.length - 1) / 2) * 6} cy={item.labelY + (t.arch === "upper" ? -9 : 9)} r={2.4} fill={STATE_BY_ID[m.state].color} />
+        <circle key={m.id} cx={item.labelX + (i - (a.badges.length - 1) / 2) * 6} cy={item.labelY + (t.arch === "upper" ? -9 : 9)} r={2.4} fill={STATE_BY_ID[m.state].color} fillOpacity={m.layer === "proposed" ? 0 : 1} stroke={STATE_BY_ID[m.state].color} strokeWidth={m.layer === "proposed" ? 1 : 0} />
       ))}
     </g>
   );
 }
 
 /* ---------- frontal view ---------- */
+
+/** +1 when the tooth's mesial side is on the right of the screen. */
+const mesialSide = (t: Tooth) => (t.side === "right" ? 1 : -1);
+const frontalTransform = (item: FrontalItem, a: ReturnType<typeof analyse>) =>
+  `translate(${item.x} ${item.y}) scale(${mesialSide(item.tooth)} ${item.dir}) ${a.impacted ? "rotate(-24)" : ""} ${a.partial ? `translate(0 ${-item.shape.h * 0.35})` : ""}`;
+
+/** The roots, drawn first so that the gum can lie over them and the crowns over the gum. */
+function FrontalRoots({ item, marks, selected, uid }: { item: FrontalItem; marks: ToothMark[]; selected: boolean; uid: string }) {
+  const s = item.shape;
+  const a = analyse(marks);
+  const ghost = a.absent;
+  if ((a.implant && ghost) || a.pontic || (ghost && !a.remnant)) {
+    return ghost && !a.implant && !a.pontic ? (
+      <g transform={frontalTransform(item, a)} opacity={0.8}>
+        <path d={s.root} fill="none" stroke={SOFT} strokeWidth={0.9} strokeDasharray="3 2.5" />
+      </g>
+    ) : null;
+  }
+  const stroke = selected ? PLUM : "#9B93AE";
+  return (
+    <g transform={frontalTransform(item, a)} opacity={a.hidden ? 0.7 : 1}>
+      {s.backRoot && <path d={s.backRoot} fill="#EFE6D6" stroke="#B9AFC6" strokeWidth={0.8} />}
+      <path className="tooth-root" d={s.root} fill={`url(#${uid}-root)`} stroke={stroke} strokeWidth={selected ? 1.8 : 1} strokeLinejoin="round" />
+      {s.canals.map((c, i) => (
+        <path key={i} d={c} fill="none" stroke="#E5C3CB" strokeWidth={1.1} strokeLinecap="round" />
+      ))}
+    </g>
+  );
+}
 
 function FrontalTooth({ item, marks, selected, onSelect, tabbable, uid, labelY, still }: ToothProps & { item: FrontalItem; labelY: number }) {
   const { tooth: t, shape: s } = item;
@@ -166,69 +261,48 @@ function FrontalTooth({ item, marks, selected, onSelect, tabbable, uid, labelY, 
   const stroke = selected ? PLUM : ghost ? SOFT : INK;
   const sw = selected ? 2 : 1.1;
   const dash = ghost ? "3 2.5" : a.hidden ? "1.5 2.5" : undefined;
-  // towards the midline: teeth on the screen's left have their mesial side on the right
-  const mesial = t.side === "right" ? 1 : -1;
-  const band = (m: ToothMark, surf: Surface) => {
-    const p = paint(m);
-    const k = m.id + surf;
-    if (surf === "occlusal") return <rect key={k} x={-s.w} y={s.h * 0.7} width={s.w * 2} height={s.h} {...p} />;
-    if (surf === "buccal") return <ellipse key={k} cx={0} cy={s.h * 0.42} rx={s.w * 0.2} ry={s.h * 0.17} {...p} />;
-    if (surf === "lingual") return <ellipse key={k} cx={0} cy={s.h * 0.42} rx={s.w * 0.2} ry={s.h * 0.17} fill="none" stroke={p.fill} strokeWidth={1.3} strokeDasharray="2 1.6" />;
-    const dirX = surf === "mesial" ? mesial : -mesial;
-    return <rect key={k} x={dirX > 0 ? s.w * 0.2 : -s.w} y={-s.h} width={s.w * 0.8} height={s.h * 3} {...p} />;
+  // +x is mesial in the tooth's own frame
+  const band = (surf: Surface, key: string, look: object) => {
+    if (surf === "occlusal") return <rect key={key} x={-s.w} y={s.h * 0.72} width={s.w * 2} height={s.h} {...look} />;
+    if (surf === "buccal") return <ellipse key={key} cx={0} cy={s.h * 0.44} rx={s.w * 0.22} ry={s.h * 0.18} {...look} />;
+    if (surf === "lingual") return <ellipse key={key} cx={0} cy={s.h * 0.44} rx={s.w * 0.22} ry={s.h * 0.18} {...look} fill="none" strokeWidth={1.3} strokeDasharray="2 1.6" />;
+    return <rect key={key} x={surf === "mesial" ? s.w * 0.22 : -s.w} y={-s.h} width={s.w * 0.78} height={s.h * 3} {...look} />;
   };
   const implantLen = s.rootLen * 0.82;
   const iw = s.neck * 0.3;
-  const extra = [a.impacted ? "rotate(24)" : "", a.partial ? `translate(0 ${-s.h * 0.35})` : ""].join(" ");
+  const implant = (m: ToothMark, plannedOnly: boolean) => (
+    <g stroke={STATE_BY_ID.implant.color} strokeWidth={1.2} strokeDasharray={plannedOnly ? "3 2" : undefined} strokeLinejoin="round">
+      <path d={`M${-iw} 0L${-iw * 0.62} ${-implantLen}Q0 ${-implantLen - 3.5} ${iw * 0.62} ${-implantLen}L${iw} 0Z`} fill={plannedOnly ? "none" : STATE_BY_ID.implant.color} fillOpacity={0.3} />
+      {!plannedOnly && [0.2, 0.36, 0.52, 0.68, 0.84].map((f) => <path key={f} d={`M${-iw * (1 - 0.38 * f) - 1.5} ${-implantLen * f}L${iw * (1 - 0.38 * f) + 1.5} ${-implantLen * f - 1.6}`} fill="none" strokeWidth={0.9} />)}
+    </g>
+  );
+  const inset = `translate(0 ${s.h / 2}) scale(0.82) translate(0 ${-s.h / 2})`;
   return (
     <g {...interactive(t, selected, onSelect, marks.length, tabbable, still)}>
-      <g transform={`translate(${item.x} ${item.y}) scale(1 ${item.dir}) ${extra}`}>
+      <g transform={frontalTransform(item, a)}>
         <rect x={-s.w / 2} y={-s.rootLen} width={s.w} height={s.rootLen + s.h} fill="transparent" />
         {a.wash && <rect className="tooth-wash" x={-s.w / 2 - 2.5} y={-s.rootLen - 3} width={s.w + 5} height={s.rootLen + s.h + 6} rx={5} fill={a.wash} fillOpacity={0.16} />}
         {a.overlay && (
-          <rect
-            x={-s.w / 2 - 1}
-            y={-s.rootLen - 3}
-            width={s.w + 2}
-            height={s.rootLen + s.h + 6}
-            rx={5}
-            fill={LAYER_BY_ID[a.overlay].color}
-            fillOpacity={0.07}
-            stroke={LAYER_BY_ID[a.overlay].color}
-            strokeWidth={1.2}
-            strokeDasharray={a.overlay === "completed" ? undefined : "3 2.5"}
-          />
+          <rect x={-s.w / 2 - 1} y={-s.rootLen - 3} width={s.w + 2} height={s.rootLen + s.h + 6} rx={5} fill={LAYER_BY_ID[a.overlay].color} fillOpacity={0.06} stroke={LAYER_BY_ID[a.overlay].color} strokeWidth={1.2} strokeDasharray={a.overlay === "completed" ? undefined : "3 2.5"} />
         )}
-        {/* roots */}
-        {!(a.implant && ghost) && !a.pontic && (
-          <g opacity={a.hidden ? 0.7 : 1}>
-            {s.backRoot && <path d={s.backRoot} fill={ghost ? "none" : "#EEEAF9"} stroke={ghost ? SOFT : "#A6A2B8"} strokeWidth={0.9} strokeDasharray={dash} />}
-            <path className="tooth-root" d={s.root} fill={ghost ? "none" : "#F7F5FC"} stroke={stroke} strokeWidth={sw} strokeDasharray={dash} strokeLinejoin="round" />
-          </g>
-        )}
-        {a.implant && (
-          <g stroke={STATE_BY_ID.implant.color} strokeWidth={1.2} strokeDasharray={solid(a.implant) ? undefined : "2.5 2"} strokeLinejoin="round">
-            <path d={`M${-iw} 0L${-iw * 0.62} ${-implantLen}Q0 ${-implantLen - 3.5} ${iw * 0.62} ${-implantLen}L${iw} 0Z`} fill={STATE_BY_ID.implant.color} fillOpacity={solid(a.implant) ? 0.3 : 0.1} />
-            {[0.2, 0.36, 0.52, 0.68, 0.84].map((f) => (
-              <path key={f} d={`M${-iw * (1 - 0.38 * f) - 1.5} ${-implantLen * f}L${iw * (1 - 0.38 * f) + 1.5} ${-implantLen * f - 1.6}`} fill="none" strokeDasharray={undefined} strokeWidth={0.9} />
-            ))}
-          </g>
-        )}
+        {a.implant && implant(a.implant, false)}
         {/* crown */}
         {!a.remnant && (
           <g opacity={a.hidden ? 0.7 : 1}>
-            <path className="tooth-body" d={s.crown} fill={ghost ? "transparent" : "#fff"} stroke={stroke} strokeWidth={sw} strokeDasharray={dash} strokeLinejoin="round" />
+            <path className="tooth-body" d={s.crown} fill={ghost ? "transparent" : `url(#${uid}-crown)`} stroke={stroke} strokeWidth={sw} strokeDasharray={dash} strokeLinejoin="round" />
             {a.pontic && <path d={s.crown} {...paint(a.pontic)} />}
-            {!ghost && (a.crown.length > 0 || a.surface.length > 0) && (
+            {!ghost && (
               <>
                 <clipPath id={clip}>
                   <path d={s.crown} />
                 </clipPath>
                 <g clipPath={`url(#${clip})`}>
+                  <path d={s.pulp} fill="#F6E4E8" stroke="#EBCDD4" strokeWidth={0.6} opacity={0.6} />
                   {a.crown.map((m) => (
                     <path key={m.id} className="mark" d={s.crown} {...paint(m)} strokeWidth={0} />
                   ))}
-                  {a.surface.flatMap((m) => m.surfaces!.map((surf) => band(m, surf)))}
+                  {a.surface.flatMap((m) => m.surfaces!.map((surf) => band(surf, m.id + surf, paint(m))))}
+                  {a.plan.surface.flatMap((m) => m.surfaces!.map((surf) => band(surf, m.id + surf, outlined(m, 1.7))))}
                 </g>
                 <path d={s.crown} fill="none" stroke={stroke} strokeWidth={sw} strokeLinejoin="round" />
               </>
@@ -237,17 +311,67 @@ function FrontalTooth({ item, marks, selected, onSelect, tabbable, uid, labelY, 
         )}
         {ghost && !a.implant && !a.pontic && <path d={`M${-s.w * 0.22} ${s.h * 0.28}L${s.w * 0.22} ${s.h * 0.72}M${-s.w * 0.22} ${s.h * 0.72}L${s.w * 0.22} ${s.h * 0.28}`} stroke={SOFT} strokeWidth={1.2} strokeLinecap="round" />}
         {/* inside the root */}
-        {a.rootCanal && !ghost && s.apexes.map(([ax, ay], i) => <path key={i} d={`M0 ${s.h * 0.4}Q${ax * 0.5} ${ay * 0.3} ${ax} ${ay * 0.94}`} fill="none" stroke={STATE_BY_ID.root_canal.color} strokeWidth={1.7} strokeLinecap="round" opacity={solid(a.rootCanal!) ? 1 : 0.5} />)}
-        {a.post && !ghost && <path d={`M0 ${s.h * 0.45}L0 ${-s.rootLen * 0.4}`} stroke={STATE_BY_ID.post_core.color} strokeWidth={3} strokeLinecap="round" />}
+        {a.rootCanal && !ghost && s.canals.map((c, i) => <path key={i} d={c} fill="none" stroke={STATE_BY_ID.root_canal.color} strokeWidth={1.9} strokeLinecap="round" />)}
+        {a.post && !ghost && <path d={`M0 ${s.h * 0.45}L${s.apexes[0][0] * 0.3} ${-s.rootLen * 0.4}`} stroke={STATE_BY_ID.post_core.color} strokeWidth={3} strokeLinecap="round" />}
         {a.lesion && <circle cx={s.apexes[0][0]} cy={s.apexes[0][1] - 1} r={4.2} {...paint(a.lesion)} />}
         {a.ortho && <rect x={-s.w * 0.2} y={s.h * 0.4} width={s.w * 0.4} height={s.h * 0.22} rx={1.2} fill={STATE_BY_ID.orthodontic.color} />}
+        {/* planned treatment: outlines only */}
+        {a.plan.crown.map((m) => (
+          <path key={m.id} className="mark" d={s.crown} transform={inset} {...outlined(m, 1.8)} />
+        ))}
+        {a.plan.pontic && <path className="mark" d={s.crown} transform={inset} {...outlined(a.plan.pontic, 1.8)} />}
+        {!ghost && a.plan.root.map((m) => (m.state === "post_core" ? <path key={m.id} className="mark" d={`M0 ${s.h * 0.45}L${s.apexes[0][0] * 0.3} ${-s.rootLen * 0.4}`} {...outlined(m, 2)} /> : s.canals.map((c, i) => <path key={m.id + i} className="mark" d={c} {...outlined(m, 1.8)} />)))}
+        {a.plan.implant && implant(a.plan.implant, true)}
+        {a.plan.extraction && <path className="mark" d={`M${-s.w * 0.3} ${s.h * 0.15}L${s.w * 0.3} ${s.h * 0.85}M${-s.w * 0.3} ${s.h * 0.85}L${s.w * 0.3} ${s.h * 0.15}`} {...outlined(a.plan.extraction, 2)} />}
+        {a.plan.ortho && <rect className="mark" x={-s.w * 0.2} y={s.h * 0.4} width={s.w * 0.4} height={s.h * 0.22} rx={1.2} {...outlined(a.plan.ortho, 1)} />}
       </g>
       <text x={item.x} y={labelY} className="tooth-number" textAnchor="middle" dominantBaseline="central">
         {toFa(t.fdi)}
       </text>
       {a.badges.map((m, i) => (
-        <circle key={m.id} cx={item.x + (i - (a.badges.length - 1) / 2) * 6} cy={labelY + (t.arch === "upper" ? 10 : -10)} r={2.4} fill={STATE_BY_ID[m.state].color} />
+        <circle key={m.id} cx={item.x + (i - (a.badges.length - 1) / 2) * 6} cy={labelY + (t.arch === "upper" ? 10 : -10)} r={2.4} fill={STATE_BY_ID[m.state].color} fillOpacity={m.layer === "proposed" ? 0 : 1} stroke={STATE_BY_ID[m.state].color} strokeWidth={m.layer === "proposed" ? 1 : 0} />
       ))}
+    </g>
+  );
+}
+
+/* ---------- bridges and braces: what joins one tooth to the next ---------- */
+
+const JOINED = new Set(["bridge_abutment", "bridge_pontic", "orthodontic"]);
+
+/**
+ * Pairs of neighbouring teeth that one record joins: the units of a bridge, the teeth of a brace.
+ * `order` lists the teeth of each arch from one end to the other.
+ */
+function joins(marks: ToothMark[], order: number[][]) {
+  const bySource = new Map<string, { teeth: Set<number>; mark: ToothMark }>();
+  for (const m of marks) {
+    if (!JOINED.has(m.state)) continue;
+    const key = `${m.source}|${m.layer}|${m.state === "orthodontic" ? "o" : "b"}`;
+    const entry = bySource.get(key) ?? { teeth: new Set<number>(), mark: m };
+    entry.teeth.add(m.fdi);
+    bySource.set(key, entry);
+  }
+  const pairs: { a: number; b: number; mark: ToothMark }[] = [];
+  for (const { teeth, mark } of bySource.values()) {
+    for (const arch of order) {
+      for (let i = 0; i + 1 < arch.length; i++) if (teeth.has(arch[i]) && teeth.has(arch[i + 1])) pairs.push({ a: arch[i], b: arch[i + 1], mark });
+    }
+  }
+  return pairs;
+}
+
+function Joins({ pairs, at }: { pairs: ReturnType<typeof joins>; at: (fdi: number, wire: boolean) => [number, number] | null }) {
+  return (
+    <g className="mark" pointerEvents="none">
+      {pairs.map(({ a, b, mark }) => {
+        const wire = mark.state === "orthodontic";
+        const p = at(a, wire);
+        const q = at(b, wire);
+        if (!p || !q) return null;
+        const planned = mark.layer === "proposed";
+        return <line key={`${mark.source}-${a}-${b}`} x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} stroke={STATE_BY_ID[mark.state].color} strokeWidth={wire ? 1.1 : 3.2} strokeOpacity={planned ? 1 : 0.85} strokeDasharray={planned ? "3 2" : undefined} strokeLinecap="round" />;
+      })}
     </g>
   );
 }
@@ -411,6 +535,15 @@ export default function ToothChart({ marks, dentition, age, view, picker, still,
     return map;
   }, [marks]);
   const scroller = useRef<HTMLDivElement>(null);
+  // neighbouring teeth along each arch, for the bars of a bridge and the wire of a brace
+  const occlusalJoins = useMemo(() => {
+    const order = (["upper", "lower"] as const).map((arch) => {
+      const inArch = occlusal.items.filter((i) => i.tooth.arch === arch);
+      return [...inArch.filter((i) => i.tooth.side === "right").sort((a, b) => b.tooth.pos - a.tooth.pos), ...inArch.filter((i) => i.tooth.side === "left").sort((a, b) => a.tooth.pos - b.tooth.pos)].map((i) => i.tooth.fdi);
+    });
+    return joins(marks, order);
+  }, [marks, occlusal]);
+  const frontalJoins = useMemo(() => joins(marks, (["upper", "lower"] as const).map((arch) => frontal.items.filter((i) => i.tooth.arch === arch).sort((a, b) => a.x - b.x).map((i) => i.tooth.fdi))), [marks, frontal]);
 
   // a tooth that is not on the chart being shown cannot stay selected
   const current = (selected && teeth.find((t) => t.fdi === selected)) || null;
@@ -447,6 +580,11 @@ export default function ToothChart({ marks, dentition, age, view, picker, still,
       <div className="min-w-0">
         {view === "occlusal" ? (
           <svg key={`o-${dentition}-${teeth.length}`} viewBox={`0 0 ${occlusal.width} ${occlusal.height}`} className="chart mx-auto block w-full max-w-[440px]" direction="ltr" role="group" aria-label="نمودار دندان‌ها، نمای بالا">
+            <ChartDefs uid={uid} />
+            {(["upper", "lower"] as const).map((arch) => {
+              const gum = occlusalGum(occlusal.items, arch);
+              return <path key={arch} d={gum.path} fill="none" stroke="#F6DCE3" strokeWidth={gum.width} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" />;
+            })}
             <line x1={occlusal.width / 2} y1={22} x2={occlusal.width / 2} y2={occlusal.height - 22} stroke="#EBE8F1" strokeDasharray="2 4" />
             <text x={occlusal.width / 2} y={occlusal.upperLabelY} textAnchor="middle" className="chart-caption">فک بالا</text>
             <text x={occlusal.width / 2} y={occlusal.lowerLabelY} textAnchor="middle" className="chart-caption">فک پایین</text>
@@ -455,12 +593,30 @@ export default function ToothChart({ marks, dentition, age, view, picker, still,
             {occlusal.items.map((it) => (
               <OcclusalTooth key={it.tooth.fdi} item={it} marks={byTooth.get(it.tooth.fdi) ?? none} selected={isOn(it.tooth.fdi)} onSelect={(k) => pick(it.tooth.fdi, k)} tabbable={it.tooth.fdi === tabStop} uid={uid} still={still} />
             ))}
+            <Joins
+              pairs={occlusalJoins}
+              at={(fdi, wire) => {
+                const it = occlusal.items.find((i) => i.tooth.fdi === fdi);
+                if (!it) return null;
+                const out = wire ? it.d * 0.5 + 0.7 : 0;
+                return [it.cx + it.vx * out, it.cy + it.vy * out];
+              }}
+            />
           </svg>
         ) : (
           <>
             <div ref={scroller} dir="ltr" className="overflow-x-auto pb-2">
               <svg key={`f-${dentition}-${teeth.length}`} viewBox={`0 0 ${frontal.width} ${frontal.height}`} className={`chart mx-auto block w-full ${dentition === "primary" ? "max-w-[560px]" : "min-w-[640px] max-w-[860px]"}`} direction="ltr" role="group" aria-label="نمودار دندان‌ها، نمای روبه‌رو">
+                <ChartDefs uid={uid} />
                 <line x1={frontal.width / 2} y1={26} x2={frontal.width / 2} y2={frontal.height - 26} stroke="#EBE8F1" strokeDasharray="2 4" />
+                <g aria-hidden="true">
+                  {frontal.items.map((it) => (
+                    <FrontalRoots key={it.tooth.fdi} item={it} marks={byTooth.get(it.tooth.fdi) ?? none} selected={isOn(it.tooth.fdi)} uid={uid} />
+                  ))}
+                  {(["upper", "lower"] as const).map((arch) => (
+                    <path key={arch} d={frontalGum(frontal, arch)} fill="#F2C4CF" fillOpacity={0.5} stroke="#E4A3B4" strokeOpacity={0.55} strokeWidth={0.8} pointerEvents="none" />
+                  ))}
+                </g>
                 <text x={4} y={frontal.planeY} textAnchor="start" dominantBaseline="central" className="chart-side">راست بیمار</text>
                 <text x={frontal.width - 4} y={frontal.planeY} textAnchor="end" dominantBaseline="central" className="chart-side">چپ بیمار</text>
                 {frontal.items.map((it) => (
@@ -476,6 +632,13 @@ export default function ToothChart({ marks, dentition, age, view, picker, still,
                     still={still}
                   />
                 ))}
+                <Joins
+                  pairs={frontalJoins}
+                  at={(fdi, wire) => {
+                    const it = frontal.items.find((i) => i.tooth.fdi === fdi);
+                    return it ? [it.x, it.y + it.dir * it.shape.h * (wire ? 0.51 : 0.55)] : null;
+                  }}
+                />
               </svg>
             </div>
             {dentition !== "primary" && <p className="text-center text-xs text-faint lg:hidden">برای دیدن همهٔ دندان‌ها، نمودار را به چپ و راست بکشید.</p>}

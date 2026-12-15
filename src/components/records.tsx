@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Download, FileText, Star, Trash2 } from "lucide-react";
+import { Download, FileText, Pencil, Star, Trash2 } from "lucide-react";
 import { CASE_STATUS_LABEL, caseStatus, displayName, getFileBlob, upcoming, type Appointment, type Case, type CaseStatus, type Diagnosis, type MediaFile, type Payment, type Problem, type TreatmentPlan, type User } from "@/lib/api";
-import { FILE_KIND_LABEL, SEVERITIES } from "@/lib/case-meta";
+import { FILE_KIND_LABEL, SEVERITIES, fileTypeLabel } from "@/lib/case-meta";
 import { formatDateTime, formatFileSize, formatJalali, formatToman, toFa } from "@/lib/format";
 import { whereText } from "@/lib/teeth";
 import { STATE_BY_ID } from "@/lib/tooth-states";
@@ -198,19 +198,20 @@ export async function openFile(f: MediaFile) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-function FileTile({ f, onDelete }: { f: MediaFile; onDelete?: (f: MediaFile) => void }) {
+function FileTile({ f, onDelete, onEdit, caseTitle }: { f: MediaFile; onDelete?: (f: MediaFile) => void; onEdit?: (f: MediaFile) => void; caseTitle?: string }) {
   const isImage = isPicture(f.mime);
   const url = useObjectUrl(f.id, isImage);
+  const exact = fileTypeLabel(f.kind, f.type);
   return (
-    <li className="rise group overflow-hidden rounded-2xl border border-line bg-white">
-      <button type="button" onClick={() => openFile(f)} className="relative block aspect-[4/3] w-full bg-brand-50" aria-label={`باز کردن ${f.name}`}>
+    <li className="rise group overflow-hidden rounded-2xl border border-line bg-white" data-file={f.id}>
+      <button type="button" onClick={() => openFile(f)} className="relative block aspect-[4/3] w-full bg-brand-50" aria-label={`باز کردن ${f.title ?? f.name}`}>
         {isImage && url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={url} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
         ) : (
-          <span className="grid h-full w-full place-items-center text-brand-300">{isImage ? null : <FileText size={36} />}</span>
+          <span className="grid h-full w-full place-items-center text-brand-300">{isImage ? <span className="spinner !h-5 !w-5" aria-label="در حال بارگیری" /> : <FileText size={36} />}</span>
         )}
-        <span className="absolute right-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-brand-700">{FILE_KIND_LABEL[f.kind]}</span>
+        <span className="absolute right-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-brand-700">{exact ?? FILE_KIND_LABEL[f.kind]}</span>
         {!isImage && (
           <span className="absolute bottom-2 left-2 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-muted">
             <Download size={14} />
@@ -218,30 +219,42 @@ function FileTile({ f, onDelete }: { f: MediaFile; onDelete?: (f: MediaFile) => 
         )}
       </button>
       <div className="flex items-start gap-2 p-3">
-        <div className="min-w-0">
+        <div className="min-w-0 space-y-0.5">
           <p className="truncate text-sm font-semibold" dir="auto" title={f.name}>
-            {f.name}
+            {f.title ?? f.name}
           </p>
           <p className="text-xs text-muted">
-            {formatFileSize(f.size)}، {formatJalali(f.uploadedAt)}
+            {f.takenOn ? `تهیه‌شده در ${formatJalali(`${f.takenOn}T12:00:00Z`)}` : formatJalali(f.uploadedAt)}، {formatFileSize(f.size)}
           </p>
-          <p className="truncate text-xs text-muted">بارگذاری: {f.uploadedBy}</p>
+          {caseTitle && <p className="truncate text-xs text-brand-700">مشاوره: {caseTitle}</p>}
+          {f.teeth?.length ? <p className="truncate text-xs text-muted">دندان {f.teeth.map(toFa).join("، ")}</p> : null}
+          {f.note && <p className="line-clamp-2 text-xs leading-5 text-ink">{f.note}</p>}
+          <p className="truncate text-xs text-faint">بارگذاری: {f.uploadedBy}</p>
         </div>
-        {onDelete && (
-          <button type="button" onClick={() => onDelete(f)} aria-label={`حذف ${f.name}`} className="mr-auto grid h-8 w-8 shrink-0 place-items-center rounded-full text-faint hover:bg-brand-50 hover:text-danger">
-            <Trash2 size={15} />
-          </button>
+        {(onEdit || onDelete) && (
+          <div className="mr-auto flex shrink-0 flex-col">
+            {onEdit && (
+              <button type="button" onClick={() => onEdit(f)} aria-label={`ویرایش جزئیات ${f.title ?? f.name}`} className="grid h-8 w-8 place-items-center rounded-full text-faint hover:bg-brand-50 hover:text-brand-600">
+                <Pencil size={14} />
+              </button>
+            )}
+            {onDelete && (
+              <button type="button" onClick={() => onDelete(f)} aria-label={`حذف ${f.title ?? f.name}`} className="grid h-8 w-8 place-items-center rounded-full text-faint hover:bg-brand-50 hover:text-danger">
+                <Trash2 size={15} />
+              </button>
+            )}
+          </div>
         )}
       </div>
     </li>
   );
 }
 
-export function FileGrid({ files, onDelete }: { files: MediaFile[]; onDelete?: (f: MediaFile) => void }) {
+export function FileGrid({ files, onDelete, onEdit, cases }: { files: MediaFile[]; onDelete?: (f: MediaFile) => void; onEdit?: (f: MediaFile) => void; cases?: Case[] }) {
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
       {files.map((f) => (
-        <FileTile key={f.id} f={f} onDelete={onDelete} />
+        <FileTile key={f.id} f={f} onDelete={onDelete} onEdit={onEdit} caseTitle={f.caseId ? cases?.find((c) => c.id === f.caseId)?.title : undefined} />
       ))}
     </ul>
   );

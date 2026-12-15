@@ -40,7 +40,7 @@ export default function TeamPicker({ doctors, value, lead, onChange }: Props) {
             {on && (
               <button type="button" aria-pressed={isLead} onClick={() => onChange(value, d.id)} className={`mx-3.5 mb-3 flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${isLead ? "bg-brand-600 text-white" : "bg-white text-muted ring-1 ring-line hover:text-brand-600"}`}>
                 <Star size={12} className={isLead ? "fill-white" : ""} />
-                {isLead ? "پزشک اصلی پرونده" : "پزشک مشاور؛ انتخاب به‌عنوان پزشک اصلی"}
+                {isLead ? "پزشک اصلی مشاوره" : "پزشک مشاور؛ انتخاب به‌عنوان پزشک اصلی"}
               </button>
             )}
           </li>

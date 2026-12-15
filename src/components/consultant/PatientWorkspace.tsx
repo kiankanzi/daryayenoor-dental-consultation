@@ -43,6 +43,7 @@ import {
 import { PAYMENT_METHODS } from "@/lib/case-meta";
 import { amountDigits, formatAmount, formatToman } from "@/lib/format";
 import type { ToothMark } from "@/lib/tooth-states";
+import { Loading } from "@/components/Loading";
 
 const TABS = [
   ["cases", "تاریخچه"],
@@ -110,7 +111,7 @@ function Workspace({ back, messages }: Props) {
         <EmptyState icon={FolderOpen} title="این بیمار در دسترس شما نیست" text="فقط پروندهٔ بیمارانی را می‌بینید که خودتان پذیرفته‌اید." />
       </section>
     );
-  if (!patient) return null;
+  if (!patient) return <Loading />;
   return (
     <>
       <Link href={back.href} className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-brand-600">
@@ -129,7 +130,7 @@ function Workspace({ back, messages }: Props) {
         {tab === "chart" && <ChartTab patient={patient} marks={marks} />}
         {tab === "plan" &&
           (plans.length === 0 ? (
-            <EmptyState icon={ClipboardList} title="طرح درمانی نوشته نشده است" text="پزشک اصلی هر پرونده پس از مشاوره، طرح درمان را می‌نویسد و برای بیمار ارسال می‌کند." />
+            <EmptyState icon={ClipboardList} title="طرح درمانی نوشته نشده است" text="پزشک اصلی هر مشاوره پس از گفت‌وگو با بیمار، طرح درمان را می‌نویسد و برای بیمار ارسال می‌کند." />
           ) : (
             <div className="space-y-10">
               {plans.map((p) => (
@@ -164,7 +165,7 @@ function ContactGate({ patient, onChange }: { patient: User; onChange: () => voi
       </span>
       <div className="min-w-0 flex-1 basis-64">
         <h2 className="font-extrabold">هنوز تماس با {displayName(patient)} ثبت نشده است</h2>
-        <p className="mt-1 text-sm leading-7 text-muted">بیمار تا ثبت تماس فقط صفحهٔ خانه، پیام‌ها و حساب خود را می‌بیند و زمان‌سنج انتظار او ادامه دارد. پس از صحبت با بیمار، تماس را ثبت کنید تا پنل او کامل باز شود و بتوانید پرونده باز کنید.</p>
+        <p className="mt-1 text-sm leading-7 text-muted">بیمار تا ثبت تماس فقط صفحهٔ خانه، پیام‌ها و حساب خود را می‌بیند و زمان‌سنج انتظار او ادامه دارد. پس از صحبت با بیمار، تماس را ثبت کنید تا پنل او کامل باز شود و بتوانید مشاوره ثبت کنید.</p>
       </div>
       <button type="button" className="btn btn-primary w-full sm:w-auto" disabled={busy} onClick={confirm}>
         <PhoneCall size={18} />
@@ -184,7 +185,7 @@ function CasesTab({ patient, cases, appointments, doctors, referrals, plans, onC
   if (creating)
     return (
       <>
-        <h2 className="mb-6 text-lg font-extrabold">پروندهٔ جدید برای {patient.firstName}</h2>
+        <h2 className="mb-6 text-lg font-extrabold">مشاورهٔ جدید برای {patient.firstName}</h2>
         <CaseWizard
           patient={patient}
           doctors={doctors}
@@ -198,7 +199,7 @@ function CasesTab({ patient, cases, appointments, doctors, referrals, plans, onC
     );
 
   async function setClosed(c: Case, closed: boolean) {
-    if (closed && !window.confirm(`پروندهٔ «${c.title}» بسته می‌شود: دیگر نوبت، ارجاع یا طرح درمانی در آن ثبت نمی‌شود و بیمار و پزشکان از آن باخبر می‌شوند. هر زمان بخواهید می‌توانید آن را بازگشایی کنید. ادامه می‌دهید؟`)) return;
+    if (closed && !window.confirm(`مشاورهٔ «${c.title}» بسته می‌شود: دیگر نوبت، ارجاع یا طرح درمانی در آن ثبت نمی‌شود و بیمار و پزشکان از آن باخبر می‌شوند. هر زمان بخواهید می‌توانید آن را بازگشایی کنید. ادامه می‌دهید؟`)) return;
     setOpen(null);
     await attempt(() => setCaseClosed(c.id, closed), onChange);
   }
@@ -206,14 +207,14 @@ function CasesTab({ patient, cases, appointments, doctors, referrals, plans, onC
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-extrabold">پرونده‌ها</h2>
+        <h2 className="text-lg font-extrabold">مشاوره‌ها</h2>
         <button type="button" className="btn btn-primary mr-auto !py-2.5 text-sm" disabled={!patient.contactedAt} title={patient.contactedAt ? undefined : "ابتدا تماس با بیمار را ثبت کنید"} onClick={() => setCreating(true)}>
           <Plus size={18} />
-          پروندهٔ جدید
+          مشاورهٔ جدید
         </button>
       </div>
       {cases.length === 0 ? (
-        <EmptyState icon={FolderOpen} title="هنوز پرونده‌ای باز نشده است" text={patient.contactedAt ? "مشکلات بیمار را در یک پروندهٔ جدید ثبت کنید و پزشک پرونده را انتخاب کنید." : "پس از ثبت تماس با بیمار می‌توانید اولین پرونده را باز کنید."} />
+        <EmptyState icon={FolderOpen} title="هنوز مشاوره‌ای ثبت نشده است" text={patient.contactedAt ? "مشکلات بیمار را در یک مشاورهٔ جدید ثبت کنید و پزشک مشاوره را انتخاب کنید." : "پس از ثبت تماس با بیمار می‌توانید اولین مشاوره را ثبت کنید."} />
       ) : (
         <div className="mt-4 space-y-4">
           {cases.map((c) => (
@@ -222,7 +223,7 @@ function CasesTab({ patient, cases, appointments, doctors, referrals, plans, onC
                 {c.closedAt ? (
                   <button type="button" className="btn btn-quiet !py-2 text-sm" onClick={() => setClosed(c, false)}>
                     <FolderOpen size={16} />
-                    بازگشایی پرونده
+                    بازگشایی مشاوره
                   </button>
                 ) : (
                   <>
@@ -236,7 +237,7 @@ function CasesTab({ patient, cases, appointments, doctors, referrals, plans, onC
                 </button>
                 <button type="button" className="btn !py-2 text-sm text-muted hover:bg-brand-50 hover:text-ink sm:mr-auto" onClick={() => setClosed(c, true)}>
                   <FolderCheck size={16} />
-                  بستن پرونده
+                  بستن مشاوره
                 </button>
                   </>
                 )}
@@ -267,7 +268,7 @@ function CasesTab({ patient, cases, appointments, doctors, referrals, plans, onC
               )}
               {referrals.some((r) => r.caseId === c.id) && (
                 <div className="mx-2 mt-3">
-                  <p className="mb-2 text-sm font-semibold text-muted">ارجاع‌های این پرونده</p>
+                  <p className="mb-2 text-sm font-semibold text-muted">ارجاع‌های این مشاوره</p>
                   <ReferralList referrals={referrals.filter((r) => r.caseId === c.id)} doctors={doctors} />
                 </div>
               )}
@@ -316,7 +317,7 @@ function TeamEditor({ c, doctors, onSaved }: { c: Case; doctors: User[]; onSaved
         </p>
       )}
       <button type="button" className="btn btn-primary !py-2.5 text-sm" onClick={save}>
-        ذخیرهٔ پزشکان پرونده
+        ذخیرهٔ پزشکان مشاوره
       </button>
     </div>
   );

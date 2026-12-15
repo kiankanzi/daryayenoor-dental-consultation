@@ -27,6 +27,35 @@ export const FILE_KINDS = [
 export type FileKind = (typeof FILE_KINDS)[number][0];
 export const FILE_KIND_LABEL = Object.fromEntries(FILE_KINDS) as Record<FileKind, string>;
 
+/** The exact kind of a file, within its broad kind. */
+export const FILE_TYPES: Record<FileKind, readonly (readonly [string, string])[]> = {
+  photo: [
+    ["intraoral", "داخل دهان"],
+    ["extraoral", "صورت و لبخند"],
+    ["other", "سایر عکس‌ها"],
+  ],
+  xray: [
+    ["opg", "پانورامیک (OPG)"],
+    ["periapical", "تک‌دندان (PA)"],
+    ["bitewing", "بایت‌وینگ"],
+    ["cbct", "سی‌بی‌سی‌تی (CBCT)"],
+    ["ceph", "سفالومتری"],
+    ["other", "سایر رادیوگرافی‌ها"],
+  ],
+  document: [
+    ["lab", "جواب آزمایش"],
+    ["prescription", "نسخه"],
+    ["report", "گزارش یا نامهٔ پزشک"],
+    ["history", "سابقهٔ پزشکی"],
+    ["consent", "رضایت‌نامه"],
+    ["insurance", "مدارک بیمه"],
+    ["other", "سایر مدارک"],
+  ],
+};
+export const fileTypeLabel = (kind: FileKind, type?: string) => FILE_TYPES[kind]?.find(([id]) => id === type)?.[1];
+export const MAX_FILE_TITLE = 120;
+export const MAX_FILE_NOTE = 1000;
+
 export const PAYMENT_METHODS = ["کارت به کارت", "کارت‌خوان", "نقدی"];
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;

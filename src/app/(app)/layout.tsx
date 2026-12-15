@@ -8,6 +8,7 @@ import Shell, { type NavItem } from "@/components/Shell";
 import { useArea, useSession } from "@/components/SessionProvider";
 import { ToothIcon } from "@/components/ui";
 import { LOCKED_NOTICE } from "@/lib/case-meta";
+import { Loading } from "@/components/Loading";
 
 const NAV: NavItem[] = [
   ["/home", "خانه", House],
@@ -33,7 +34,7 @@ export default function PatientLayout({ children }: { children: React.ReactNode 
   useEffect(() => {
     if (ready && shut) router.replace("/home");
   }, [ready, shut, router]);
-  if (!ready || shut) return null;
+  if (!ready || shut) return <Loading full />;
   return (
     <Shell nav={NAV} subtitle="مشاورهٔ آنلاین دندانپزشکی" badges={{ "/messages": unread }} locked={locked ? { hrefs: LOCKED, notice: LOCKED_NOTICE } : undefined}>
       {children}

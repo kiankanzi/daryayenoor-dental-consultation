@@ -4,6 +4,7 @@ import { CalendarClock, Clock, House, MessageCircle, UsersRound } from "lucide-r
 import { useUnread } from "@/components/chat/useUnread";
 import Shell, { type NavItem } from "@/components/Shell";
 import { useArea } from "@/components/SessionProvider";
+import { Loading } from "@/components/Loading";
 
 const NAV: NavItem[] = [
   ["/doctor", "خانه", House],
@@ -16,7 +17,7 @@ const NAV: NavItem[] = [
 export default function DoctorLayout({ children }: { children: React.ReactNode }) {
   const ready = useArea("doctor");
   const unread = useUnread();
-  if (!ready) return null;
+  if (!ready) return <Loading full />;
   return (
     <Shell nav={NAV} subtitle="پنل پزشک" badges={{ "/doctor/messages": unread }}>
       {children}

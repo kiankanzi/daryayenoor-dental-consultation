@@ -42,16 +42,26 @@ any other doctor on it is a **consulting doctor** («پزشک مشاور»).
   to enter it; the account manager with a message button and the unread count; the treatment plan total or
   the next step; **the tooth chart with its timeline**; the six-step path; recorded payments; and the latest
   events of the file. It refreshes itself while staff work on the file.
-- History page («تاریخچه»): cases with their problems, doctors, diagnosis and referrals; appointments;
+- History page («تاریخچه»): consultations («مشاوره‌ها») with their problems, doctors, diagnosis and referrals; appointments;
   treatment plans; payments; and a list of everything done on the file.
 - Appointments: the patient can move an appointment to another free time of the same doctor, or cancel
   it, until it starts.
-- Tooth chart: switchable top-down and frontal views; permanent (32), primary (20) and, for children of
-  about 6 to 12, a mixed view; FDI numbering and four record layers. **The chart is display only**: it is
-  drawn from the problem form, the diagnosis form and the treatment plan. A **timeline slider** redraws it
-  as it was at any earlier moment, and "فهرست سوابق" lists every record in date order. A "sample" switch
-  shows a filled chart. The chart can be used with the keyboard: Tab reaches it, the arrow keys move
-  between teeth, and Enter opens a tooth.
+- Tooth chart: top-down and frontal views, switchable on every chart in the app (the forms' small charts
+  and the home page demo included); the choice is remembered on the device and every chart follows it.
+  Permanent (32), primary (20) and, for children of about 6 to 12, a mixed view; FDI numbering. Each kind
+  of tooth has its own anatomy: from above, its outline, cusps, grooves, pits and ridges; from the front,
+  the crown with its cusps and neck line, the pulp and canals, roots that taper and lean as real ones do,
+  and the gum. **The chart shows the mouth as it is now**: what the doctor found and what has been done,
+  where a finished treatment replaces what it treated (a filling the decay on its surfaces, a crown
+  whatever was on the crown, an extraction everything on the tooth). **Planned treatment is drawn as an
+  outline only**, in the treatment's colour. What the patient reported shows until the doctor's diagnosis
+  replaces it. Bridges are drawn joined, and a fixed brace with its wire. **The chart is display only**:
+  it is drawn from the problem form, the diagnosis form and the treatment plan. A **timeline slider**
+  redraws it as it was at any earlier moment, and "فهرست سوابق" lists every record in date order. A
+  "sample" switch shows a filled chart. The chart can be used with the keyboard: Tab reaches it, the
+  arrow keys move between teeth, and Enter opens a tooth.
+- Loading: a thin moving bar along the top of the screen whenever the app waits for the server, and a
+  spinner or placeholder rows wherever a page or panel is still loading.
 
 **Account manager** (`/consultant`)
 
@@ -68,11 +78,17 @@ any other doctor on it is a **consulting doctor** («پزشک مشاور»).
     doctors appear here with their answers, read-only;
   - tooth chart: display only, with the timeline;
   - treatment plan: read-only;
-  - documents: upload any file type up to 10 MB, tagged as photo, radiograph or document;
+  - documents: upload any file type up to 10 MB. After choosing the files, the uploader gives their
+    details: the consultation they belong to (or none), the kind and exact kind (a panoramic or a
+    periapical radiograph, a CBCT, a lab result, a prescription…), a title, the day it was made (Persian
+    calendar), the teeth it shows and a note. The details show on each file and can be changed later;
   - payments: record amounts received.
 - Booking: 15-minute visits from each doctor's working hours for the next 14 days, voice or video,
-  fee per doctor. A booked slot is no longer offered, and a patient cannot hold two appointments at
-  the same time. Appointments can be moved or cancelled until they start.
+  fee per doctor, chosen on a **calendar of the doctor's two weeks**: each day shows how many times are
+  free and how many booked, and a chosen day lists every time, free or booked (with the patient's name
+  for staff who may see that patient). Moving an appointment uses the same calendar, with the
+  appointment's current place marked. A booked slot is no longer offered, and a patient cannot hold two
+  appointments at the same time. Appointments can be moved or cancelled until they start.
 - Closing a case when its work is done, and reopening it. A closed case accepts no bookings, referrals
   or plan changes; a case with a coming appointment cannot be closed.
 - Lists of the account manager's patients and their appointments.
@@ -87,8 +103,13 @@ any other doctor on it is a **consulting doctor** («پزشک مشاور»).
   - diagnosis: the main doctor's form — a summary for the patient and any number of findings, each with a
     type, an optional note, and teeth or a whole area. Consulting doctors read it;
   - tooth chart: display only, with the timeline;
-  - treatment plan: the main doctor of a case writes it. Priced treatments per tooth, a summary for the
-    patient, and marking treatments as done. The patient sees it after it is submitted, and its
+  - treatment plan: the main doctor of a case writes it, with a summary for the patient, and marks
+    treatments as done. Each treatment asks for what it needs: one tooth and its surfaces (fillings),
+    several teeth chosen on the chart (crowns, veneers, extractions, implants, sealants), a bridge's two
+    ends with each unit marked as a supporting tooth or a replaced one, a jaw (dentures, braces,
+    whitening) or parts of the mouth (cleaning, gum treatment), and its own choices: material, number of
+    canals, kind of post, bone graft, appliance and so on. The price starts from the clinic's usual price
+    times the number of units. The patient sees it after it is submitted, and its
     treatments are then drawn on the chart as proposed or completed. Other doctors on the case read it;
   - documents: view and upload.
 - Appointments: enter the call room, move or cancel an upcoming appointment, and record that the call
@@ -252,6 +273,9 @@ are in [docs/HOSTING.md](docs/HOSTING.md).
 
 ## How the server works
 
+- **Actions together.** What a page asks at the same moment travels as one request (up to 16 calls,
+  answered in order), and the calls of one request share one look-up of the session and one reading of
+  the data. Signing in and out always go alone.
 - **Actions.** Every action of a page is one request to `/api/rpc` naming a function of
   `src/lib/core.ts` and its arguments. The server runs only the functions listed in
   `src/lib/actions.ts`, as the person the session cookie belongs to. The function itself decides
@@ -312,7 +336,7 @@ E2E_MYSQL_URL=mysql://user:password@localhost:3306/clinic_e2e npm run test:e2e -
 | `admin-flow` | queue, patients, staff, price list, clinic details, activity, deactivation |
 | `messages-flow` | writing before an account manager is assigned, conversations, files, unread counts, who can read which conversation |
 | `appointments-flow` | moving and cancelling, the call room, notices, a missed appointment, closing a case, a referral and its answer, the patient's dashboard, payments and history, the mixed dentition, keyboard use of the chart, a session that ends elsewhere |
-| `server-flow` (server only) | two people on two devices seeing each other's changes without reloading; a page left open untouched for two hours slowing down and then going quiet, and the call room staying awake; a 5 MB file going up in pieces and coming back identical; the session cookie and signing out; requests the server must refuse (not signed in, another patient's record, staff actions by a patient, functions that are not on the list, another site, someone else's upload); made-up uploads, oversized requests, a flood of messages; what a doctor and a patient may read in the history; going live with SMS against a stand-in for sms.ir: the test data erased, sessions from test mode ended, the owner's number as the only admin, the limits on codes, and no codes on the screen when the SMS settings go missing |
+| `server-flow` (server only) | two people on two devices seeing each other's changes without reloading; a file uploaded with its details, and details refused when wrong or from the patient; several calls in one request; a page left open untouched for two hours slowing down and then going quiet, and the call room staying awake; a 5 MB file going up in pieces and coming back identical; the session cookie and signing out; requests the server must refuse (not signed in, another patient's record, staff actions by a patient, functions that are not on the list, another site, someone else's upload); made-up uploads, oversized requests, a flood of messages; what a doctor and a patient may read in the history; going live with SMS against a stand-in for sms.ir: the test data erased, sessions from test mode ended, the owner's number as the only admin, the limits on codes, and no codes on the screen when the SMS settings go missing |
 
 A flow fails on any refused check and on any browser console error. `npm run typecheck` checks the types.
 

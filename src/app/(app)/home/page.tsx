@@ -15,8 +15,9 @@ import { CONSULTANT_PROMISE_MINUTES, appointmentPhase, displayName, getPerson, g
 import { CALL_OPENS_MINUTES_BEFORE, LOCKED_NOTICE } from "@/lib/case-meta";
 import { formatDateTime, formatToman, toFa } from "@/lib/format";
 import { markEntries, marksAt, type ToothMark } from "@/lib/tooth-states";
+import { Loading } from "@/components/Loading";
 
-const PROCESS = ["ثبت‌نام", "تماس اکانت منیجر", "تشکیل پرونده", "رزرو نوبت", "مشاوره با پزشک", "تشخیص و طرح درمان"];
+const PROCESS = ["ثبت‌نام", "تماس اکانت منیجر", "ثبت مشاوره", "رزرو نوبت", "مشاوره با پزشک", "تشخیص و طرح درمان"];
 
 interface Data {
   consultant: User | null;
@@ -45,7 +46,7 @@ export default function HomePage() {
   // the account manager works on the file while the patient is looking: the page keeps up
   usePolling(load, 10);
 
-  if (!user || !data) return null;
+  if (!user || !data) return <Loading />;
   const { consultant, cases, appointments, doctors, plans, payments, timeline } = data;
   const next = upcoming(appointments)[0];
   const plan = plans[plans.length - 1];
@@ -59,7 +60,7 @@ export default function HomePage() {
   const recorded = markEntries(marksAt(data.marks)).length;
   const links = [
     ["/chart", "نمودار دندان", recorded ? `${toFa(recorded)} مورد ثبت‌شده` : "هنوز اطلاعاتی ثبت نشده است", ToothIcon],
-    ["/cases", "تاریخچه", cases.length ? `${toFa(cases.length)} پرونده` : "پرونده‌ای باز نشده است", History],
+    ["/cases", "تاریخچه", cases.length ? `${toFa(cases.length)} مشاوره` : "مشاوره‌ای ثبت نشده است", History],
     ["/documents", "تصاویر و مدارک", data.files ? `${toFa(data.files)} فایل` : "فایلی بارگذاری نشده است", Images],
   ] as const;
   const planTotal = plan?.items.reduce((sum, i) => sum + i.price, 0) ?? 0;
@@ -101,8 +102,8 @@ export default function HomePage() {
                 <ClipboardList size={17} />
                 گام بعدی
               </p>
-              <p className="mt-2 text-lg font-extrabold leading-8">{cases.length === 0 ? "تشکیل پرونده توسط اکانت منیجر" : next ? "مشاوره با پزشک" : diagnosed ? "دریافت طرح درمان از پزشک" : called ? "ثبت تشخیص پزشک" : "هماهنگی نوبت مشاوره"}</p>
-              <p className="mt-1 text-sm leading-7 text-muted">{cases.length === 0 ? "اکانت منیجر مشکل شما را در پرونده ثبت می‌کند و پزشک پرونده را تعیین می‌کند." : next ? "در زمان نوبت، از همین صفحه وارد اتاق تماس شوید." : diagnosed ? "پزشک درمان‌های پیشنهادی و هزینهٔ تقریبی آن‌ها را برای شما می‌فرستد." : called ? "پزشک پس از مشاوره، تشخیص خود را ثبت می‌کند و روی نمودار دندان شما نمایش داده می‌شود." : "اکانت منیجر برای شما از ساعات کاری پزشک نوبت می‌گیرد. اگر زمان خاصی در نظر دارید به او پیام دهید."}</p>
+              <p className="mt-2 text-lg font-extrabold leading-8">{cases.length === 0 ? "ثبت مشاوره توسط اکانت منیجر" : next ? "مشاوره با پزشک" : diagnosed ? "دریافت طرح درمان از پزشک" : called ? "ثبت تشخیص پزشک" : "هماهنگی نوبت مشاوره"}</p>
+              <p className="mt-1 text-sm leading-7 text-muted">{cases.length === 0 ? "اکانت منیجر مشکل شما را در مشاوره ثبت می‌کند و پزشک مشاوره را تعیین می‌کند." : next ? "در زمان نوبت، از همین صفحه وارد اتاق تماس شوید." : diagnosed ? "پزشک درمان‌های پیشنهادی و هزینهٔ تقریبی آن‌ها را برای شما می‌فرستد." : called ? "پزشک پس از مشاوره، تشخیص خود را ثبت می‌کند و روی نمودار دندان شما نمایش داده می‌شود." : "اکانت منیجر برای شما از ساعات کاری پزشک نوبت می‌گیرد. اگر زمان خاصی در نظر دارید به او پیام دهید."}</p>
             </div>
           )}
         </div>
@@ -115,7 +116,7 @@ export default function HomePage() {
             <ChartDemo />
           </>
         ) : (
-          <ChartPanel marks={data.marks} person={user} heading={<h2 className="text-lg font-extrabold">نمودار دندان‌های شما</h2>} emptyText="هنوز چیزی ثبت نشده است؛ پس از تشکیل پرونده، مشکل شما اینجا نمایش داده می‌شود" />
+          <ChartPanel marks={data.marks} person={user} heading={<h2 className="text-lg font-extrabold">نمودار دندان‌های شما</h2>} emptyText="هنوز چیزی ثبت نشده است؛ پس از ثبت مشاوره، مشکل شما اینجا نمایش داده می‌شود" />
         )}
       </section>
 
@@ -213,7 +214,7 @@ function AssignedCard({ consultant, hasCase, unread }: { consultant: User; hasCa
           <h2 className="text-xl font-extrabold leading-8">{displayName(consultant)}</h2>
         </div>
       </div>
-      <p className="mt-3 text-sm leading-7 text-muted">{hasCase ? "اکانت منیجر پیگیر نوبت‌ها و مدارک شماست. هر پرسشی دارید برای او بنویسید." : "اکانت منیجر با شما صحبت کرده است و مشکل شما را در پرونده ثبت می‌کند."}</p>
+      <p className="mt-3 text-sm leading-7 text-muted">{hasCase ? "اکانت منیجر پیگیر نوبت‌ها و مدارک شماست. هر پرسشی دارید برای او بنویسید." : "اکانت منیجر با شما صحبت کرده است و مشکل شما را در مشاوره ثبت می‌کند."}</p>
       <Link href="/messages" className="btn btn-primary mt-4 self-start !py-2.5 text-sm">
         <MessageCircle size={17} />
         پیام به اکانت منیجر

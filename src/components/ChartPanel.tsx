@@ -2,13 +2,13 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { BookOpen, History, ListChecks } from "lucide-react";
-import { VIEWS, ageOf, defaultDentition, dentitionOptions } from "@/components/chart-options";
-import ToothChart, { ChartHistory, ChartLegend, type ChartView } from "@/components/ToothChart";
+import { VIEWS, ageOf, defaultDentition, dentitionOptions, useChartView } from "@/components/chart-options";
+import ToothChart, { ChartHistory, ChartLegend } from "@/components/ToothChart";
 import Segmented from "@/components/Segmented";
 import { Switch } from "@/components/ui";
 import { formatDateTime, formatJalali } from "@/lib/format";
 import type { ChartDentition } from "@/lib/teeth";
-import { SAMPLE_MARKS, marksAt, type ToothMark } from "@/lib/tooth-states";
+import { SAMPLE_MARKS, currentState, marksAt, type ToothMark } from "@/lib/tooth-states";
 
 interface Props {
   /** every record, including those that no longer apply: the timeline needs them */
@@ -27,7 +27,7 @@ interface Props {
  * The chart only shows; what is on it comes from the forms of the account manager and the doctor.
  */
 export default function ChartPanel({ marks, person, heading, withSample, emptyText = "هنوز چیزی روی نمودار ثبت نشده است." }: Props) {
-  const [view, setView] = useState<ChartView>("occlusal");
+  const [view, setView] = useChartView();
   const [dentition, setDentition] = useState<ChartDentition>(() => defaultDentition(person));
   const [sample, setSample] = useState(false);
   const [below, setBelow] = useState<"legend" | "history" | null>(null);
@@ -37,7 +37,10 @@ export default function ChartPanel({ marks, person, heading, withSample, emptyTe
   const [chosen, setChosen] = useState<string | null>(null);
   const position = chosen === null ? -1 : moments.indexOf(chosen);
   const at = position >= 0 && position < moments.length - 1 ? moments[position] : undefined;
-  const shown = useMemo(() => marksAt(marks, at), [marks, at]);
+  // the mouth as it was at that moment: what had been done replaces what it treated, and what was
+  // planned is drawn as outlines
+  const shown = useMemo(() => currentState(marksAt(marks, at)), [marks, at]);
+  const sampleShown = useMemo(() => currentState(SAMPLE_MARKS), []);
   const toggle = (what: "legend" | "history") => setBelow((v) => (v === what ? null : what));
   const tab = (what: "legend" | "history", label: string, Icon: typeof History) => (
     <button type="button" onClick={() => toggle(what)} aria-expanded={below === what} className={`flex items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold transition-colors ${below === what ? "bg-brand-50 text-brand-700" : "text-muted hover:text-ink"}`}>
@@ -103,7 +106,7 @@ export default function ChartPanel({ marks, person, heading, withSample, emptyTe
       )}
 
       {/* the sample records describe an adult mouth, so the sample is always shown on permanent teeth */}
-      <ToothChart marks={sample ? SAMPLE_MARKS : shown} dentition={sample ? "permanent" : dentition} age={ageOf(person)} view={view} />
+      <ToothChart marks={sample ? sampleShown : shown} dentition={sample ? "permanent" : dentition} age={ageOf(person)} view={view} />
 
       {below === "legend" && (
         <div className="mt-8 border-t border-line pt-6">

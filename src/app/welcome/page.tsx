@@ -8,6 +8,7 @@ import { LOCKED_NOTICE } from "@/lib/case-meta";
 import { formatMobile, toFa } from "@/lib/format";
 import CountdownRing, { useCountdown } from "@/components/Countdown";
 import { useSession, useArea } from "@/components/SessionProvider";
+import { Loading } from "@/components/Loading";
 
 export default function WelcomePage() {
   const ready = useArea("patient");
@@ -17,7 +18,7 @@ export default function WelcomePage() {
   useEffect(() => {
     if (user?.preferredDoctorId) getPerson(user.preferredDoctorId).then(setPreferred, () => {});
   }, [user?.preferredDoctorId]);
-  if (!ready || !user) return null;
+  if (!ready || !user) return <Loading full />;
   return (
     <div className="grid min-h-screen place-items-center px-5 py-10">
       <div className="card page-in w-full max-w-lg p-7 text-center sm:p-10">
@@ -39,7 +40,7 @@ export default function WelcomePage() {
           <span dir="ltr" className="font-semibold text-ink">
             {formatMobile(user.mobile)}
           </span>{" "}
-          گرفته می‌شود. اکانت منیجر مشکل شما را می‌پرسد، پرونده را تشکیل می‌دهد و نوبت مشاوره با {preferred ? displayName(preferred) : "دندانپزشک"} را هماهنگ می‌کند.
+          گرفته می‌شود. اکانت منیجر مشکل شما را می‌پرسد، مشاوره را ثبت می‌کند و نوبت مشاوره با {preferred ? displayName(preferred) : "دندانپزشک"} را هماهنگ می‌کند.
         </p>
         <p className="mt-3 text-sm leading-7 text-muted">تا آن زمان می‌توانید برای اکانت منیجر پیام بگذارید. {LOCKED_NOTICE}</p>
         <Link href="/home" className="btn btn-primary mt-7 w-full">

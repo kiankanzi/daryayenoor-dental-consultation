@@ -7,8 +7,9 @@ import ProblemsEditor, { Chip, emptyProblem, isBlank } from "@/components/consul
 import { ApiError, createCase, displayName, type Case, type ProblemInput, type User } from "@/lib/api";
 import { GOAL_SUGGESTIONS } from "@/lib/case-meta";
 import { formatToman, toFa } from "@/lib/format";
+import Spinner from "@/components/Spinner";
 
-const STEPS = ["مشکلات بیمار", "انتظار بیمار", "پزشک پرونده", "رزرو نوبت"];
+const STEPS = ["مشکلات بیمار", "انتظار بیمار", "پزشک مشاوره", "رزرو نوبت"];
 
 /**
  * Opens a case on the patient's behalf, as a form: the problems, what the patient hopes for, the one
@@ -36,7 +37,7 @@ export default function CaseWizard({ patient, doctors, onDone, onCancel }: { pat
       setCreated(c);
       setStep(3);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "ایجاد پرونده انجام نشد. دوباره تلاش کنید.");
+      setError(e instanceof ApiError ? e.message : "ایجاد مشاوره انجام نشد. دوباره تلاش کنید.");
     } finally {
       setBusy(false);
     }
@@ -58,11 +59,11 @@ export default function CaseWizard({ patient, doctors, onDone, onCancel }: { pat
 
       {step === 0 && (
         <div key="s0" className="rise space-y-6">
-          <p className="text-muted">هر مشکل بیمار را جداگانه بنویسید. محل هر مشکل را با انتخاب ناحیه یا دندان مشخص کنید؛ پس از ایجاد پرونده روی نمودار دندان بیمار نمایش داده می‌شود.</p>
+          <p className="text-muted">هر مشکل بیمار را جداگانه بنویسید. محل هر مشکل را با انتخاب ناحیه یا دندان مشخص کنید؛ پس از ایجاد مشاوره روی نمودار دندان بیمار نمایش داده می‌شود.</p>
           <ProblemsEditor problems={problems} onChange={setProblems} person={patient} />
           <div>
             <label htmlFor="case-title" className="block text-sm font-semibold">
-              عنوان پرونده <span className="font-normal text-muted">(اختیاری)</span>
+              عنوان مشاوره <span className="font-normal text-muted">(اختیاری)</span>
             </label>
             <input id="case-title" className="field mt-2" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="اگر خالی بماند، از نوع مشکل ساخته می‌شود" />
           </div>
@@ -99,8 +100,8 @@ export default function CaseWizard({ patient, doctors, onDone, onCancel }: { pat
 
       {step === 2 && (
         <div key="s2" className="rise space-y-4">
-          <p className="text-muted">پزشک این پرونده را انتخاب کنید. هر پرونده با یک پزشک باز می‌شود؛ پزشک مشاور را پس از ایجاد پرونده می‌توان اضافه کرد.</p>
-          <div role="radiogroup" aria-label="پزشک پرونده" className="grid gap-2 sm:grid-cols-2">
+          <p className="text-muted">پزشک این مشاوره را انتخاب کنید. هر مشاوره با یک پزشک ثبت می‌شود؛ پزشک مشاور را پس از ایجاد مشاوره می‌توان اضافه کرد.</p>
+          <div role="radiogroup" aria-label="پزشک مشاوره" className="grid gap-2 sm:grid-cols-2">
             {active.map((d) => {
               const on = doctorId === d.id;
               return (
@@ -128,7 +129,7 @@ export default function CaseWizard({ patient, doctors, onDone, onCancel }: { pat
 
       {step === 3 && created && (
         <div key="s3" className="rise space-y-4">
-          <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">پروندهٔ «{created.title}» ایجاد شد و مشکلات بیمار روی نمودار دندان او ثبت شد. اکنون می‌توانید نوبت مشاوره را رزرو کنید.</p>
+          <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">مشاورهٔ «{created.title}» ایجاد شد و مشکلات بیمار روی نمودار دندان او ثبت شد. اکنون می‌توانید نوبت مشاوره را رزرو کنید.</p>
           <BookingForm c={created} doctors={doctors} onBooked={onDone} onCancel={onDone} />
         </div>
       )}
@@ -147,7 +148,7 @@ export default function CaseWizard({ patient, doctors, onDone, onCancel }: { pat
             </button>
           ) : (
             <button type="button" className="btn btn-primary" disabled={busy || !doctorId} onClick={create}>
-              {busy ? "در حال ایجاد…" : "ایجاد پرونده و رزرو نوبت"}
+              {busy && <Spinner />}{busy ? "در حال ایجاد…" : "ایجاد مشاوره و رزرو نوبت"}
             </button>
           )}
           {step > 0 && (

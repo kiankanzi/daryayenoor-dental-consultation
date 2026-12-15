@@ -3,6 +3,7 @@
 import { IdCard, LayoutDashboard, Settings, Tags, UsersRound } from "lucide-react";
 import Shell, { type NavItem } from "@/components/Shell";
 import { useArea } from "@/components/SessionProvider";
+import { Loading } from "@/components/Loading";
 
 const NAV: NavItem[] = [
   ["/admin", "نمای کلی", LayoutDashboard],
@@ -14,7 +15,7 @@ const NAV: NavItem[] = [
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const ready = useArea("admin");
-  if (!ready) return null;
+  if (!ready) return <Loading full />;
   return (
     <Shell nav={NAV} subtitle="مدیریت کلینیک">
       {children}

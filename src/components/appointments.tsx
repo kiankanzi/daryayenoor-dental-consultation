@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CalendarClock, Phone, Video } from "lucide-react";
-import SlotPicker from "@/components/SlotPicker";
+import BookingCalendar from "@/components/BookingCalendar";
 import { useSession } from "@/components/SessionProvider";
 import { attempt, errorText } from "@/components/Toast";
-import { PHASE_LABEL, appointmentPhase, cancelAppointment, completeAppointment, displayName, getRescheduleSlots, rescheduleAppointment, type Appointment, type AppointmentPhase, type Case, type User } from "@/lib/api";
+import { PHASE_LABEL, appointmentPhase, cancelAppointment, completeAppointment, displayName, getRescheduleCalendar, rescheduleAppointment, type Appointment, type AppointmentPhase, type Case, type User } from "@/lib/api";
 import { CALL_OPENS_MINUTES_BEFORE, LATE_WINDOW_MINUTES } from "@/lib/case-meta";
 import { formatDateTime, formatToman, toFa } from "@/lib/format";
+import Spinner from "@/components/Spinner";
 
 /** The current time, refreshed every few seconds, so that what depends on the clock does not go stale on an open page. */
 export function useNow(seconds = 20): number {
@@ -178,7 +179,7 @@ function MoveForm({ a, doctor, onDone, onCancel }: { a: Appointment; doctor: Use
         <CalendarClock size={17} className="text-brand-600" />
         زمان تازه برای نوبت {formatDateTime(a.start)}
       </p>
-      <SlotPicker hours={doctor?.hours} load={(day) => getRescheduleSlots(a.id, day)} value={slot} onChange={setSlot} />
+      <BookingCalendar load={() => getRescheduleCalendar(a.id)} value={slot} onChange={setSlot} />
       {error && (
         <p role="alert" className="text-sm text-danger">
           {error}
@@ -186,7 +187,7 @@ function MoveForm({ a, doctor, onDone, onCancel }: { a: Appointment; doctor: Use
       )}
       <div className="flex gap-2">
         <button type="button" className="btn btn-primary !py-2.5 text-sm" disabled={!slot || busy} onClick={submit}>
-          {busy ? "در حال ثبت…" : "انتقال نوبت"}
+          {busy && <Spinner />}{busy ? "در حال ثبت…" : "انتقال نوبت"}
         </button>
         <button type="button" className="btn btn-quiet !py-2.5 text-sm" onClick={onCancel}>
           انصراف

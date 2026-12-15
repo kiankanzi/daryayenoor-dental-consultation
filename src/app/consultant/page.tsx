@@ -6,6 +6,7 @@ import { Heart, Inbox, MessageCircle, Phone } from "lucide-react";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { ApiError, CONSULTANT_PROMISE_MINUTES, DATA_CHANGED, claimPatient, displayName, listDoctors, listQueue, type Queued, type User } from "@/lib/api";
 import { ageFromBirthYear, formatMobile, toFa } from "@/lib/format";
+import { LoadingList } from "@/components/Loading";
 
 const LIMIT = CONSULTANT_PROMISE_MINUTES * 60;
 
@@ -59,7 +60,7 @@ export default function QueuePage() {
         </p>
       )}
 
-      {queue === null ? null : queue.length === 0 ? (
+      {queue === null ? <LoadingList /> : queue.length === 0 ? (
         <section className="card">
           <EmptyState icon={Inbox} title="بیماری در صف نیست" text="بیماران تازه‌ثبت‌نام‌شده اینجا نمایش داده می‌شوند. این صفحه خودش به‌روز می‌شود." />
         </section>

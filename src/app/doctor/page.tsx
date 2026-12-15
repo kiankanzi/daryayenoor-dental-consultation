@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui";
 import { useLive } from "@/components/chat/useUnread";
 import { appointmentPhase, displayName, listCases, listDoctorAppointments, listDoctorPatients, listInvitations, referralStatus, upcoming, type Appointment, type Case, type Invitation, type User } from "@/lib/api";
 import { toFa } from "@/lib/format";
+import { Loading } from "@/components/Loading";
 
 export default function DoctorHomePage() {
   const { user } = useSession();
@@ -29,7 +30,7 @@ export default function DoctorHomePage() {
   useLive(load);
 
   const now = useNow();
-  if (!user || appointments === null) return null;
+  if (!user || appointments === null) return <Loading />;
   const next = upcoming(appointments);
   const unrecorded = appointments.filter((a) => appointmentPhase(a, now) === "held");
   const toAnswer = invitations.filter((i) => referralStatus(i.referral) === "waiting");
@@ -63,7 +64,7 @@ export default function DoctorHomePage() {
       {invitations.length > 0 && (
         <section id="invitations" className="card scroll-mt-24 p-5 sm:p-7" style={{ "--i": 2 } as CSSProperties}>
           <h2 className="text-lg font-extrabold">ارجاع‌های همکاران</h2>
-          <p className="mb-4 mt-1 text-sm text-muted">همکاران شما دربارهٔ این پرونده‌ها نظر شما را خواسته‌اند. پزشک مشاور هر یک از این پرونده‌ها هستید و پرونده و تاریخچهٔ بیمار در دسترس شماست.</p>
+          <p className="mb-4 mt-1 text-sm text-muted">همکاران شما دربارهٔ این مشاوره‌ها نظر شما را خواسته‌اند. در هر یک از این مشاوره‌ها پزشک مشاور هستید و پرونده و تاریخچهٔ بیمار در دسترس شماست.</p>
           <Invitations invitations={invitations} onChange={load} />
         </section>
       )}

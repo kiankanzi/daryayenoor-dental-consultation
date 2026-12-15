@@ -22,7 +22,7 @@ export default function Invitations({ invitations, onChange }: { invitations: In
                 </p>
                 <p className="text-sm text-muted">
                   ارجاع از {from}، {formatJalali(r.createdAt)}
-                  {caseTitle && <>، پروندهٔ «{caseTitle}»</>}
+                  {caseTitle && <>، مشاورهٔ «{caseTitle}»</>}
                 </p>
               </div>
               <span className={`mr-auto rounded-full px-2.5 py-1 text-xs font-semibold ${status === "answered" ? "bg-emerald-50 text-emerald-700" : "bg-note text-note-ink"}`}>{REFERRAL_STATUS_LABEL[status]}</span>

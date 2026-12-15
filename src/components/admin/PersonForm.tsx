@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ApiError, type Role, type User, type UserInput } from "@/lib/api";
 import { amountDigits, formatAmount, formatToman, toEn } from "@/lib/format";
+import Spinner from "@/components/Spinner";
 
 interface Props {
   role: Role;
@@ -72,7 +73,7 @@ export default function PersonForm({ role, person, submitLabel, onSubmit, onCanc
       )}
       <div className="mt-4 flex gap-2">
         <button type="submit" className="btn btn-primary !py-2.5 text-sm" disabled={busy}>
-          {busy ? "در حال ذخیره…" : submitLabel}
+          {busy && <Spinner />}{busy ? "در حال ذخیره…" : submitLabel}
         </button>
         <button type="button" className="btn btn-quiet !py-2.5 text-sm" onClick={onCancel}>
           انصراف

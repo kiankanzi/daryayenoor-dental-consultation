@@ -6,6 +6,7 @@ import { AppointmentList, useNow } from "@/components/appointments";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { useLive } from "@/components/chat/useUnread";
 import { appointmentPhase, listCases, listDoctorAppointments, listDoctorPatients, upcoming, type Appointment, type Case, type User } from "@/lib/api";
+import { LoadingList } from "@/components/Loading";
 
 export default function DoctorAppointmentsPage() {
   const [appointments, setAppointments] = useState<Appointment[] | null>(null);
@@ -22,7 +23,13 @@ export default function DoctorAppointmentsPage() {
   useLive(load);
 
   const now = useNow();
-  if (appointments === null) return <PageHeader title="نوبت‌ها" />;
+  if (appointments === null)
+    return (
+      <>
+        <PageHeader title="نوبت‌ها" />
+        <LoadingList />
+      </>
+    );
   const next = upcoming(appointments);
   const unrecorded = appointments.filter((a) => appointmentPhase(a, now) === "held");
   const rest = appointments.filter((a) => !next.includes(a) && !unrecorded.includes(a)).reverse();

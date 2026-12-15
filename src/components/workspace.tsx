@@ -7,8 +7,9 @@ import ChartPanel from "@/components/ChartPanel";
 import { FileGrid } from "@/components/records";
 import { attempt } from "@/components/Toast";
 import { EmptyState } from "@/components/ui";
-import { ApiError, deleteFile, displayName, uploadFile, type Case, type MediaFile, type User } from "@/lib/api";
-import { FILE_KINDS, MAX_FILE_BYTES, type FileKind } from "@/lib/case-meta";
+import { ApiError, deleteFile, displayName, updateFileDetails, uploadFile, type Case, type FileDetails, type MediaFile, type User } from "@/lib/api";
+import FileDetailsForm, { detailsOf, kindFor } from "@/components/FileDetailsForm";
+import { MAX_FILE_BYTES } from "@/lib/case-meta";
 import { ageFromBirthYear, formatJalali, formatMobile, toFa } from "@/lib/format";
 import type { ToothMark } from "@/lib/tooth-states";
 
@@ -73,30 +74,48 @@ export function ChartTab({ patient, marks }: { patient: User; marks: ToothMark[]
 
 export function FilesTab({ patient, files, cases, onChange }: { patient: User; files: MediaFile[]; cases: Case[]; onChange: () => void }) {
   const input = useRef<HTMLInputElement>(null);
-  const [kind, setKind] = useState<FileKind>("photo");
-  const [caseId, setCaseId] = useState("");
+  // files chosen and waiting for their details, or a file whose details are being changed
+  const [pending, setPending] = useState<File[]>([]);
+  const [editing, setEditing] = useState<MediaFile | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  // a new file usually belongs to the newest consultation still open
+  const newest = cases.filter((c) => !c.closedAt).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 
-  async function upload(list: FileList | null) {
+  function choose(list: FileList | null) {
     if (!list?.length) return;
+    setEditing(null);
+    setErrors([]);
+    setPending(Array.from(list));
+    if (input.current) input.current.value = "";
+  }
+
+  async function upload(details: FileDetails) {
     setBusy(true);
     const failed: string[] = [];
-    for (const file of Array.from(list)) {
+    for (const file of pending) {
       try {
-        await uploadFile(patient.id, file, kind, caseId || undefined);
+        await uploadFile(patient.id, file, details);
       } catch (e) {
         failed.push(e instanceof ApiError ? e.message : `بارگذاری «${file.name}» انجام نشد.`);
       }
     }
     setErrors(failed);
     setBusy(false);
-    if (input.current) input.current.value = "";
+    if (failed.length === 0) setPending([]);
     onChange();
   }
 
+  async function save(details: FileDetails) {
+    if (!editing) return;
+    setBusy(true);
+    const ok = await attempt(() => updateFileDetails(editing.id, details), onChange);
+    setBusy(false);
+    if (ok) setEditing(null);
+  }
+
   async function remove(f: MediaFile) {
-    if (!window.confirm(`«${f.name}» حذف می‌شود. ادامه می‌دهید؟`)) return;
+    if (!window.confirm(`«${f.title ?? f.name}» حذف می‌شود. ادامه می‌دهید؟`)) return;
     await attempt(() => deleteFile(f.id), onChange);
   }
 
@@ -104,36 +123,26 @@ export function FilesTab({ patient, files, cases, onChange }: { patient: User; f
     <>
       <h2 className="text-lg font-extrabold">تصاویر و مدارک</h2>
       <div className="mt-4 rounded-2xl border-[1.5px] border-dashed border-brand-200 bg-brand-50/50 p-5">
-        <div className="flex flex-wrap items-end gap-3">
-          <div>
-            <p className="text-sm font-semibold">نوع فایل</p>
-            <div role="group" aria-label="نوع فایل" className="mt-2 flex flex-wrap gap-2">
-              {FILE_KINDS.map(([id, text]) => (
-                <button key={id} type="button" aria-pressed={id === kind} onClick={() => setKind(id)} className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors ${id === kind ? "border-brand-600 bg-brand-600 text-white" : "border-line bg-white text-muted hover:border-brand-300 hover:text-ink"}`}>
-                  {text}
-                </button>
-              ))}
-            </div>
-          </div>
-          {cases.length > 0 && (
-            <label className="block text-sm font-semibold">
-              پروندهٔ مرتبط
-              <select className="field mt-2 !py-2 text-sm" value={caseId} onChange={(e) => setCaseId(e.target.value)}>
-                <option value="">بدون پرونده</option>
-                {cases.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.title}
-                  </option>
-                ))}
-              </select>
+        {pending.length > 0 ? (
+          <>
+            <p className="mb-3 font-bold">جزئیات {pending.length > 1 ? `${toFa(pending.length)} فایل` : "فایل"}</p>
+            <FileDetailsForm files={pending} cases={cases} initial={{ kind: kindFor(pending), caseId: newest?.id }} person={patient} busy={busy} submitLabel={busy ? "در حال بارگذاری…" : pending.length > 1 ? `بارگذاری ${toFa(pending.length)} فایل` : "بارگذاری فایل"} onSubmit={upload} onCancel={() => setPending([])} />
+          </>
+        ) : editing ? (
+          <>
+            <p className="mb-3 font-bold">ویرایش جزئیات «{editing.title ?? editing.name}»</p>
+            <FileDetailsForm key={editing.id} files={[]} cases={cases} initial={detailsOf(editing)} person={patient} busy={busy} submitLabel={busy ? "در حال ذخیره…" : "ذخیرهٔ جزئیات"} onSubmit={save} onCancel={() => setEditing(null)} />
+          </>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <input ref={input} id="file-input" type="file" multiple className="peer sr-only" onChange={(e) => choose(e.target.files)} />
+            <label htmlFor="file-input" className="btn btn-primary cursor-pointer !py-2.5 text-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-600">
+              <Upload size={18} />
+              انتخاب فایل
             </label>
-          )}
-          <input ref={input} id="file-input" type="file" multiple className="peer sr-only" onChange={(e) => upload(e.target.files)} />
-          <label htmlFor="file-input" className={`btn btn-primary cursor-pointer !py-2.5 text-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-600 ${busy ? "pointer-events-none opacity-50" : ""}`}>
-            <Upload size={18} />
-            {busy ? "در حال بارگذاری…" : "انتخاب و بارگذاری فایل"}
-          </label>
-        </div>
+            <p className="text-sm text-muted">پس از انتخاب، مشاورهٔ مرتبط، نوع، تاریخ و توضیح فایل را مشخص می‌کنید.</p>
+          </div>
+        )}
         <p className="mt-3 text-xs text-muted">هر نوع فایل تا حجم {toFa(MAX_FILE_BYTES / 1024 / 1024)} مگابایت. می‌توانید چند فایل را با هم انتخاب کنید.</p>
         {errors.map((e) => (
           <p key={e} role="alert" className="mt-2 text-sm text-danger">
@@ -145,7 +154,7 @@ export function FilesTab({ patient, files, cases, onChange }: { patient: User; f
         <EmptyState icon={Images} title="فایلی بارگذاری نشده است" text="عکس‌های دهان و دندان، رادیوگرافی‌ها و مدارک بیمار را اینجا بارگذاری کنید." />
       ) : (
         <div className="mt-5">
-          <FileGrid files={files} onDelete={remove} />
+          <FileGrid files={files} cases={cases} onDelete={remove} onEdit={(f) => { setPending([]); setEditing(f); }} />
         </div>
       )}
     </>

@@ -9,6 +9,7 @@ import { useSession } from "@/components/SessionProvider";
 import { EmptyState } from "@/components/ui";
 import { ApiError, CONSULTANT_PROMISE_MINUTES, DATA_CHANGED, assignConsultant, displayName, getOverview, listActivity, listUsers, type Activity, type Overview, type User } from "@/lib/api";
 import { ageFromBirthYear, formatMobile, formatToman, toFa } from "@/lib/format";
+import { Loading } from "@/components/Loading";
 
 const LIMIT = CONSULTANT_PROMISE_MINUTES * 60;
 
@@ -41,14 +42,14 @@ export default function AdminHomePage() {
     };
   }, [load]);
 
-  if (!user || !overview) return null;
+  if (!user || !overview) return <Loading />;
   const consultants = users.filter((u) => u.role === "consultant" && !u.disabledAt);
   const doctors = users.filter((u) => u.role === "doctor");
   const patients = users.filter((u) => u.role === "patient");
   const tiles = [
     ["/admin/patients", "بیمار", toFa(overview.patients), UsersRound],
     ["/admin#queue", "در صف انتظار اکانت منیجر", toFa(overview.queue.length), Inbox],
-    ["/admin/patients", "پروندهٔ باز", toFa(overview.openCases), FolderOpen],
+    ["/admin/patients", "مشاورهٔ باز", toFa(overview.openCases), FolderOpen],
     ["/admin#upcoming", "نوبت پیش رو", toFa(overview.upcoming.length), CalendarClock],
     ["/admin/patients", "طرح درمان ارسال‌شده", toFa(overview.submittedPlans), ClipboardList],
     ["/admin/patients", "پرداخت ثبت‌شده", formatToman(overview.paid), Wallet],

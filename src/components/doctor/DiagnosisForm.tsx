@@ -7,6 +7,7 @@ import { ApiError, saveDiagnosis, type Case, type FindingInput, type User } from
 import { toFa } from "@/lib/format";
 import { whereText } from "@/lib/teeth";
 import { CATEGORY_LABEL, STATE_BY_ID, TOOTH_STATES, type StateCategory } from "@/lib/tooth-states";
+import Spinner from "@/components/Spinner";
 
 const CATEGORIES: StateCategory[] = ["disease", "presence", "restoration"];
 const blank = (): FindingInput => ({ state: "caries", teeth: [], areas: [], note: "" });
@@ -150,7 +151,7 @@ export default function DiagnosisForm({ c, patient, onSaved }: { c: Case; patien
       )}
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
         <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? "در حال ثبت…" : saved ? "به‌روزرسانی تشخیص" : "ثبت تشخیص"}
+          {busy && <Spinner />}{busy ? "در حال ثبت…" : saved ? "به‌روزرسانی تشخیص" : "ثبت تشخیص"}
         </button>
         {done && (
           <p role="status" className="text-sm font-semibold text-emerald-700">

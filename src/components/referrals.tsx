@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ArrowLeft, CornerDownLeft } from "lucide-react";
 import { ApiError, REFERRAL_STATUS_LABEL, createReferral, displayName, referralStatus, replyReferral, type Case, type Referral, type User } from "@/lib/api";
 import { formatJalali } from "@/lib/format";
+import Spinner from "@/components/Spinner";
 
 // A referral is a doctor's question to a colleague about a case, in plain words, and the colleague's
 // answer in plain words. Nobody accepts anything: the colleague is a consulting doctor of the case
@@ -40,7 +41,7 @@ export function ReplyForm({ referral, onDone }: { referral: Referral; onDone: ()
       )}
       <button type="submit" className="btn btn-primary mt-3 !px-4 !py-2 text-sm" disabled={busy || !text.trim()}>
         <CornerDownLeft size={16} />
-        {busy ? "در حال ثبت…" : "ارسال پاسخ"}
+        {busy && <Spinner />}{busy ? "در حال ثبت…" : "ارسال پاسخ"}
       </button>
     </form>
   );
@@ -130,7 +131,7 @@ export function ReferralForm({ c, doctors, viewerId, onDone, onCancel }: FormPro
               <span className="block font-bold">{displayName(d)}</span>
               <span className="block text-xs text-muted">
                 {d.specialty}
-                {c.doctorIds.includes(d.id) && "، پزشک مشاور این پرونده"}
+                {c.doctorIds.includes(d.id) && "، پزشک مشاور در این مشاوره"}
               </span>
             </button>
           ))}
@@ -141,7 +142,7 @@ export function ReferralForm({ c, doctors, viewerId, onDone, onCancel }: FormPro
         متن ارجاع
         <textarea className="field mt-2 min-h-24 bg-white" value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثلاً: آیا دندان ۴۶ قابل نگهداری است یا باید کشیده شود؟" />
       </label>
-      <p className="text-xs leading-6 text-muted">نیازی به پذیرش نیست: همکار شما بلافاصله پزشک مشاور این پرونده می‌شود، به پرونده و تاریخچهٔ کامل بیمار دسترسی پیدا می‌کند و پاسخ خود را به‌صورت متن می‌نویسد.</p>
+      <p className="text-xs leading-6 text-muted">نیازی به پذیرش نیست: همکار شما بلافاصله پزشک مشاور در این مشاوره می‌شود، به پرونده و تاریخچهٔ کامل بیمار دسترسی پیدا می‌کند و پاسخ خود را به‌صورت متن می‌نویسد.</p>
 
       {error && (
         <p role="alert" className="text-sm text-danger">
@@ -150,7 +151,7 @@ export function ReferralForm({ c, doctors, viewerId, onDone, onCancel }: FormPro
       )}
       <div className="flex gap-2">
         <button type="button" className="btn btn-primary" disabled={!to || !note.trim() || busy} onClick={submit}>
-          {busy ? "در حال ثبت…" : "ارسال ارجاع"}
+          {busy && <Spinner />}{busy ? "در حال ثبت…" : "ارسال ارجاع"}
         </button>
         <button type="button" className="btn btn-quiet" onClick={onCancel}>
           انصراف

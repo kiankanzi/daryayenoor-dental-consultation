@@ -6,6 +6,7 @@ import { AppointmentList, useNow } from "@/components/appointments";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { useLive } from "@/components/chat/useUnread";
 import { listDoctors, listMyAppointments, listMyPatients, upcoming, type Appointment, type User } from "@/lib/api";
+import { LoadingList } from "@/components/Loading";
 
 export default function AppointmentsPage() {
   const [appointments, setAppointments] = useState<Appointment[] | null>(null);
@@ -22,7 +23,13 @@ export default function AppointmentsPage() {
   useLive(load);
 
   useNow();
-  if (appointments === null) return <PageHeader title="نوبت‌ها" />;
+  if (appointments === null)
+    return (
+      <>
+        <PageHeader title="نوبت‌ها" />
+        <LoadingList />
+      </>
+    );
   const next = upcoming(appointments);
   const rest = appointments.filter((a) => !next.includes(a)).reverse();
   const href = (id: string) => `/consultant/patient?id=${id}`;
