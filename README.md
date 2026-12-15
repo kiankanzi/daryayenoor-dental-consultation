@@ -205,13 +205,17 @@ something (a sheet rising, a step changing); pages do not fade in, and people wh
 less motion get fades instead of movement.
 
 **Speed and accessibility (December 2026).** Measured with Lighthouse 12 on a production build, as a
-mid-range phone on a slow 4G connection (Lighthouse's "mobile") and as a desktop; median of several runs:
+mid-range phone on a slow 4G connection (Lighthouse's "mobile") and as a desktop; median of three runs
+(range in brackets):
 
 | Page | Mobile | Desktop | Accessibility | Best practices |
 |---|---|---|---|---|
-| Sign-in (`/` and `/login`) | 97–98 | 100 | 100 | 100 |
-| Account manager's queue | 93 | 100 | 100 | 100 |
-| Patient home | 86 | 100 | 100 | 100 |
+| Sign-in (`/login`) | 97 (95–98) | 100 | 100 | 100 |
+| Root address (`/`, the same form) | 95 (94–97) | 100 | 100 | 100 |
+| Account manager's queue | 94 (93–94) | 100 | 100 | 100 |
+| Patient home | 87 (84–88) | 100 | 100 | 100 |
+
+Lighthouse's mobile score moves by a few points from run to run, and PageSpeed Insights will too.
 
 The pages behind sign-in score lower on the slow phone because their content waits for the account's
 data, which can only be asked for once the page's code has loaded; PageSpeed Insights cannot reach them,

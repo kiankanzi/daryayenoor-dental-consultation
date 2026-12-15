@@ -244,7 +244,7 @@ whole brief except calls between two devices, SMS reminders and patient self-ser
 | Calls | The call room, its opening window and the entry record are built. Sound and picture between two people, and the 7-day recording, need a media service and are still ahead. |
 | SMS | Login codes: built, waiting for the key. Reminders: not built; notices are in-app only. |
 | Look and install | Built: plum and gold redesign, the logo as SVG in the header and the app icons, no test labels anywhere, and a sheet on phones after sign-in that explains how to add the app to the home screen (iPhone steps, Android install button). |
-| Speed and accessibility | Sign-in scores 97–98 on Lighthouse mobile and 100 on desktop; every page passes the WCAG 2.2 AA automated checks. Details in the README. |
+| Speed and accessibility | Sign-in scores 95–97 on Lighthouse mobile (median of three runs) and 100 on desktop; every page passes the WCAG 2.2 AA automated checks. Details in the README. |
 | Data | One shared database (PostgreSQL, MySQL or MariaDB) once it is connected on the host: every person on their own device, changes seen within seconds, sessions, access checked on the server. Stored as one document for the beta; to be split into tables before real volume. |
 
 ## 12. Still needed later
