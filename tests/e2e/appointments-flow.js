@@ -49,7 +49,11 @@ const data = require('./data');
 
     /* ---- the manifest ---- */
     const manifest = await (await page.request.get(B + '/manifest.webmanifest')).json();
-    ok('manifest has name and icons', manifest.short_name === 'دریای نور' && manifest.icons.length === 3 && manifest.display === 'standalone');
+    const kinds = manifest.icons.map((i) => `${i.sizes}:${i.purpose}`);
+    ok('manifest has name and icons', manifest.short_name === 'دریای نور' && manifest.display === 'standalone' && ['any:any', '192x192:any', '512x512:any', '192x192:maskable', '512x512:maskable'].every((k) => kinds.includes(k)));
+    const unreachable = [];
+    for (const icon of manifest.icons) if (!(await page.request.get(new URL(icon.src, B).href)).ok()) unreachable.push(icon.src);
+    ok('every icon in the manifest loads', unreachable.length === 0);
 
     /* ---- adult patient, a case and an appointment ---- */
     await onboard(P, '1372');
