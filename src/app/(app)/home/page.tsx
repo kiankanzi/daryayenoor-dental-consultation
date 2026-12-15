@@ -56,7 +56,9 @@ export default function HomePage() {
   // until the account manager has spoken to the patient, only this page, the chat and the profile are open
   const locked = !user.contactedAt;
   const diagnosed = cases.some((c) => c.diagnosis);
-  const step = locked ? 1 : cases.length === 0 ? 2 : plans.length ? 6 : next ? 4 : called || diagnosed ? 5 : 3;
+  // every consultation is over and the doctor found no treatment needed: the path is complete
+  const concluded = !next && plans.length === 0 && cases.length > 0 && cases.every((c) => c.closedAt) && cases.some((c) => c.diagnosis?.noPlan);
+  const step = locked ? 1 : cases.length === 0 ? 2 : plans.length || concluded ? 6 : next ? 4 : called || diagnosed ? 5 : 3;
   const recorded = markEntries(marksAt(data.marks)).length;
   const links = [
     ["/chart", "نمودار دندان", recorded ? `${toFa(recorded)} مورد ثبت‌شده` : "هنوز اطلاعاتی ثبت نشده است", ToothIcon],
@@ -102,8 +104,8 @@ export default function HomePage() {
                 <ClipboardList size={17} />
                 گام بعدی
               </p>
-              <p className="mt-2 text-lg font-extrabold leading-8">{cases.length === 0 ? "ثبت مشاوره توسط اکانت منیجر" : next ? "مشاوره با پزشک" : diagnosed ? "دریافت طرح درمان از پزشک" : called ? "ثبت تشخیص پزشک" : "هماهنگی نوبت مشاوره"}</p>
-              <p className="mt-1 text-sm leading-7 text-muted">{cases.length === 0 ? "اکانت منیجر مشکل شما را در مشاوره ثبت می‌کند و پزشک مشاوره را تعیین می‌کند." : next ? "در زمان نوبت، از همین صفحه وارد اتاق تماس شوید." : diagnosed ? "پزشک درمان‌های پیشنهادی و هزینهٔ تقریبی آن‌ها را برای شما می‌فرستد." : called ? "پزشک پس از مشاوره، تشخیص خود را ثبت می‌کند و روی نمودار دندان شما نمایش داده می‌شود." : "اکانت منیجر برای شما از ساعات کاری پزشک نوبت می‌گیرد. اگر زمان خاصی در نظر دارید به او پیام دهید."}</p>
+              <p className="mt-2 text-lg font-extrabold leading-8">{cases.length === 0 ? "ثبت مشاوره توسط اکانت منیجر" : next ? "مشاوره با پزشک" : concluded ? "مشاوره با تشخیص پزشک به پایان رسید" : diagnosed ? "دریافت طرح درمان از پزشک" : called ? "ثبت تشخیص پزشک" : "هماهنگی نوبت مشاوره"}</p>
+              <p className="mt-1 text-sm leading-7 text-muted">{cases.length === 0 ? "اکانت منیجر مشکل شما را در مشاوره ثبت می‌کند و پزشک مشاوره را تعیین می‌کند." : next ? "در زمان نوبت، از همین صفحه وارد اتاق تماس شوید." : concluded ? "پزشک پس از بررسی، درمانی لازم ندانست. تشخیص او را در «تاریخچه» می‌بینید؛ اگر پرسشی دارید، به اکانت منیجر پیام دهید." : diagnosed ? "پزشک درمان‌های پیشنهادی و هزینهٔ تقریبی آن‌ها را برای شما می‌فرستد." : called ? "پزشک پس از مشاوره، تشخیص خود را ثبت می‌کند و روی نمودار دندان شما نمایش داده می‌شود." : "اکانت منیجر برای شما از ساعات کاری پزشک نوبت می‌گیرد. اگر زمان خاصی در نظر دارید به او پیام دهید."}</p>
             </div>
           )}
         </div>

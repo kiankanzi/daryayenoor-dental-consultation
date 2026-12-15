@@ -2,9 +2,9 @@ import type { Surface } from "./teeth";
 
 // Every condition a tooth can be recorded with, grouped the way the chart legend shows them.
 
-export type StateCategory = "presence" | "disease" | "restoration";
-/** How a state is drawn: on chosen surfaces, on the whole crown, in the root, or by replacing the tooth outline. */
-export type StateScope = "surface" | "crown" | "root" | "tooth";
+export type StateCategory = "presence" | "disease" | "gum" | "restoration";
+/** How a state is drawn: on chosen surfaces, on the whole crown, in the root, on the gum round the tooth, or by replacing the tooth outline. */
+export type StateScope = "surface" | "crown" | "root" | "gum" | "tooth";
 
 export interface ToothState {
   id: string;
@@ -32,8 +32,14 @@ export const TOOTH_STATES: ToothState[] = [
   { id: "discoloration", label: "تغییر رنگ", category: "disease", scope: "crown", color: "#9A8573" },
   { id: "periapical_lesion", label: "ضایعهٔ انتهای ریشه", category: "disease", scope: "root", color: "#B0306A" },
   { id: "mobility", label: "لقی", category: "disease", scope: "tooth", color: "#C2410C", hint: "درجهٔ ۱ تا ۳" },
-  { id: "recession", label: "تحلیل لثه / درگیری پریودنتال", category: "disease", scope: "tooth", color: "#DB5A8A" },
   { id: "finding", label: "یافتهٔ دیگر", category: "disease", scope: "tooth", color: "#7A5AC2", hint: "آنچه در فهرست نیست؛ در توضیح نوشته می‌شود" },
+  // The gum round the tooth
+  { id: "gum_bleeding", label: "خونریزی لثه", category: "gum", scope: "gum", color: "#D93848", hint: "با مسواک زدن یا معاینه" },
+  { id: "gingivitis", label: "التهاب لثه (ژنژیویت)", category: "gum", scope: "gum", color: "#E5677D" },
+  { id: "gum_swelling", label: "تورم یا رشد اضافهٔ لثه", category: "gum", scope: "gum", color: "#D2558A" },
+  { id: "gum_abscess", label: "آبسهٔ لثه", category: "gum", scope: "gum", color: "#C2410C" },
+  { id: "recession", label: "تحلیل لثه", category: "gum", scope: "gum", color: "#B45F8C", hint: "لثه عقب رفته و ریشه پیداست" },
+  { id: "periodontitis", label: "پریودنتیت / پاکت لثه", category: "gum", scope: "gum", color: "#7E3B8F", hint: "از دست رفتن اتصال لثه و استخوان" },
   // Existing or planned dental work
   { id: "filling_amalgam", label: "پرکردگی آمالگام", category: "restoration", scope: "surface", color: "#6B7280" },
   { id: "filling_composite", label: "پرکردگی کامپوزیت", category: "restoration", scope: "surface", color: "#3B82C4" },
@@ -49,13 +55,19 @@ export const TOOTH_STATES: ToothState[] = [
   { id: "bridge_pontic", label: "پونتیک بریج", category: "restoration", scope: "tooth", color: "#B8860B" },
   { id: "denture", label: "دندان مصنوعی متحرک", category: "restoration", scope: "tooth", color: "#C77D9B" },
   { id: "orthodontic", label: "دستگاه ارتودنسی", category: "restoration", scope: "tooth", color: "#2E86AB" },
+  // only from a treatment plan: cleaning or gum treatment, which clears what it treated once done
+  { id: "gum_treatment", label: "جرم‌گیری / درمان لثه", category: "restoration", scope: "gum", color: "#1F9D8B" },
 ];
+
+/** States a dentist records as a finding; the rest come from other forms. */
+export const FINDING_STATES = TOOTH_STATES.filter((s) => s.id !== "complaint" && s.id !== "gum_treatment");
 
 export const STATE_BY_ID: Record<string, ToothState> = Object.fromEntries(TOOTH_STATES.map((s) => [s.id, s]));
 
 export const CATEGORY_LABEL: Record<StateCategory, string> = {
   presence: "وجود و رویش دندان",
   disease: "بیماری و آسیب",
+  gum: "لثه",
   restoration: "درمان‌های انجام‌شده یا پیشنهادی",
 };
 
@@ -107,6 +119,8 @@ export function marksAt(marks: ToothMark[], at?: string): ToothMark[] {
 const SURFACE_WORK = new Set(["filling_amalgam", "filling_composite", "filling_other", "sealant", "inlay_onlay"]);
 const SURFACE_DAMAGE = new Set(["caries", "fracture", "wear"]);
 const COVERING = new Set(["crown", "veneer", "bridge_abutment"]);
+// what cleaning or gum treatment clears; a receded gum does not grow back
+const GUM_TREATABLE = new Set(["gum_bleeding", "gingivitis", "gum_swelling", "gum_abscess", "periodontitis"]);
 
 /**
  * The mouth as it is, from the records that apply: a treatment that has been done replaces the
@@ -132,6 +146,7 @@ export function currentState(marks: ToothMark[]): ToothMark[] {
     if (m.state !== "missing" && later.some((d) => d.state === "missing")) continue;
     const onCrown = SURFACE_DAMAGE.has(m.state) || SURFACE_WORK.has(m.state) || m.state === "discoloration";
     if (onCrown && later.some((d) => COVERING.has(d.state))) continue;
+    if (GUM_TREATABLE.has(m.state) && later.some((d) => d.state === "gum_treatment")) continue;
     if (SURFACE_DAMAGE.has(m.state) || SURFACE_WORK.has(m.state)) {
       const work = later.filter((d) => SURFACE_WORK.has(d.state));
       // done on the whole tooth, or on surfaces the record did not name: the record no longer applies
@@ -195,4 +210,7 @@ export const SAMPLE_MARKS: ToothMark[] = [
   { id: "s13", source: "s13", fdi: 47, state: "sealant", layer: "completed", surfaces: ["occlusal"], date: "2026-11-20", by: "دکتر نمونه" },
   { id: "s14", source: "s14", fdi: 48, state: "partially_erupted", layer: "existing", date: "2026-11-02", by: "دکتر نمونه" },
   { id: "s15", source: "s15", fdi: 31, state: "mobility", layer: "existing", note: "لقی درجهٔ ۱", date: "2026-11-02", by: "دکتر نمونه" },
+  ...[42, 41, 31, 32].map((fdi): ToothMark => ({ id: `s16-${fdi}`, source: "s16", fdi, state: "gum_bleeding", layer: "existing", note: "خونریزی لثه هنگام مسواک", date: "2026-11-02", by: "دکتر نمونه" })),
+  { id: "s17", source: "s17", fdi: 43, state: "recession", layer: "existing", date: "2026-11-02", by: "دکتر نمونه" },
+  { id: "s18", source: "s18", fdi: 24, state: "gum_abscess", layer: "existing", date: "2026-11-06", by: "دکتر نمونه" },
 ];

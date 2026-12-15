@@ -130,7 +130,11 @@ function Workspace({ back, messages }: Props) {
         {tab === "chart" && <ChartTab patient={patient} marks={marks} />}
         {tab === "plan" &&
           (plans.length === 0 ? (
-            <EmptyState icon={ClipboardList} title="طرح درمانی نوشته نشده است" text="پزشک اصلی هر مشاوره پس از گفت‌وگو با بیمار، طرح درمان را می‌نویسد و برای بیمار ارسال می‌کند." />
+            cases.some((c) => c.diagnosis?.noPlan) ? (
+              <EmptyState icon={ClipboardList} title="طرح درمانی لازم نبود" text={`پزشک پس از تشخیص، برای ${cases.filter((c) => c.diagnosis?.noPlan).map((c) => `«${c.title}»`).join("، ")} درمانی لازم ندانست و مشاوره با همان تشخیص بسته شد.`} />
+            ) : (
+              <EmptyState icon={ClipboardList} title="طرح درمانی نوشته نشده است" text="پزشک اصلی هر مشاوره پس از گفت‌وگو با بیمار، طرح درمان را می‌نویسد و برای بیمار ارسال می‌کند." />
+            )
           ) : (
             <div className="space-y-10">
               {plans.map((p) => (

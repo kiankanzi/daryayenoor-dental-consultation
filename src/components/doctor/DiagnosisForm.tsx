@@ -6,10 +6,10 @@ import LocationPicker from "@/components/LocationPicker";
 import { ApiError, saveDiagnosis, type Case, type FindingInput, type User } from "@/lib/api";
 import { toFa } from "@/lib/format";
 import { whereText } from "@/lib/teeth";
-import { CATEGORY_LABEL, STATE_BY_ID, TOOTH_STATES, type StateCategory } from "@/lib/tooth-states";
+import { CATEGORY_LABEL, FINDING_STATES, STATE_BY_ID, type StateCategory } from "@/lib/tooth-states";
 import Spinner from "@/components/Spinner";
 
-const CATEGORIES: StateCategory[] = ["disease", "presence", "restoration"];
+const CATEGORIES: StateCategory[] = ["disease", "gum", "presence", "restoration"];
 const blank = (): FindingInput => ({ state: "caries", teeth: [], areas: [], note: "" });
 
 /**
@@ -24,6 +24,8 @@ export default function DiagnosisForm({ c, patient, onSaved }: { c: Case; patien
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  // what follows the diagnosis: a treatment plan, or nothing, which ends the consultation here
+  const [noPlan, setNoPlan] = useState(saved?.noPlan ?? false);
   const set = (i: number, change: Partial<FindingInput>) => {
     setDone(false);
     setError(null);
@@ -44,10 +46,11 @@ export default function DiagnosisForm({ c, patient, onSaved }: { c: Case; patien
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (noPlan && !window.confirm("با ثبت این تشخیص، مشاوره بسته می‌شود و بیمار و اکانت منیجر باخبر می‌شوند. ادامه می‌دهید؟")) return;
     setBusy(true);
     setError(null);
     try {
-      await saveDiagnosis(c.id, { summary, findings });
+      await saveDiagnosis(c.id, { summary, findings, noPlan });
       setOpen(null);
       setDone(true);
       onSaved();
@@ -113,7 +116,7 @@ export default function DiagnosisForm({ c, patient, onSaved }: { c: Case; patien
                     <select className="field mt-2 bg-white" value={f.state} onChange={(e) => set(i, { state: e.target.value })}>
                       {CATEGORIES.map((cat) => (
                         <optgroup key={cat} label={CATEGORY_LABEL[cat]}>
-                          {TOOTH_STATES.filter((x) => x.category === cat && x.id !== "complaint").map((x) => (
+                          {FINDING_STATES.filter((x) => x.category === cat).map((x) => (
                             <option key={x.id} value={x.id}>
                               {x.label}
                             </option>
@@ -144,6 +147,35 @@ export default function DiagnosisForm({ c, patient, onSaved }: { c: Case; patien
         </div>
       </div>
 
+      <fieldset className="rounded-2xl border border-line p-4" data-next-step>
+        <legend className="px-1 text-sm font-semibold">پس از این تشخیص</legend>
+        <div role="radiogroup" aria-label="پس از این تشخیص" className="grid gap-2 sm:grid-cols-2">
+          {(
+            [
+              [false, "طرح درمان لازم است", "درمان‌ها و هزینهٔ تقریبی آن‌ها را در بخش «طرح درمان» می‌نویسید."],
+              [true, "طرح درمانی لازم نیست", "مشاوره با ثبت همین تشخیص بسته می‌شود و بیمار و اکانت منیجر باخبر می‌شوند."],
+            ] as const
+          ).map(([value, title, hint]) => (
+            <button
+              key={title}
+              type="button"
+              role="radio"
+              aria-checked={noPlan === value}
+              data-no-plan-choice={value ? "yes" : "no"}
+              onClick={() => {
+                setNoPlan(value);
+                setDone(false);
+                setError(null);
+              }}
+              className={`rounded-xl border-[1.5px] px-4 py-3 text-right transition-colors ${noPlan === value ? "border-brand-600 bg-brand-50" : "border-line hover:border-brand-300"}`}
+            >
+              <span className="block font-bold">{title}</span>
+              <span className="mt-0.5 block text-xs leading-5 text-muted">{hint}</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
       {error && (
         <p role="alert" className="text-sm text-danger">
           {error}
@@ -151,14 +183,15 @@ export default function DiagnosisForm({ c, patient, onSaved }: { c: Case; patien
       )}
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
         <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy && <Spinner />}{busy ? "در حال ثبت…" : saved ? "به‌روزرسانی تشخیص" : "ثبت تشخیص"}
+          {busy && <Spinner />}
+          {busy ? "در حال ثبت…" : noPlan ? "ثبت تشخیص و پایان مشاوره" : saved ? "به‌روزرسانی تشخیص" : "ثبت تشخیص"}
         </button>
         {done && (
           <p role="status" className="text-sm font-semibold text-emerald-700">
             تشخیص ثبت شد و روی نمودار دندان بیمار نمایش داده می‌شود.
           </p>
         )}
-        {!done && <p className="text-sm text-muted">پس از ثبت، بیمار و اکانت منیجر او باخبر می‌شوند. طرح درمان و هزینه‌ها در بخش «طرح درمان» نوشته می‌شود.</p>}
+        {!done && <p className="text-sm text-muted">{noPlan ? "مشاوره پس از ثبت بسته می‌شود. اگر بعداً درمانی لازم شد، اکانت منیجر می‌تواند آن را بازگشایی کند." : "پس از ثبت، بیمار و اکانت منیجر او باخبر می‌شوند. طرح درمان و هزینه‌ها در بخش «طرح درمان» نوشته می‌شود."}</p>}
       </div>
     </form>
   );

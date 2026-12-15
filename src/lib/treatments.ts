@@ -116,10 +116,11 @@ export const TREATMENTS: Treatment[] = [
     where: "arch",
     options: [{ id: "appliance", label: "دستگاه", choices: [["fixed", "ثابت (براکت)"], ["clear", "الاینر شفاف"], ["removable", "پلاک متحرک"]] }],
   },
-  { id: "scaling", label: "جرم‌گیری و بروساژ", tooth: false, where: "areas", options: [{ id: "depth", label: "نوع", choices: [["routine", "جرم‌گیری معمول"], ["deep", "جرم‌گیری عمقی"]] }] },
+  { id: "scaling", label: "جرم‌گیری و بروساژ", state: "gum_treatment", tooth: false, where: "areas", options: [{ id: "depth", label: "نوع", choices: [["routine", "جرم‌گیری معمول"], ["deep", "جرم‌گیری عمقی"]] }] },
   {
     id: "gum",
     label: "درمان لثه",
+    state: "gum_treatment",
     tooth: false,
     where: "areas",
     options: [{ id: "procedure", label: "روش", choices: [["curettage", "کورتاژ"], ["flap", "جراحی فلپ"], ["graft", "پیوند لثه"], ["lengthening", "افزایش طول تاج"]] }],

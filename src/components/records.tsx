@@ -18,6 +18,7 @@ const STATUS_STYLE: Record<CaseStatus, string> = {
   awaiting_diagnosis: "bg-note text-note-ink",
   awaiting_plan: "bg-brand-50 text-brand-700",
   plan_ready: "bg-emerald-50 text-emerald-700",
+  concluded: "bg-emerald-50 text-emerald-700",
   closed: "bg-line text-muted",
 };
 
@@ -75,6 +76,11 @@ export function DiagnosisView({ diagnosis, doctors }: { diagnosis: Diagnosis; do
             </li>
           ))}
         </ul>
+      )}
+      {diagnosis.noPlan && (
+        <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800" data-no-plan>
+          طرح درمانی لازم نیست؛ مشاوره با همین تشخیص به پایان رسید.
+        </p>
       )}
       <p className="mt-1.5 text-xs text-muted">
         {displayName(doctors.find((d) => d.id === diagnosis.doctorId))}، {formatJalali(diagnosis.submittedAt)}

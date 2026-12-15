@@ -20,9 +20,13 @@ function analyse(all: ToothMark[]) {
   const has = (id: string) => marks.some((m) => m.state === id);
   const scope = (list: ToothMark[], s: string) => list.filter((m) => STATE_BY_ID[m.state]?.scope === s);
   const order: Layer[] = ["proposed", "reported", "completed", "existing"];
+  // what is about the gum is drawn on the gum itself, not as a ring or a wash over the tooth
+  const onGum = (m: ToothMark) => STATE_BY_ID[m.state]?.scope === "gum";
   // a tooth that was pointed at gets a ring; a tooth that is only part of a named area gets a soft wash
-  const ring = order.slice(0, 3).find((l) => all.some((m) => m.layer === l && !m.area));
-  const wide = order.map((l) => all.find((m) => m.layer === l && m.area)).find(Boolean);
+  const ring = order.slice(0, 3).find((l) => all.some((m) => m.layer === l && !m.area && !onGum(m)));
+  const wide = order.map((l) => all.find((m) => m.layer === l && m.area && !onGum(m))).find(Boolean);
+  const gum = marks.filter((m) => onGum(m) && m.state !== "gum_treatment");
+  const gumHas = (id: string) => gum.find((m) => m.state === id);
   return {
     absent: marks.some((m) => m.state === "missing" || m.state === "congenitally_missing"),
     hidden: has("unerupted") || has("impacted"),
@@ -38,7 +42,17 @@ function analyse(all: ToothMark[]) {
     post: marks.find((m) => m.state === "post_core"),
     lesion: marks.find((m) => m.state === "periapical_lesion"),
     ortho: marks.find((m) => m.state === "orthodontic"),
-    badges: all.filter((m) => ["supernumerary", "mobility", "recession", "denture", "finding"].includes(m.state)),
+    badges: all.filter((m) => ["supernumerary", "mobility", "denture", "finding"].includes(m.state)),
+    gum: {
+      // the gum is coloured by its most serious inflammation
+      tint: GUM_TINT.map((id) => gumHas(id)).find(Boolean),
+      bleeding: gumHas("gum_bleeding"),
+      swelling: gumHas("gum_swelling"),
+      abscess: gumHas("gum_abscess"),
+      recession: gumHas("recession"),
+      pocket: gumHas("periodontitis"),
+      planned: planned.find((m) => m.state === "gum_treatment"),
+    },
     plan: {
       crown: [...scope(planned, "crown"), ...scope(planned, "surface").filter((m) => !m.surfaces?.length)].filter((m) => m.state !== "bridge_pontic"),
       surface: scope(planned, "surface").filter((m) => m.surfaces?.length),
@@ -52,6 +66,12 @@ function analyse(all: ToothMark[]) {
     wash: wide && !ring ? (wide.layer === "existing" ? STATE_BY_ID[wide.state].color : LAYER_BY_ID[wide.layer].color) : undefined,
   };
 }
+
+/** Gum conditions that colour the gum, most serious first. */
+const GUM_TINT = ["gum_abscess", "gum_swelling", "gum_bleeding", "gingivitis", "periodontitis"];
+const gumLook = (m: ToothMark) => ({ fill: STATE_BY_ID[m.state].color, fillOpacity: solid(m) ? 0.45 : 0.28, stroke: solid(m) ? "none" : STATE_BY_ID[m.state].color, strokeWidth: 0.9, strokeDasharray: solid(m) ? undefined : "2.5 2" });
+/** A drop of blood with its tip at (x, y), falling towards +y. */
+const drop = (x: number, y: number, k = 1) => `M${x} ${y}C${x + 1.4 * k} ${y + 1.6 * k} ${x + 1.5 * k} ${y + 3 * k} ${x} ${y + 3.2 * k}C${x - 1.5 * k} ${y + 3 * k} ${x - 1.4 * k} ${y + 1.6 * k} ${x} ${y}Z`;
 
 /** Found and done is drawn solid; what the patient reported is drawn light and dashed. */
 const solid = (m: ToothMark) => m.layer === "existing" || m.layer === "completed";
@@ -155,6 +175,11 @@ function OcclusalTooth({ item, marks, selected, onSelect, tabbable, uid, still }
         {a.overlay && (
           <path key={a.overlay} className="mark" d={occlusalOutline(t, w, d, 1.2, 1.2)} fill="none" stroke={LAYER_BY_ID[a.overlay].color} strokeWidth={1.6} strokeDasharray={a.overlay === "completed" ? undefined : "3 2.5"} />
         )}
+        {/* the gum round the tooth */}
+        {a.gum.tint && <path className="mark" d={`${occlusalOutline(t, w, d, a.gum.swelling ? 1.48 : 1.38, a.gum.swelling ? 1.48 : 1.38)}${occlusalOutline(t, w, d, 1.03, 1.03)}`} fillRule="evenodd" {...gumLook(a.gum.tint)} />}
+        {a.gum.pocket && <path className="mark" d={occlusalOutline(t, w, d, 1.38, 1.38)} fill="none" stroke={STATE_BY_ID.periodontitis.color} strokeWidth={1.2} strokeDasharray="1.6 1.6" />}
+        {a.gum.recession && <path className="mark" d={`M${-w * 0.34} ${d * 0.57}Q0 ${d * 0.72} ${w * 0.34} ${d * 0.57}`} fill="none" stroke={STATE_BY_ID.recession.color} strokeWidth={solid(a.gum.recession) ? 2.2 : 1.2} strokeDasharray={solid(a.gum.recession) ? undefined : "2.5 2"} strokeLinecap="round" />}
+        {a.gum.planned && <path className="mark" d={occlusalOutline(t, w, d, 1.42, 1.42)} {...outlined(a.gum.planned, 1.3)} />}
         <path
           className="tooth-body"
           d={outline}
@@ -200,6 +225,8 @@ function OcclusalTooth({ item, marks, selected, onSelect, tabbable, uid, still }
         )}
         {a.rootCanal && !a.absent && <circle r={1.9} fill={STATE_BY_ID.root_canal.color} />}
         {a.ortho && <rect x={-w * 0.16} y={d * 0.5 - 1} width={w * 0.32} height={3.4} rx={1} fill={STATE_BY_ID.orthodontic.color} />}
+        {a.gum.bleeding && [-0.22, 0.22].map((x) => <path key={x} className="mark" d={drop(w * x, d * 0.55, 1.05)} fill={STATE_BY_ID.gum_bleeding.color} fillOpacity={solid(a.gum.bleeding!) ? 1 : 0.45} />)}
+        {a.gum.abscess && <circle className="mark" cx={0} cy={d * 0.64} r={2.3} fill="#F4C84A" stroke={STATE_BY_ID.gum_abscess.color} strokeWidth={1.1} />}
         {/* planned treatment: outlines only */}
         {a.plan.crown.map((m) => (
           <path key={m.id} className="mark" d={inset} {...outlined(m, 1.8)} />
@@ -277,6 +304,9 @@ function FrontalTooth({ item, marks, selected, onSelect, tabbable, uid, labelY, 
     </g>
   );
   const inset = `translate(0 ${s.h / 2}) scale(0.82) translate(0 ${-s.h / 2})`;
+  // the gum at this tooth: from part way up the root down to the papillae either side of the crown
+  const gumW = s.w + 1.4;
+  const gumPap = s.h * 0.2;
   return (
     <g {...interactive(t, selected, onSelect, marks.length, tabbable, still)}>
       <g transform={frontalTransform(item, a)}>
@@ -286,6 +316,15 @@ function FrontalTooth({ item, marks, selected, onSelect, tabbable, uid, labelY, 
           <rect x={-s.w / 2 - 1} y={-s.rootLen - 3} width={s.w + 2} height={s.rootLen + s.h + 6} rx={5} fill={LAYER_BY_ID[a.overlay].color} fillOpacity={0.06} stroke={LAYER_BY_ID[a.overlay].color} strokeWidth={1.2} strokeDasharray={a.overlay === "completed" ? undefined : "3 2.5"} />
         )}
         {a.implant && implant(a.implant, false)}
+        {/* the gum at this tooth: its colour, a receded edge, a pocket, a planned treatment */}
+        {a.gum.recession && !ghost && (
+          <g className="mark">
+            <path d={`M${-s.neck / 2} 0L${s.neck / 2} 0L${s.neck * 0.46} ${-s.rootLen * 0.24}L${-s.neck * 0.46} ${-s.rootLen * 0.24}Z`} fill={`url(#${uid}-root)`} stroke="#B9AFC6" strokeWidth={0.6} />
+            <path d={`M${-gumW / 2} ${-s.rootLen * 0.2}Q0 ${-s.rootLen * 0.32} ${gumW / 2} ${-s.rootLen * 0.2}`} fill="none" stroke={STATE_BY_ID.recession.color} strokeWidth={solid(a.gum.recession) ? 1.8 : 1.1} strokeDasharray={solid(a.gum.recession) ? undefined : "2.5 2"} strokeLinecap="round" />
+          </g>
+        )}
+        {a.gum.pocket && <path className="mark" d={`M${s.neck * 0.44} ${s.h * 0.02}L${s.neck * 0.4} ${-s.rootLen * 0.48}M${s.neck * 0.3} ${-s.rootLen * 0.48}L${s.neck * 0.5} ${-s.rootLen * 0.48}`} stroke={STATE_BY_ID.periodontitis.color} strokeWidth={1.6} strokeDasharray="2 1.5" strokeLinecap="round" />}
+        {a.gum.planned && <path className="mark" d={`M${-gumW / 2} ${gumPap}Q0 ${-s.dip * 1.4} ${gumW / 2} ${gumPap}`} {...outlined(a.gum.planned, 1.6)} />}
         {/* crown */}
         {!a.remnant && (
           <g opacity={a.hidden ? 0.7 : 1}>
@@ -310,6 +349,10 @@ function FrontalTooth({ item, marks, selected, onSelect, tabbable, uid, labelY, 
           </g>
         )}
         {ghost && !a.implant && !a.pontic && <path d={`M${-s.w * 0.22} ${s.h * 0.28}L${s.w * 0.22} ${s.h * 0.72}M${-s.w * 0.22} ${s.h * 0.72}L${s.w * 0.22} ${s.h * 0.28}`} stroke={SOFT} strokeWidth={1.2} strokeLinecap="round" />}
+        {/* swollen gum spreads over the neck of the crown; blood shows at the gum line */}
+        {a.gum.swelling && <path className="mark" d={`M${-gumW / 2} ${gumPap}Q0 ${s.h * 0.24} ${gumW / 2} ${gumPap}Q0 ${-s.dip * 1.4} ${-gumW / 2} ${gumPap}Z`} {...gumLook(a.gum.swelling)} fillOpacity={solid(a.gum.swelling) ? 0.6 : 0.25} />}
+        {a.gum.bleeding && [[-gumW * 0.4, gumPap - 0.5], [gumW * 0.4, gumPap - 0.5], [0, s.h * 0.02]].map(([x, y]) => <path key={x} className="mark" d={drop(x, y, 1.15)} fill={STATE_BY_ID.gum_bleeding.color} fillOpacity={solid(a.gum.bleeding!) ? 1 : 0.45} />)}
+        {a.gum.abscess && <circle className="mark" cx={s.apexes[0][0] * 0.5} cy={-s.rootLen * 0.3} r={2.8} fill="#F4C84A" stroke={STATE_BY_ID.gum_abscess.color} strokeWidth={1.2} />}
         {/* inside the root */}
         {a.rootCanal && !ghost && s.canals.map((c, i) => <path key={i} d={c} fill="none" stroke={STATE_BY_ID.root_canal.color} strokeWidth={1.9} strokeLinecap="round" />)}
         {a.post && !ghost && <path d={`M0 ${s.h * 0.45}L${s.apexes[0][0] * 0.3} ${-s.rootLen * 0.4}`} stroke={STATE_BY_ID.post_core.color} strokeWidth={3} strokeLinecap="round" />}
@@ -331,6 +374,26 @@ function FrontalTooth({ item, marks, selected, onSelect, tabbable, uid, labelY, 
       {a.badges.map((m, i) => (
         <circle key={m.id} cx={item.x + (i - (a.badges.length - 1) / 2) * 6} cy={labelY + (t.arch === "upper" ? 10 : -10)} r={2.4} fill={STATE_BY_ID[m.state].color} fillOpacity={m.layer === "proposed" ? 0 : 1} stroke={STATE_BY_ID[m.state].color} strokeWidth={m.layer === "proposed" ? 1 : 0} />
       ))}
+    </g>
+  );
+}
+
+/**
+ * The colour of the gum at one tooth, seen from the front: the part of the arch's gum between this
+ * tooth and its neighbours, cut to the gum's own shape.
+ */
+function FrontalGumColour({ item, marks, clip }: { item: FrontalItem; marks: ToothMark[]; clip: string }) {
+  const a = analyse(marks);
+  if (!a.gum.tint && !a.gum.planned) return null;
+  const s = item.shape;
+  const width = s.w + 1.4;
+  const top = item.y - item.dir * s.rootLen * 0.7;
+  const bottom = item.y + item.dir * s.h * 0.4;
+  const box = { x: item.x - width / 2, y: Math.min(top, bottom), width, height: Math.abs(bottom - top) };
+  return (
+    <g clipPath={clip}>
+      {a.gum.tint && <rect className="mark" {...box} {...gumLook(a.gum.tint)} stroke="none" />}
+      {a.gum.planned && <rect className="mark" {...box} fill="#5FD3BF" fillOpacity={0.42} />}
     </g>
   );
 }
@@ -616,6 +679,14 @@ export default function ToothChart({ marks, dentition, age, view, picker, still,
                   {(["upper", "lower"] as const).map((arch) => (
                     <path key={arch} d={frontalGum(frontal, arch)} fill="#F2C4CF" fillOpacity={0.5} stroke="#E4A3B4" strokeOpacity={0.55} strokeWidth={0.8} pointerEvents="none" />
                   ))}
+                  {(["upper", "lower"] as const).map((arch) => (
+                    <clipPath key={arch} id={`${uid}-gum-${arch}`}>
+                      <path d={frontalGum(frontal, arch)} />
+                    </clipPath>
+                  ))}
+                  {frontal.items.map((it) => (
+                    <FrontalGumColour key={it.tooth.fdi} item={it} marks={byTooth.get(it.tooth.fdi) ?? none} clip={`url(#${uid}-gum-${it.tooth.arch})`} />
+                  ))}
                 </g>
                 <text x={4} y={frontal.planeY} textAnchor="start" dominantBaseline="central" className="chart-side">راست بیمار</text>
                 <text x={frontal.width - 4} y={frontal.planeY} textAnchor="end" dominantBaseline="central" className="chart-side">چپ بیمار</text>
@@ -680,7 +751,7 @@ export default function ToothChart({ marks, dentition, age, view, picker, still,
 }
 
 export function ChartLegend() {
-  const categories: StateCategory[] = ["presence", "disease", "restoration"];
+  const categories: StateCategory[] = ["presence", "disease", "gum", "restoration"];
   return (
     <div className="fade">
       <h3 className="text-sm font-bold text-ink">لایه‌ها</h3>
@@ -692,7 +763,7 @@ export function ChartLegend() {
           </li>
         ))}
       </ul>
-      <div className="mt-5 grid gap-5 sm:grid-cols-3">
+      <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {categories.map((c) => (
           <div key={c}>
             <h3 className="text-sm font-bold text-ink">{CATEGORY_LABEL[c]}</h3>
@@ -707,7 +778,7 @@ export function ChartLegend() {
           </div>
         ))}
       </div>
-      <p className="mt-4 text-xs leading-6 text-muted">تشخیص پزشک و درمان انجام‌شده پررنگ، و مشکل به گفتهٔ بیمار و درمان پیشنهادی کم‌رنگ و خط‌چین نمایش داده می‌شوند. وقتی یک ناحیه ثبت شده باشد، دندان‌های آن ناحیه با هالهٔ کم‌رنگ مشخص می‌شوند. شماره‌گذاری دندان‌ها بر اساس استاندارد جهانی FDI است.</p>
+      <p className="mt-4 text-xs leading-6 text-muted">نمودار وضعیت فعلی دهان را نشان می‌دهد: تشخیص پزشک و درمان انجام‌شده پررنگ، مشکل به گفتهٔ بیمار کم‌رنگ و خط‌چین، و درمان پیشنهادی فقط با خط‌چین دور، به رنگ همان درمان. درمانی که انجام شده، جای مشکلی را که درمان کرده می‌گیرد. وقتی یک ناحیه ثبت شده باشد، دندان‌های آن ناحیه با هالهٔ کم‌رنگ مشخص می‌شوند. وضعیت لثه روی خود لثه کشیده می‌شود: رنگ لثه برای التهاب، قطرهٔ خون برای خونریزی، نقطهٔ زرد برای آبسه، لبهٔ عقب‌رفته برای تحلیل و خط‌چین برای پاکت لثه. شماره‌گذاری دندان‌ها بر اساس استاندارد جهانی FDI است.</p>
     </div>
   );
 }

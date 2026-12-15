@@ -206,6 +206,7 @@ function CasesTab({ data, me, onChange, onOpen }: { data: Data; me: User; onChan
 
 function PlanTab({ c, data, me, onChange }: { c: Case; data: Data; me: User; onChange: () => void }) {
   const plan = data.plans.find((p) => p.caseId === c.id);
+  if (c.diagnosis?.noPlan && !plan?.items.length) return <EmptyState icon={ClipboardList} title="طرح درمانی لازم نیست" text={c.closedAt ? "پزشک اصلی پس از تشخیص، درمانی لازم ندانست و مشاوره با همان تشخیص بسته شد." : "در تشخیص این مشاوره آمده است که طرح درمانی لازم نیست. اگر درمانی لازم است، آن را در فرم تشخیص تغییر دهید."} />;
   if (c.leadDoctorId === me.id) return <PlanEditor c={c} plan={plan} doctors={data.doctors} me={me} onChange={onChange} person={data.patient} />;
   const lead = displayName(data.doctors.find((d) => d.id === c.leadDoctorId));
   if (!plan) return <EmptyState icon={ClipboardList} title="طرح درمانی نوشته نشده است" text={`طرح درمان این مشاوره را پزشک اصلی، ${lead}، می‌نویسد. نظر خود را در پاسخ ارجاع بنویسید.`} />;

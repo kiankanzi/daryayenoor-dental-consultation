@@ -105,6 +105,8 @@ export interface Diagnosis {
   doctorId: string;
   summary: string;
   findings: Finding[];
+  /** the doctor found no treatment needed: the consultation ended with this diagnosis */
+  noPlan?: boolean;
   submittedAt: string;
   updatedAt: string;
 }
@@ -870,7 +872,9 @@ export async function getToothMarks(patientId: string): Promise<ToothMark[]> {
     for (const p of c.problems) {
       const note = [p.tags.join("، "), p.text].filter(Boolean).join(": ") || undefined;
       // what the patient said stands until the doctor's diagnosis of the consultation replaces it
-      for (const [fdi, area] of spread(p.teeth, p.areas)) marks.push({ id: `${p.id}-${fdi}`, source: p.id, fdi, area, state: "complaint", layer: "reported", note, caseId: c.id, date: c.createdAt, until: c.diagnosis?.submittedAt, by: c.createdBy });
+      // bleeding gums, as the patient describes them, are shown on the gum
+      const state = p.tags.includes("خون‌ریزی لثه") ? "gum_bleeding" : "complaint";
+      for (const [fdi, area] of spread(p.teeth, p.areas)) marks.push({ id: `${p.id}-${fdi}`, source: p.id, fdi, area, state, layer: "reported", note, caseId: c.id, date: c.createdAt, until: c.diagnosis?.submittedAt, by: c.createdBy });
     }
     for (const f of c.diagnosis?.findings ?? []) {
       for (const [fdi, area] of spread(f.teeth, f.areas)) marks.push({ id: `${f.id}-${fdi}`, source: f.id, fdi, area, state: f.state, layer: "existing", note: f.note, caseId: c.id, date: f.addedAt, until: f.removedAt, by: name(c.diagnosis!.doctorId) });
@@ -884,8 +888,9 @@ export async function getToothMarks(patientId: string): Promise<ToothMark[]> {
       if (i.treatment === "orthodontic" && i.options?.appliance && i.options.appliance !== "fixed") continue;
       const teeth = i.teeth ?? (i.fdi ? [i.fdi] : []);
       const spots: [number, string | undefined, string][] =
-        t.where === "arch"
-          ? (i.arches ?? []).flatMap((a) => spread([], [a]).map(([fdi, area]): [number, string | undefined, string] => [fdi, area, t.state!]))
+        t.where === "arch" || t.where === "areas"
+          ? // a cleaning or gum treatment with no area named is for the whole mouth
+            (t.where === "arch" ? i.arches ?? [] : i.areas?.length ? i.areas : ["all"]).flatMap((a) => spread([], [a]).map(([fdi, area]): [number, string | undefined, string] => [fdi, area, t.state!]))
           : teeth.map((fdi) => [fdi, undefined, i.pontics?.includes(fdi) ? "bridge_pontic" : t.state!]);
       const from = i.addedAt && i.addedAt > p.submittedAt! ? i.addedAt : p.submittedAt!;
       for (const [fdi, area, state] of spots) {
@@ -1010,6 +1015,8 @@ export async function setCaseTeam(caseId: string, doctorIds: string[], leadDocto
 export interface DiagnosisInput {
   summary: string;
   findings: FindingInput[];
+  /** no treatment plan is needed: saving the diagnosis closes the consultation */
+  noPlan?: boolean;
 }
 
 const sameList = (a: (string | number)[], b: (string | number)[]) => a.length === b.length && a.every((x, i) => x === b[i]);
@@ -1032,7 +1039,7 @@ export async function saveDiagnosis(caseId: string, input: DiagnosisInput): Prom
   const before = c.diagnosis?.findings ?? [];
   const kept = new Set<string>();
   const current: Finding[] = input.findings.map((f, i) => {
-    if (typeof f.state !== "string" || !Object.hasOwn(STATE_BY_ID, f.state) || f.state === "complaint") throw new ApiError(`نوع یافتهٔ ${toFa(i + 1)} را انتخاب کنید.`);
+    if (typeof f.state !== "string" || !Object.hasOwn(STATE_BY_ID, f.state) || f.state === "complaint" || f.state === "gum_treatment") throw new ApiError(`نوع یافتهٔ ${toFa(i + 1)} را انتخاب کنید.`);
     const where = cleanWhere(f.teeth, f.areas);
     if (where.teeth.length === 0 && where.areas.length === 0) throw new ApiError(`برای یافتهٔ ${toFa(i + 1)} دندان یا ناحیه را مشخص کنید.`);
     const note = f.note?.trim() || undefined;
@@ -1045,10 +1052,22 @@ export async function saveDiagnosis(caseId: string, input: DiagnosisInput): Prom
   });
   if (!summary && current.length === 0) throw new ApiError("خلاصهٔ تشخیص را بنویسید یا دست‌کم یک یافته ثبت کنید.");
   const ended = before.filter((x) => !kept.has(x.id)).map((x) => ({ ...x, removedAt: x.removedAt ?? now }));
+  const noPlan = input.noPlan === true;
+  if (noPlan) {
+    // a consultation can only end with its diagnosis if nothing is planned or booked for it
+    if (db.plans.some((p) => p.caseId === c.id && p.items.length > 0)) throw new ApiError("این مشاوره طرح درمان دارد. اگر درمانی لازم نیست، ابتدا درمان‌های آن را از بخش «طرح درمان» حذف کنید.");
+    if (db.appointments.some((a) => a.caseId === c.id && a.status === "booked" && new Date(a.start).getTime() > Date.now())) throw new ApiError("این مشاوره نوبتی در پیش دارد. برای پایان مشاوره با همین تشخیص، ابتدا آن نوبت را لغو کنید.");
+  }
   const first = !c.diagnosis;
-  c.diagnosis = { doctorId: actor.id, summary, findings: [...current, ...ended], submittedAt: c.diagnosis?.submittedAt ?? now, updatedAt: now };
-  record(db, actor, first ? `تشخیص مشاورهٔ «${c.title}» را ثبت کرد` : `تشخیص مشاورهٔ «${c.title}» را به‌روز کرد`, c.patientId);
-  notify(db, actor, [c.patientId, consultantOf(db, c.patientId)], `${displayName(actor)} تشخیص مشاورهٔ «${c.title}» (${nameOf(db, c.patientId)}) را ${first ? "ثبت" : "به‌روز"} کرد.`, c.patientId);
+  c.diagnosis = { doctorId: actor.id, summary, findings: [...current, ...ended], ...(noPlan ? { noPlan: true } : {}), submittedAt: c.diagnosis?.submittedAt ?? now, updatedAt: now };
+  if (noPlan) {
+    c.closedAt = now;
+    record(db, actor, `تشخیص مشاورهٔ «${c.title}» را ثبت کرد؛ طرح درمانی لازم نبود و مشاوره بسته شد`, c.patientId);
+    notify(db, actor, [c.patientId, consultantOf(db, c.patientId), ...c.doctorIds], `مشاورهٔ «${c.title}» (${nameOf(db, c.patientId)}) با تشخیص ${displayName(actor)} به پایان رسید؛ طرح درمانی لازم نبود.`, c.patientId);
+  } else {
+    record(db, actor, first ? `تشخیص مشاورهٔ «${c.title}» را ثبت کرد` : `تشخیص مشاورهٔ «${c.title}» را به‌روز کرد`, c.patientId);
+    notify(db, actor, [c.patientId, consultantOf(db, c.patientId)], `${displayName(actor)} تشخیص مشاورهٔ «${c.title}» (${nameOf(db, c.patientId)}) را ${first ? "ثبت" : "به‌روز"} کرد.`, c.patientId);
+  }
   write(db);
   return c;
 }
@@ -1689,6 +1708,9 @@ export async function addPlanItem(caseId: string, input: PlanItemInput): Promise
   const title = input.title?.trim() || (treatment.id === "other" ? "" : treatment.label);
   if (!title) throw new ApiError("عنوان درمان را بنویسید.");
   const place = planPlace(treatment, input);
+  // a treatment after all: the consultation no longer ends with the diagnosis alone
+  const c = db.cases.find((x) => x.id === caseId);
+  if (c?.diagnosis?.noPlan) delete c.diagnosis.noPlan;
   if (!Number.isFinite(input.price) || input.price < 0) throw new ApiError("هزینه را به تومان وارد کنید.");
   plan.items.push({
     id: newId(),
@@ -2205,7 +2227,7 @@ export async function listTimeline(patientId: string): Promise<Activity[]> {
 /* Derived status                                                      */
 /* ------------------------------------------------------------------ */
 
-export type CaseStatus = "preparing" | "awaiting_booking" | "booked" | "awaiting_diagnosis" | "awaiting_plan" | "plan_ready" | "closed";
+export type CaseStatus = "preparing" | "awaiting_booking" | "booked" | "awaiting_diagnosis" | "awaiting_plan" | "plan_ready" | "concluded" | "closed";
 
 export const CASE_STATUS_LABEL: Record<CaseStatus, string> = {
   preparing: "در حال تکمیل مشاوره",
@@ -2214,6 +2236,7 @@ export const CASE_STATUS_LABEL: Record<CaseStatus, string> = {
   awaiting_diagnosis: "در انتظار تشخیص پزشک",
   awaiting_plan: "در انتظار طرح درمان",
   plan_ready: "طرح درمان آماده است",
+  concluded: "پایان با تشخیص، بدون نیاز به درمان",
   closed: "بسته‌شده",
 };
 
@@ -2251,7 +2274,7 @@ export function upcoming(appointments: Appointment[]): Appointment[] {
 }
 
 export function caseStatus(c: Case, appointments: Appointment[], plans: TreatmentPlan[] = []): CaseStatus {
-  if (c.closedAt) return "closed";
+  if (c.closedAt) return c.diagnosis?.noPlan ? "concluded" : "closed";
   if (c.doctorIds.length === 0) return "preparing";
   if (upcoming(appointments).some((a) => a.caseId === c.id)) return "booked";
   if (plans.some((p) => p.caseId === c.id && p.submittedAt)) return "plan_ready";

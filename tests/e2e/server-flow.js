@@ -255,6 +255,27 @@ const piece = (base, cookie, id, part) => fetch(`${base}/api/file/?${new URLSear
   ok('a disabled account is sent back to login by itself', true);
   await data.rpc(B, 'setUserActive', ['doctor-1', true], admin);
 
+  /* ================= a consultation that ends with its diagnosis ================= */
+  // the account manager signed out above: a new session for the rest
+  const am = await data.signIn(B, C);
+  const quick = (await data.rpc(B, 'createCase', [PATIENT, { title: 'معاینهٔ لثه', problems: [{ tags: ['خون‌ریزی لثه'], text: 'لثه هنگام مسواک زدن خون می‌آید', teeth: [], areas: ['s5'], unsure: false }], goal: { fullCheckup: true, text: '' }, doctorId: 'doctor-2' }], am)).result;
+  const gumMarks = () => data.rpc(B, 'getToothMarks', [PATIENT], patientJar).then((r) => r.result.filter((m) => m.caseId === quick.id));
+  ok('bleeding gums, as the patient reports them, are drawn on the gum', (await gumMarks()).some((m) => m.state === 'gum_bleeding' && m.layer === 'reported' && m.area === 's5'));
+  const item = (await data.rpc(B, 'addPlanItem', [quick.id, { treatment: 'scaling', areas: ['s5'], price: 800000 }], doctor)).result.items[0];
+  const gumDiagnosis = { summary: 'التهاب خفیف لثه در دندان‌های جلوی پایین؛ با مسواک و نخ دندان برطرف می‌شود.', findings: [{ state: 'gingivitis', teeth: [], areas: ['s5'], note: '' }], noPlan: true };
+  ok('a consultation with treatments in its plan cannot end with the diagnosis alone', refused(await data.rpc(B, 'saveDiagnosis', [quick.id, gumDiagnosis], doctor)));
+  await data.rpc(B, 'removePlanItem', [quick.id, item.id], doctor);
+  const ended = await data.rpc(B, 'saveDiagnosis', [quick.id, gumDiagnosis], doctor);
+  ok('saving the diagnosis with no plan needed closes the consultation', Boolean(ended.result?.closedAt) && ended.result.diagnosis.noPlan === true);
+  ok('the account manager is told it ended with the diagnosis', (await data.rpc(B, 'listNotices', [], am)).result.some((n) => n.text.includes('معاینهٔ لثه') && n.text.includes('طرح درمانی لازم نبود')));
+  const after = await gumMarks();
+  ok('the doctor\'s finding takes the place of what the patient reported, on the gum', after.some((m) => m.state === 'gingivitis' && m.layer === 'existing' && !m.until) && after.filter((m) => m.state === 'gum_bleeding').every((m) => m.until));
+  ok('a consultation that ended with its diagnosis takes no plan', refused(await data.rpc(B, 'addPlanItem', [quick.id, { treatment: 'scaling', price: 800000 }], doctor)));
+  // reopened, a treatment after all: the consultation no longer ends with the diagnosis alone
+  await data.rpc(B, 'setCaseClosed', [quick.id, false], am);
+  await data.rpc(B, 'addPlanItem', [quick.id, { treatment: 'scaling', price: 800000 }], doctor);
+  ok('a treatment added after reopening takes back the "no plan needed"', (await data.rpc(B, 'listCases', [PATIENT], am)).result.find((c) => c.id === quick.id).diagnosis.noPlan === undefined);
+
   await desk.ctx.close();
   await phone.ctx.close();
 

@@ -55,7 +55,13 @@ any other doctor on it is a **consulting doctor** («پزشک مشاور»).
   where a finished treatment replaces what it treated (a filling the decay on its surfaces, a crown
   whatever was on the crown, an extraction everything on the tooth). **Planned treatment is drawn as an
   outline only**, in the treatment's colour. What the patient reported shows until the doctor's diagnosis
-  replaces it. Bridges are drawn joined, and a fixed brace with its wire. **The chart is display only**:
+  replaces it. Bridges are drawn joined, and a fixed brace with its wire. **The gums show their
+  conditions**: bleeding, inflammation, swelling, an abscess, recession and periodontal pockets are
+  drawn on the gum round each tooth (from above, a coloured ring with drops of blood, a spot for an
+  abscess, a receded edge, a dashed ring for pockets; from the front, the colour of the gum itself, the
+  root left bare by recession, swollen gum over the crown, a pocket down the root). Bleeding gums the
+  patient reports show lightly; a planned cleaning or gum treatment shows as an outline on the gum, and
+  once done it clears the bleeding, inflammation, swelling, abscess and pockets it treated. **The chart is display only**:
   it is drawn from the problem form, the diagnosis form and the treatment plan. A **timeline slider**
   redraws it as it was at any earlier moment, and "فهرست سوابق" lists every record in date order. A
   "sample" switch shows a filled chart. The chart can be used with the keyboard: Tab reaches it, the
@@ -101,7 +107,12 @@ any other doctor on it is a **consulting doctor** («پزشک مشاور»).
   - history: the problems, doctors and appointments of each case; "ارجاع به همکار" sends a plain-text
     referral to a colleague;
   - diagnosis: the main doctor's form — a summary for the patient and any number of findings, each with a
-    type, an optional note, and teeth or a whole area. Consulting doctors read it;
+    type, an optional note, and teeth or a whole area — and what follows it: a treatment plan, or **no
+    plan needed**, in which case saving the diagnosis closes the consultation by itself and tells the
+    patient, the account manager and the other doctors. It shows everywhere as «پایان با تشخیص، بدون
+    نیاز به درمان». A consultation with treatments in its plan or an appointment ahead cannot end this
+    way. If it is reopened and the doctor adds a treatment, the "no plan needed" is taken back.
+    Consulting doctors read it;
   - tooth chart: display only, with the timeline;
   - treatment plan: the main doctor of a case writes it, with a summary for the patient, and marks
     treatments as done. Each treatment asks for what it needs: one tooth and its surfaces (fillings),
@@ -336,7 +347,7 @@ E2E_MYSQL_URL=mysql://user:password@localhost:3306/clinic_e2e npm run test:e2e -
 | `admin-flow` | queue, patients, staff, price list, clinic details, activity, deactivation |
 | `messages-flow` | writing before an account manager is assigned, conversations, files, unread counts, who can read which conversation |
 | `appointments-flow` | moving and cancelling, the call room, notices, a missed appointment, closing a case, a referral and its answer, the patient's dashboard, payments and history, the mixed dentition, keyboard use of the chart, a session that ends elsewhere |
-| `server-flow` (server only) | two people on two devices seeing each other's changes without reloading; a file uploaded with its details, and details refused when wrong or from the patient; several calls in one request; a page left open untouched for two hours slowing down and then going quiet, and the call room staying awake; a 5 MB file going up in pieces and coming back identical; the session cookie and signing out; requests the server must refuse (not signed in, another patient's record, staff actions by a patient, functions that are not on the list, another site, someone else's upload); made-up uploads, oversized requests, a flood of messages; what a doctor and a patient may read in the history; going live with SMS against a stand-in for sms.ir: the test data erased, sessions from test mode ended, the owner's number as the only admin, the limits on codes, and no codes on the screen when the SMS settings go missing |
+| `server-flow` (server only) | two people on two devices seeing each other's changes without reloading; a consultation that ends with its diagnosis, and reported bleeding gums giving way to the doctor's finding on the gum; a file uploaded with its details, and details refused when wrong or from the patient; several calls in one request; a page left open untouched for two hours slowing down and then going quiet, and the call room staying awake; a 5 MB file going up in pieces and coming back identical; the session cookie and signing out; requests the server must refuse (not signed in, another patient's record, staff actions by a patient, functions that are not on the list, another site, someone else's upload); made-up uploads, oversized requests, a flood of messages; what a doctor and a patient may read in the history; going live with SMS against a stand-in for sms.ir: the test data erased, sessions from test mode ended, the owner's number as the only admin, the limits on codes, and no codes on the screen when the SMS settings go missing |
 
 A flow fails on any refused check and on any browser console error. `npm run typecheck` checks the types.
 

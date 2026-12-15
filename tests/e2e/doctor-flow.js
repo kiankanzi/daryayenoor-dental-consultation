@@ -174,7 +174,7 @@ const P = '09125014873', C = '09351962084', D1 = '09126408137', D2 = '0938275194
     // the chart only shows what the form said
     await tab('نمودار');
     await page.waitForSelector('[data-chart-panel] .tooth');
-    check('problem on an area is washed over its teeth', await page.locator('[data-chart-panel] .tooth-wash').count() === 16);
+    check('bleeding gums reported for the lower jaw are drawn on the gum of each of its teeth, not over the teeth', await page.locator('[data-chart-panel] .tooth:has(.mark[fill="#D93848"])').count() === 16 && await page.locator('[data-chart-panel] .tooth-wash').count() === 0);
     await tooth('[data-chart-panel]', '۱۶').click();
     await page.waitForSelector('aside li:has-text("محل مشکل به گفتهٔ بیمار")');
     check('nothing can be recorded on the chart itself', await page.locator('aside form, aside select, aside button:has-text("ثبت")').count() === 0);
@@ -221,6 +221,10 @@ const P = '09125014873', C = '09351962084', D1 = '09126408137', D2 = '0938275194
     // diagnosis: a form, with a tooth for one finding and an area for the other
     await tab('تشخیص');
     await page.waitForSelector('[data-diagnosis-form]');
+    check('the diagnosis asks whether a treatment plan is needed, and a plan is the usual answer', await page.locator('[data-no-plan-choice="no"][aria-checked=true]').count() === 1);
+    await page.click('[data-no-plan-choice="yes"]');
+    check('choosing no plan says the consultation ends with the diagnosis', await page.locator('[data-diagnosis-form] button[type=submit]:has-text("ثبت تشخیص و پایان مشاوره")').count() === 1);
+    await page.click('[data-no-plan-choice="no"]');
     await page.click('button:has-text("ثبت تشخیص")');
     await page.waitForSelector('text=خلاصهٔ تشخیص را بنویسید یا دست‌کم یک یافته ثبت کنید.');
     await page.fill('#diagnosis-summary', 'دندان ۱۶ پوسیدگی عمیق دارد و لثهٔ فک پایین ملتهب است.');
