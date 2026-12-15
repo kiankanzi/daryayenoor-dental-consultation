@@ -629,6 +629,18 @@ export default function ToothChart({ marks, dentition, age, view, picker, still,
     setByKeyboard(keyboard);
     setSelected((s) => (s === fdi ? null : fdi));
   };
+
+  // On a wide screen the details sit beside the chart. If the page is scrolled so far down that
+  // their top (the tooth's name) is cut off, bring it back into view when a tooth is chosen.
+  const details = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = details.current;
+    if (!el || selected === null || !window.matchMedia("(min-width: 1024px)").matches) return;
+    if (el.getBoundingClientRect().top < 0) {
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+    }
+  }, [selected]);
   // the Tab key stops on one tooth only: the chosen one, or the first
   const tabStop = (picker ? picker.selected.find((f) => teeth.some((t) => t.fdi === f)) : current?.fdi) ?? occlusal.items[0]?.tooth.fdi;
   const isOn = (fdi: number) => (still ? !!lit?.includes(fdi) : picker ? picker.selected.includes(fdi) : current?.fdi === fdi);
@@ -721,8 +733,9 @@ export default function ToothChart({ marks, dentition, age, view, picker, still,
       {/* details: a side panel on wide screens that stays in view beside the chart, a sheet that slides up on phones */}
       {!bare && (
       <aside
+        ref={details}
         aria-label="جزئیات دندان"
-        className={`fixed inset-x-0 bottom-[4.25rem] z-30 max-h-[46vh] overflow-y-auto rounded-t-3xl border border-line bg-white p-5 shadow-(--shadow-lift) transition-transform duration-300 ease-(--ease-out) lg:sticky lg:top-6 lg:z-auto lg:max-h-none lg:self-start lg:translate-y-0 lg:rounded-3xl lg:bg-brand-50 lg:shadow-none lg:border-0 ${current ? "translate-y-0" : "translate-y-[calc(100%+5rem)]"}`}
+        className={`fixed inset-x-0 bottom-[4.25rem] z-30 max-h-[46vh] overflow-y-auto rounded-t-3xl border border-line bg-white p-5 shadow-(--shadow-lift) transition-transform duration-300 ease-(--ease-out) lg:sticky lg:top-6 lg:scroll-mt-6 lg:z-auto lg:max-h-none lg:self-start lg:translate-y-0 lg:rounded-3xl lg:bg-brand-50 lg:shadow-none lg:border-0 ${current ? "translate-y-0" : "translate-y-[calc(100%+5rem)]"}`}
       >
         {current ? (
           <>
