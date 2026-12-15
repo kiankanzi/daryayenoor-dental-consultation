@@ -1,15 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ApiError, CONSULTANT_PROMISE_MINUTES, OTP_LENGTH, displayName, getClinicInfo, listDemoAccounts, requestOtp, verifyOtp, type ClinicInfo, type Role } from "@/lib/api";
+import { ApiError, CONSULTANT_PROMISE_MINUTES, OTP_LENGTH, getClinicInfo, requestOtp, verifyOtp, type ClinicInfo } from "@/lib/api";
 import { formatMobile, toEn, toFa } from "@/lib/format";
 import { AREA_HOME, areaOf, useArea, useSession } from "@/components/SessionProvider";
-import { ArchDrawing, BetaTag, CLINIC_NAME, CLINIC_SITE, Logo } from "@/components/Brand";
-import { Loading } from "@/components/Loading";
+import { ArchDrawing, CLINIC_NAME, CLINIC_SITE, Logo } from "@/components/Brand";
 import Spinner from "@/components/Spinner";
 
-const STEPS = ["با شماره موبایل ثبت‌نام می‌کنید.", `اکانت منیجر کلینیک حداکثر تا ${toFa(CONSULTANT_PROMISE_MINUTES)} دقیقه با شما تماس می‌گیرد و پرونده‌تان را تشکیل می‌دهد.`, "با دندانپزشک متخصص تماس تصویری می‌گیرید و طرح درمان خود را دریافت می‌کنید."];
+const STEPS = ["با شماره موبایل ثبت‌نام می‌کنید.", `اکانت منیجر کلینیک حداکثر تا ${toFa(CONSULTANT_PROMISE_MINUTES)} دقیقه با شما تماس می‌گیرد و مشکل شما را ثبت می‌کند.`, "با دندانپزشک تماس تصویری می‌گیرید و تشخیص و طرح درمان خود را دریافت می‌کنید."];
 
 export default function LoginPage() {
   const ready = useArea("guest");
@@ -17,6 +16,7 @@ export default function LoginPage() {
   const { setUser } = useSession();
   const [mobileInput, setMobileInput] = useState("");
   const [mobile, setMobile] = useState<string | null>(null);
+  const [cameBack, setCameBack] = useState(false);
   const [code, setCode] = useState("");
   const [demoCode, setDemoCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -86,52 +86,66 @@ export default function LoginPage() {
     verify(code);
   };
 
-  if (!ready) return <Loading full />;
+  // the form shows at once; someone already signed in is sent on as soon as that is known
+  void ready;
 
   return (
-    <div className="grid min-h-screen grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:grid-rows-1">
-      {/* brand side */}
-      <aside className="relative overflow-hidden bg-brand-50 px-6 py-7 sm:px-10 lg:flex lg:flex-col lg:px-14 lg:py-12">
-        <ArchDrawing className="pointer-events-none absolute -left-44 top-1/2 hidden h-[94%] -translate-y-1/2 text-brand-200 lg:block" />
-        <div className="relative flex items-center gap-3">
-          <Logo size={48} />
+    <div className="min-h-screen bg-canvas lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      {/* the clinic: a deep plum panel on wide screens */}
+      <aside className="relative hidden overflow-hidden bg-brand-900 px-14 py-12 text-white lg:flex lg:flex-col">
+        <ArchDrawing className="pointer-events-none absolute -left-40 top-1/2 h-[96%] w-auto max-w-none -translate-y-1/2 opacity-25" />
+        <div className="relative flex items-center gap-4">
+          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-canvas shadow-[inset_0_0_0_1px_rgb(224_193_137/0.5)]">
+            <Logo size={40} />
+          </span>
           <div>
-            <p className="text-lg font-bold leading-7">{CLINIC_NAME}</p>
-            <a href={`https://${CLINIC_SITE}`} target="_blank" rel="noreferrer" dir="ltr" className="text-sm text-muted underline-offset-4 hover:text-brand-600 hover:underline">
+            <p className="text-lg font-extrabold leading-7">{CLINIC_NAME}</p>
+            <a href={`https://${CLINIC_SITE}`} target="_blank" rel="noreferrer" dir="ltr" className="text-sm text-gold-400/90 underline-offset-4 hover:text-gold-400 hover:underline">
               {CLINIC_SITE}
             </a>
           </div>
-          <span className="mr-auto">
-            <BetaTag />
-          </span>
         </div>
-        <div className="relative mt-6 max-w-md lg:my-auto lg:max-w-sm">
-          <h1 className="rise text-2xl font-extrabold leading-[1.6] lg:text-[2.25rem] lg:leading-[1.55]">مشاورهٔ دندانپزشکی، بدون مراجعه به کلینیک</h1>
-          <ol className="mt-8 hidden space-y-5 lg:block">
-            {STEPS.map((s, i) => (
-              <li key={i} className="rise flex gap-4" style={{ "--i": i + 2 } as CSSProperties}>
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-sm font-bold text-brand-600 shadow-sm ring-1 ring-brand-100">{toFa(i + 1)}</span>
-                <span className="leading-8 text-muted">{s}</span>
+        <div className="relative my-auto max-w-md py-10">
+          <p className="eyebrow !text-gold-400">مشاورهٔ آنلاین دندانپزشکی</p>
+          <h1 className="mt-4 text-[2.4rem] font-extrabold leading-[1.45]">مشاوره با دندانپزشک، بدون آمدن به کلینیک</h1>
+          <ol className="mt-10 space-y-6">
+            {STEPS.map((step, i) => (
+              <li key={i} className="flex gap-4">
+                <span className="relative grid h-9 w-9 shrink-0 place-items-center text-sm font-extrabold text-brand-900">
+                  <span aria-hidden="true" className="absolute inset-0 bg-gold-400 [clip-path:polygon(50%_0,100%_50%,50%_100%,0_50%)]" />
+                  <span className="relative">{toFa(i + 1)}</span>
+                </span>
+                <span className="leading-8 text-white/80">{step}</span>
               </li>
             ))}
           </ol>
         </div>
-        <ClinicContact className="relative hidden lg:block" />
+        <ClinicContact className="relative text-white/70" dark />
       </aside>
 
-      {/* form side */}
-      <main className="flex items-start justify-center bg-white px-6 py-10 sm:px-10 lg:items-center">
-        <div className="w-full max-w-sm">
+      {/* the form */}
+      <main className="flex min-h-screen flex-col px-5 pb-10 pt-8 sm:px-10 lg:min-h-0 lg:justify-center lg:py-12">
+        <div className="mx-auto w-full max-w-[25rem]">
+          <div className="mb-8 flex items-center gap-3 lg:hidden">
+            <Logo size={52} />
+            <div>
+              {/* on a phone the clinic's name is the page's heading; on a wide screen the plum panel has it */}
+              <h1 className="font-extrabold leading-6">{CLINIC_NAME}</h1>
+              <p className="text-sm text-muted">مشاورهٔ آنلاین دندانپزشکی</p>
+            </div>
+          </div>
+          <div className="card p-6 sm:p-8">
           {!mobile ? (
-            <form key="mobile" onSubmit={submitMobile} noValidate className="rise">
-              <h2 className="text-2xl font-extrabold">ورود یا ثبت‌نام</h2>
+            // the first view is there at once; it only fades in when someone comes back to it
+            <form key="mobile" onSubmit={submitMobile} noValidate className={cameBack ? "fade" : undefined}>
+              <h2 className="text-[1.6rem] font-extrabold leading-snug">ورود یا ثبت‌نام</h2>
               <p className="mt-2 text-muted">شماره موبایل خود را وارد کنید تا کد تأیید برایتان پیامک شود.</p>
               <label htmlFor="mobile" className="mt-7 block text-sm font-semibold">
                 شماره موبایل
               </label>
               <input
                 id="mobile"
-                className="field mt-2 text-left tracking-wider"
+                className="field mt-2 text-left text-lg tracking-wider"
                 dir="ltr"
                 type="tel"
                 inputMode="numeric"
@@ -148,12 +162,11 @@ export default function LoginPage() {
                   {error}
                 </p>
               )}
-              <button type="submit" className="btn btn-primary mt-6 w-full" disabled={busy || !mobileInput.trim()}>
-                {busy && <Spinner />}{busy ? "در حال ارسال…" : "دریافت کد تأیید"}
+              <button type="submit" className="btn btn-primary mt-6 w-full !py-3.5" disabled={busy || !mobileInput.trim()}>
+                {busy && <Spinner />}
+                {busy ? "در حال ارسال…" : "دریافت کد تأیید"}
               </button>
-              <p className="mt-6 text-sm leading-7 text-muted">اگر قبلاً ثبت‌نام کرده‌اید، با همین شماره وارد پروندهٔ خود می‌شوید.</p>
-              <ClinicContact className="mt-6 lg:hidden" />
-              <DemoAccounts onPick={setMobileInput} />
+              <p className="mt-5 text-sm leading-7 text-muted">اگر قبلاً ثبت‌نام کرده‌اید، با همین شماره وارد پروندهٔ خود می‌شوید.</p>
             </form>
           ) : (
             <form key="code" onSubmit={submitCode} noValidate className="rise">
@@ -167,15 +180,16 @@ export default function LoginPage() {
               </p>
 
               {demoCode && (
-                <div className="mt-5 rise rounded-2xl bg-note p-4" role="status">
-                  <p className="text-xs font-semibold text-note-ink">پیامک شبیه‌سازی‌شده</p>
-                  <p className="mt-1 text-ink">
-                    دریای نور: کد ورود شما{" "}
-                    <button type="button" className="rounded-md bg-white px-2 py-0.5 font-bold tracking-widest text-brand-600" onClick={() => onCodeChange(demoCode)} title="وارد کردن کد">
+                <div className="mt-5 flex items-center gap-3 rounded-xl border border-gold-200 bg-gold-50 px-4 py-3" role="status">
+                  <p className="min-w-0 flex-1 text-sm text-ink">
+                    کد ورود شما
+                    <span dir="ltr" className="mr-2 font-extrabold tracking-[0.3em] text-brand-700">
                       {toFa(demoCode)}
-                    </button>
+                    </span>
                   </p>
-                  <p className="mt-2 text-xs leading-6 text-muted">در حالت آزمایشی پیامک واقعی فرستاده نمی‌شود؛ پس از اتصال سرویس پیامک، این کد فقط به تلفن شما پیامک می‌شود.</p>
+                  <button type="button" className="btn btn-line shrink-0 !px-3 !py-1.5 text-sm" onClick={() => onCodeChange(demoCode)}>
+                    وارد کردن
+                  </button>
                 </div>
               )}
 
@@ -187,7 +201,7 @@ export default function LoginPage() {
                   {Array.from({ length: OTP_LENGTH }, (_, i) => {
                     const active = focused && i === Math.min(code.length, OTP_LENGTH - 1);
                     return (
-                      <span key={i} className={`grid h-14 place-items-center rounded-2xl border-[1.5px] bg-white text-2xl font-bold transition-[border-color,box-shadow] duration-200 ${error ? "border-danger" : active ? "border-brand-600 shadow-[0_0_0_4px_var(--color-brand-100)]" : code[i] ? "border-brand-300" : "border-line"}`}>
+                      <span key={i} className={`grid h-14 place-items-center rounded-xl border bg-white text-2xl font-bold transition-[border-color,box-shadow] duration-150 ${error ? "border-danger" : active ? "border-brand-600 shadow-[0_0_0_3px_var(--color-brand-100)]" : code[i] ? "border-gold-500" : "border-line-strong"}`}>
                         {code[i] && (
                           <span key={code[i] + i} className="pop">
                             {toFa(code[i])}
@@ -217,7 +231,7 @@ export default function LoginPage() {
                   {error}
                 </p>
               )}
-              <button type="submit" className="btn btn-primary mt-6 w-full" disabled={busy || code.length !== OTP_LENGTH}>
+              <button type="submit" className="btn btn-primary mt-6 w-full !py-3.5" disabled={busy || code.length !== OTP_LENGTH}>
                 {busy && <Spinner />}{busy ? "در حال بررسی…" : "تأیید و ورود"}
               </button>
               <div className="mt-3 flex items-center justify-between text-sm">
@@ -226,6 +240,7 @@ export default function LoginPage() {
                   className="btn btn-quiet"
                   onClick={() => {
                     setMobile(null);
+                    setCameBack(true);
                     setDemoCode(null);
                     setError(null);
                   }}
@@ -238,46 +253,27 @@ export default function LoginPage() {
               </div>
             </form>
           )}
+          </div>
+          <ol className="mt-8 space-y-4 lg:hidden">
+            {STEPS.map((step, i) => (
+              <li key={i} className="flex gap-3 text-sm">
+                <span className="relative grid h-7 w-7 shrink-0 place-items-center text-xs font-extrabold text-brand-900">
+                  <span aria-hidden="true" className="absolute inset-0 bg-gold-400 [clip-path:polygon(50%_0,100%_50%,50%_100%,0_50%)]" />
+                  <span className="relative">{toFa(i + 1)}</span>
+                </span>
+                <span className="leading-7 text-muted">{step}</span>
+              </li>
+            ))}
+          </ol>
+          <ClinicContact className="mt-6 lg:hidden" />
         </div>
       </main>
     </div>
   );
 }
 
-const ROLE_LABEL: Record<Role, string> = { admin: "مدیر", consultant: "اکانت منیجر", doctor: "پزشک", patient: "بیمار" };
-const ROLE_ORDER: Role[] = ["patient", "consultant", "doctor", "admin"];
-
-/** While login codes are shown on the screen: the clinic's people and their placeholder numbers, to try each panel. */
-function DemoAccounts({ onPick }: { onPick: (mobile: string) => void }) {
-  const [accounts, setAccounts] = useState<Awaited<ReturnType<typeof listDemoAccounts>>>([]);
-  useEffect(() => {
-    listDemoAccounts().then(setAccounts, () => {});
-  }, []);
-  if (accounts.length === 0) return null;
-  const sorted = [...accounts].sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role));
-  return (
-    <details className="mt-4 rounded-2xl bg-note text-sm text-note-ink">
-      <summary className="cursor-pointer px-4 py-3 font-semibold">حساب‌های آزمایشی برای دیدن هر پنل</summary>
-      <ul className="space-y-1 px-2 pb-3">
-        {sorted.map((a) => (
-          <li key={a.id}>
-            <button type="button" data-account={a.id} onClick={() => onPick(a.mobile)} className="flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-right transition-colors hover:bg-white">
-              <span className="w-12 shrink-0 text-xs font-semibold">{ROLE_LABEL[a.role]}</span>
-              <span className="min-w-0 flex-1 truncate font-semibold text-ink">{displayName(a)}</span>
-              <span dir="ltr" className="tabular-nums text-brand-700">
-                {toFa(a.mobile)}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <p className="px-4 pb-3 text-xs leading-6">این شماره‌ها موقت‌اند. روی هر نام بزنید تا شماره در کادر بالا قرار بگیرد.</p>
-    </details>
-  );
-}
-
 /** The clinic's contact details, once an admin has entered them. */
-function ClinicContact({ className }: { className: string }) {
+function ClinicContact({ className, dark }: { className: string; dark?: boolean }) {
   const [info, setInfo] = useState<ClinicInfo | null>(null);
   useEffect(() => {
     getClinicInfo().then(setInfo);
@@ -287,9 +283,9 @@ function ClinicContact({ className }: { className: string }) {
     <dl className={`space-y-1 text-sm leading-7 text-muted ${className}`} data-clinic-contact>
       {info.phone && (
         <div className="flex gap-2">
-          <dt className="shrink-0 font-semibold text-ink">تلفن:</dt>
+          <dt className={`shrink-0 font-semibold ${dark ? "text-white" : "text-ink"}`}>تلفن:</dt>
           <dd dir="ltr">
-            <a href={`tel:${info.phone.replace(/[^0-9+]/g, "")}`} className="hover:text-brand-600">
+            <a href={`tel:${info.phone.replace(/[^0-9+]/g, "")}`} className={dark ? "hover:text-gold-400" : "hover:text-brand-700"}>
               {toFa(info.phone)}
             </a>
           </dd>
@@ -297,19 +293,19 @@ function ClinicContact({ className }: { className: string }) {
       )}
       {info.hours && (
         <div className="flex gap-2">
-          <dt className="shrink-0 font-semibold text-ink">ساعات پاسخ‌گویی:</dt>
+          <dt className={`shrink-0 font-semibold ${dark ? "text-white" : "text-ink"}`}>ساعات پاسخ‌گویی:</dt>
           <dd>{info.hours}</dd>
         </div>
       )}
       {info.address && (
         <div className="flex gap-2">
-          <dt className="shrink-0 font-semibold text-ink">نشانی:</dt>
+          <dt className={`shrink-0 font-semibold ${dark ? "text-white" : "text-ink"}`}>نشانی:</dt>
           <dd>{info.address}</dd>
         </div>
       )}
       {info.licence && (
         <div className="flex gap-2">
-          <dt className="shrink-0 font-semibold text-ink">شمارهٔ پروانه:</dt>
+          <dt className={`shrink-0 font-semibold ${dark ? "text-white" : "text-ink"}`}>شمارهٔ پروانه:</dt>
           <dd>{toFa(info.licence)}</dd>
         </div>
       )}

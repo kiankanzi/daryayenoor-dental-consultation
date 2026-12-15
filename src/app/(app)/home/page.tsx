@@ -5,8 +5,6 @@ import Link from "next/link";
 import { CalendarClock, Check, ChevronLeft, ClipboardList, History, Images, MessageCircle, Phone, Video, Wallet } from "lucide-react";
 import ActivityList from "@/components/admin/ActivityList";
 import { useNow } from "@/components/appointments";
-import ChartDemo from "@/components/ChartDemo";
-import ChartPanel from "@/components/ChartPanel";
 import CountdownRing, { useCountdown } from "@/components/Countdown";
 import { usePolling, useUnread } from "@/components/chat/useUnread";
 import { useSession } from "@/components/SessionProvider";
@@ -16,6 +14,13 @@ import { CALL_OPENS_MINUTES_BEFORE, LOCKED_NOTICE } from "@/lib/case-meta";
 import { formatDateTime, formatToman, toFa } from "@/lib/format";
 import { markEntries, marksAt, type ToothMark } from "@/lib/tooth-states";
 import { Loading } from "@/components/Loading";
+import dynamic from "next/dynamic";
+
+// The chart is the heaviest part of this page to draw. It arrives just after the cards above it, in
+// a space kept at about its size so nothing below it moves.
+const chartSpace = () => <div aria-hidden="true" className="skeleton h-[47rem] rounded-xl sm:h-[40rem]" />;
+const ChartDemo = dynamic(() => import("@/components/ChartDemo"), { loading: chartSpace });
+const ChartPanel = dynamic(() => import("@/components/ChartPanel"), { loading: chartSpace });
 
 const PROCESS = ["ثبت‌نام", "تماس اکانت منیجر", "ثبت مشاوره", "رزرو نوبت", "مشاوره با پزشک", "تشخیص و طرح درمان"];
 

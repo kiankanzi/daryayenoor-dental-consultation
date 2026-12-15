@@ -157,6 +157,12 @@ something real when it is missing:
 | `client_max_body_size 5m;` | Files go up in 2 MB pieces. nginx's default of 1 MB breaks every file larger than 1 MB. |
 | A CDN, if any, never caches `/api/` | The app's replies already forbid caching, but a CDN rule that caches everything could show one person's data to another. |
 
+**Serving the pages fast.** Turn on gzip or Brotli compression and HTTP/2. Files under `/_next/static/`
+and the font have names that change whenever they change, so they can be cached for a year
+(`Cache-Control: public, max-age=31536000, immutable`); the pages themselves (`.html`) and `/api/` must
+not be cached. Every page asks two things as soon as it starts loading: `/api/mode/` and, through
+`/api/rpc/`, who is signed in. The PHP server must answer both the same way the current one does.
+
 **Outgoing connections.** Only HTTPS to `api.sms.ir`.
 
 **Clock.** The app keeps clinic time as Iran time (UTC+3:30) by itself, so the server's time zone does

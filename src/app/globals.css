@@ -1,34 +1,67 @@
 @import "tailwindcss";
 
-/* A quiet palette: near-white surfaces, one soft violet, and an amber reserved for demo notices. */
+/*
+ * Plum and gold, from the clinic's mark, on warm ivory.
+ * Plum carries every action; gold is kept for small accents (the facet before a label, the marker
+ * of the page you are on) so it stays precious. Surfaces are white on ivory, separated by hairlines
+ * rather than shadows.
+ */
 @theme {
-  --color-brand-800: #3d2c78;
-  --color-brand-700: #57409f;
-  --color-brand-600: #6b4fbb;
-  --color-brand-500: #8469cf;
-  --color-brand-300: #c2b4ea;
-  --color-brand-200: #ddd5f3;
-  --color-brand-100: #eeeaf9;
-  --color-brand-50: #f7f5fc;
-  --color-ink: #1e1b2e;
-  --color-muted: #6f6b85;
-  --color-faint: #a6a2b8;
-  --color-line: #ebe8f1;
-  --color-canvas: #fbfafd;
-  --color-note: #fff7e3;
-  --color-note-ink: #8a6100;
+  --color-brand-900: #2a1230;
+  --color-brand-800: #46164f;
+  --color-brand-700: #5e1c6b;
+  --color-brand-600: #7a238c;
+  --color-brand-500: #9440a6;
+  --color-brand-300: #cfa6d9;
+  --color-brand-200: #e6d0eb;
+  --color-brand-100: #f3e8f5;
+  --color-brand-50: #faf5fb;
+  --color-gold-700: #82632a;
+  --color-gold-600: #a8823f;
+  --color-gold-500: #c9a15a;
+  --color-gold-400: #e0c189;
+  --color-gold-200: #f0e2c4;
+  --color-gold-100: #f7eedc;
+  --color-gold-50: #fbf6ec;
+  --color-ink: #1f1424;
+  --color-muted: #665a6b;
+  --color-faint: #786c7c;
+  --color-line: #ece5dd;
+  --color-line-strong: #ddd2c7;
+  --color-canvas: #fbf8f3;
+  --color-note: #fcf3df;
+  --color-note-ink: #7a5200;
   --color-danger: #b3261e;
-  --font-sans: "Vazirmatn", system-ui, "Segoe UI", Tahoma, sans-serif;
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --shadow-soft: 0 1px 2px rgb(30 27 46 / 0.04), 0 8px 24px -12px rgb(30 27 46 / 0.12);
-  --shadow-lift: 0 2px 4px rgb(30 27 46 / 0.05), 0 20px 40px -16px rgb(61 44 120 / 0.25);
+  --font-sans: var(--font-vazirmatn), system-ui, "Segoe UI", Tahoma, sans-serif;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --shadow-soft: 0 1px 2px rgb(31 20 36 / 0.04);
+  --shadow-lift: 0 1px 2px rgb(31 20 36 / 0.05), 0 18px 44px -20px rgb(70 22 79 / 0.35);
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+}
 body {
   background: var(--color-canvas);
   color: var(--color-ink);
   font-family: var(--font-sans);
   line-height: 1.8;
+  -webkit-tap-highlight-color: transparent;
+}
+::selection {
+  background: var(--color-gold-200);
+  color: var(--color-ink);
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
 }
 
 :focus-visible {
@@ -40,24 +73,26 @@ body {
 .field {
   display: block;
   width: 100%;
-  border: 1.5px solid var(--color-line);
-  border-radius: 0.875rem;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 0.75rem;
   background: #fff;
-  padding: 0.75rem 1rem;
+  padding: 0.75rem 0.95rem;
   font-size: 1rem;
   color: var(--color-ink);
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 .field::placeholder {
   color: var(--color-faint);
 }
-.field:hover {
-  border-color: var(--color-brand-300);
+@media (hover: hover) and (pointer: fine) {
+  .field:hover {
+    border-color: var(--color-brand-300);
+  }
 }
 .field:focus {
   border-color: var(--color-brand-600);
   outline: none;
-  box-shadow: 0 0 0 4px var(--color-brand-100);
+  box-shadow: 0 0 0 3px var(--color-brand-100);
 }
 .field[aria-invalid="true"] {
   border-color: var(--color-danger);
@@ -68,46 +103,81 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border-radius: 0.875rem;
-  padding: 0.8rem 1.4rem;
+  border-radius: 0.75rem;
+  padding: 0.75rem 1.3rem;
   font-weight: 700;
-  transition: background-color 0.2s, color 0.2s, transform 0.15s var(--ease-out), box-shadow 0.2s;
+  line-height: 1.6;
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms var(--ease-out);
 }
 .btn:active:not(:disabled) {
   transform: scale(0.97);
 }
 .btn:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 .btn-primary {
   background: var(--color-brand-600);
   color: #fff;
-  box-shadow: 0 6px 16px -8px var(--color-brand-600);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 1px 2px rgb(70 22 79 / 0.3);
 }
-.btn-primary:hover:not(:disabled) {
-  background: var(--color-brand-700);
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-brand-700);
+  }
+  .btn-quiet:hover:not(:disabled) {
+    background: var(--color-brand-50);
+  }
+  .btn-line:hover:not(:disabled) {
+    border-color: var(--color-brand-300);
+    color: var(--color-brand-700);
+  }
 }
 .btn-quiet {
-  color: var(--color-brand-600);
+  color: var(--color-brand-700);
   padding-inline: 0.75rem;
 }
-.btn-quiet:hover:not(:disabled) {
-  background: var(--color-brand-50);
+/* a plain button with a hairline border, for second actions */
+.btn-line {
+  border: 1px solid var(--color-line-strong);
+  background: #fff;
+  color: var(--color-ink);
 }
 
 .card {
   border: 1px solid var(--color-line);
-  border-radius: 1.5rem;
+  border-radius: 1.125rem;
   background: #fff;
   box-shadow: var(--shadow-soft);
+}
+
+/* a small label above a heading, led by a gold facet like the ones in the clinic's mark */
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-gold-700);
+}
+.eyebrow::before {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  background: var(--color-gold-500);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+/* numbers that line up in columns */
+.nums {
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- motion ---------- */
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(8px);
   }
 }
 @keyframes fade {
@@ -155,15 +225,20 @@ body {
   }
 }
 
-/* page content eases in when the route changes; children can stagger with --i */
+/* page content settles into place when the route changes. It is visible from the first frame (no
+   fade): pages are opened many times a day, and content that starts invisible is content that loads late. */
 /* fill is `backwards` only: a transform that stays applied would turn the element into the frame of any fixed sheet inside it */
+@keyframes settle {
+  from {
+    transform: translateY(6px);
+  }
+}
 .page-in > * {
-  animation: rise 0.5s var(--ease-out) backwards;
-  animation-delay: calc(var(--i, 0) * 70ms);
+  animation: settle 0.3s var(--ease-out) backwards;
 }
 .rise {
-  animation: rise 0.5s var(--ease-out) backwards;
-  animation-delay: calc(var(--i, 0) * 70ms);
+  animation: rise 0.38s var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 45ms);
 }
 .fade {
   animation: fade 0.35s ease backwards;
@@ -420,5 +495,38 @@ body {
   .loading-bar::before,
   .skeleton {
     animation-duration: 2.4s;
+  }
+}
+
+/* the add-to-home-screen prompt rises from below the screen, like a sheet */
+.install-sheet {
+  transform: translateY(calc(100% + 6rem));
+  opacity: 0;
+  transition: transform 420ms var(--ease-drawer), opacity 200ms ease;
+}
+.install-sheet[data-open] {
+  transform: none;
+  opacity: 1;
+}
+
+/* fewer and gentler movements for people who ask for them: things fade instead of travelling */
+@media (prefers-reduced-motion: reduce) {
+  .page-in > *,
+  .rise,
+  .caption-in,
+  .tooth {
+    animation: fade 0.2s ease backwards !important;
+  }
+  .pop,
+  .shake,
+  .pulse-ring {
+    animation: none !important;
+  }
+  .btn:active:not(:disabled) {
+    transform: none;
+  }
+  .install-sheet {
+    transform: none;
+    transition: opacity 200ms ease;
   }
 }

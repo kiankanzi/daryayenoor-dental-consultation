@@ -129,7 +129,7 @@ const data = require('./data');
     await page.click('[role=group] button:has-text("نوبت‌ها")');
     await page.click('a:has-text("دیدن اتاق تماس")');
     await page.waitForURL(/\/call\//);
-    await page.waitForSelector('text=ورود آزمایشی');
+    await page.waitForSelector('text=پیش‌نمایش اتاق');
     await shot('08-call-lobby', 700);
     await page.click('button:has-text("ورود به تماس")');
     await page.waitForSelector('button:has-text("پایان تماس")');

@@ -30,13 +30,6 @@ export default function AccountPage() {
     setUser(null);
     router.replace("/login");
   }
-  async function reset() {
-    if (!window.confirm("همهٔ اطلاعات آزمایشی ذخیره‌شده در این مرورگر پاک می‌شود. ادامه می‌دهید؟")) return;
-    await resetDemo();
-    setUser(null);
-    router.replace("/login");
-  }
-
   return (
     <>
       <PageHeader title="حساب کاربری" />
@@ -72,16 +65,10 @@ export default function AccountPage() {
       </section>
 
       <section className="flex flex-wrap items-center gap-4" style={{ "--i": 3 } as CSSProperties}>
-        <button type="button" onClick={signOut} className="btn border border-line bg-white text-ink hover:border-brand-200">
+        <button type="button" onClick={signOut} className="btn btn-line">
           <LogOut size={18} className="-scale-x-100" />
           خروج از حساب
         </button>
-        {/* only in the browser-only demo, where the data is this browser's own */}
-        {mode && !mode.server && (
-          <button type="button" onClick={reset} className="text-sm font-semibold text-muted underline underline-offset-4 hover:text-danger">
-            پاک کردن اطلاعات آزمایشی این مرورگر
-          </button>
-        )}
       </section>
     </>
   );

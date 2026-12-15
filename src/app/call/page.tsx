@@ -160,7 +160,7 @@ function Room() {
               .
             </p>
           )}
-          {phase === "upcoming" && demo && <p className="mt-5 rounded-2xl bg-amber-300/15 px-4 py-3 text-sm leading-7 text-amber-100">ورود آزمایشی: در نسخهٔ نهایی، اتاق فقط از {toFa(CALL_OPENS_MINUTES_BEFORE)} دقیقه پیش از زمان نوبت باز است.</p>}
+          {phase === "upcoming" && demo && <p className="mt-5 rounded-2xl bg-white/10 px-4 py-3 text-sm leading-7 text-white/85">پیش‌نمایش اتاق: دوربین و میکروفون خود را امتحان کنید. اتاق تماس از {toFa(CALL_OPENS_MINUTES_BEFORE)} دقیقه پیش از زمان نوبت باز می‌شود.</p>}
           {phase === "missed" && <p className="mt-5 leading-8 text-white/80">مهلت {toFa(LATE_WINDOW_MINUTES)} دقیقه‌ای ورود به این تماس گذشته است. برای نوبت تازه با اکانت منیجر کلینیک هماهنگ کنید.</p>}
           {phase === "completed" && <p className="mt-5 leading-8 text-white/80">این مشاوره انجام شده و نتیجهٔ آن در پرونده ثبت است.</p>}
           {phase === "cancelled" && <p className="mt-5 leading-8 text-white/80">این نوبت لغو شده است.</p>}
@@ -206,7 +206,7 @@ function Room() {
         <p className={`mt-1 text-sm ${otherIn ? "font-semibold text-emerald-300" : "text-white/70"}`} role="status">
           {otherIn ? "در اتاق تماس است" : "هنوز وارد اتاق نشده است"}
         </p>
-        <p className="mx-4 mt-4 sm:mx-6 sm:mt-6 max-w-md rounded-2xl bg-amber-300/15 px-4 py-3 text-center text-xs leading-6 sm:text-sm sm:leading-7 text-amber-100">نسخهٔ آزمایشی: این صفحه اتاق تماس را نشان می‌دهد، ولی صدا و تصویر میان دو طرف منتقل نمی‌شود. اتصال واقعی و ضبط تماس با راه‌اندازی سرور کلینیک فعال می‌شود.</p>
+        <p className="mx-4 mt-4 max-w-md rounded-2xl bg-white/10 px-4 py-3 text-center text-xs leading-6 text-white/85 sm:mx-6 sm:mt-6 sm:text-sm sm:leading-7">صدا و تصویر هنوز از این صفحه میان دو طرف منتقل نمی‌شود؛ کلینیک برای برقراری تماس در زمان نوبت با شما هماهنگ می‌کند.</p>
 
         <div className="absolute bottom-4 left-4 grid h-36 w-28 place-items-center overflow-hidden rounded-2xl bg-ink text-center text-xs text-white/70 ring-1 ring-white/15 sm:h-44 sm:w-64" aria-label="تصویر شما">
           {showPreview ? <video ref={preview} autoPlay playsInline muted className="h-full w-full -scale-x-100 object-cover" /> : <span className="px-2 leading-6">{mediaError ? `دسترسی به ${video ? "دوربین یا میکروفون" : "میکروفون"} داده نشد` : !stream ? "در حال آماده‌سازی…" : video ? "دوربین خاموش است" : muted ? "میکروفون بسته است" : "میکروفون روشن است"}</span>}
@@ -232,5 +232,5 @@ function Room() {
 }
 
 function Frame({ children }: { children?: React.ReactNode }) {
-  return <main className="fade flex min-h-dvh flex-col bg-[#17132a] text-white">{children}</main>;
+  return <main className="fade flex min-h-dvh flex-col bg-brand-900 text-white">{children}</main>;
 }

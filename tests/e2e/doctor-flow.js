@@ -35,12 +35,11 @@ const P = '09125014873', C = '09351962084', D1 = '09126408137', D2 = '0938275194
     // a check that must hold: said either way, and the run fails when it does not
     const check = (what, ok) => { console.log(name, ok ? 'ok  ' : 'FAIL', what); if (!ok) failed.push(what); };
 
-    // login page offers the accounts
+    // the login page: nothing on it says this is a test version
     await page.goto(B + '/login/');
-    await page.click('summary');
-    await shot('00-login-accounts', 500);
-    await page.click('[data-account="patient-1"]');
-    say('account pick fills number:', await page.inputValue('#mobile'));
+    await page.waitForSelector('#mobile');
+    check('the login page lists no sample accounts and says nothing of a test version', await page.locator('[data-account]').count() === 0 && !(await page.textContent('body')).includes('آزمایشی'));
+    await shot('00-login', 500);
 
     // sign-up, step 1: name, year of birth and sex only
     await login(P);
@@ -125,6 +124,8 @@ const P = '09125014873', C = '09351962084', D1 = '09126408137', D2 = '0938275194
     await login(P);
     await page.waitForURL(/\/home/);
     await page.waitForSelector('[data-waiting]:has-text("یگانه رحمانی")');
+    // the chart arrives just after the cards above it
+    await page.waitForSelector('[data-chart-demo]');
     check('still locked until the call is recorded', await page.locator('nav:visible [data-locked]').count() === 3 && await page.locator('[data-chart-demo]').count() === 1);
     await shot('09-home-taken-not-called', 600);
     await logout();

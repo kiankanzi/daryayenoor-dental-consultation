@@ -27,7 +27,7 @@ export default function ChartPage() {
       <PageHeader title="نمودار دندان‌ها" text="مشکل شما، تشخیص پزشک و درمان‌ها، به همراه تاریخچهٔ آن‌ها." />
       <section className="card p-5 sm:p-8" style={{ "--i": 1 } as CSSProperties}>
         {!marks && <Loading />}
-        {marks && <ChartPanel marks={marks} person={user} withSample emptyText="هنوز اطلاعاتی ثبت نشده است؛ در انتظار ثبت اطلاعات جدید" />}
+        {marks && <ChartPanel marks={marks} person={user} emptyText="هنوز اطلاعاتی ثبت نشده است؛ در انتظار ثبت اطلاعات جدید" />}
       </section>
     </>
   );

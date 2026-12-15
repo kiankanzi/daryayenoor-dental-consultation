@@ -1,10 +1,7 @@
-"use client";
+import LoginPage from "./login/page";
 
-import { useArea } from "@/components/SessionProvider";
-import { Loading } from "@/components/Loading";
-
-// The root address only forwards people to the right step.
+// The root address is the sign-in page itself, so a visitor sees the form at once instead of a
+// loading screen and a second hop. Anyone already signed in is sent on to their own home from there.
 export default function Index() {
-  useArea();
-  return <Loading full />;
+  return <LoginPage />;
 }

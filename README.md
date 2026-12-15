@@ -1,7 +1,8 @@
 # Daryayenoor Dental Consultation
 
 Online dental consultation app for **Daryayenoor Dental Clinic** (https://daryayenoorclinic.com).
-Persian, right-to-left, beta.
+Persian, right-to-left. Being tried out on Vercel; the final version runs on the clinic's own host
+with a PHP and MySQL server ([`docs/HOSTING.md`](docs/HOSTING.md)).
 
 The product brief is in [`docs/BRIEF.md`](docs/BRIEF.md).
 
@@ -16,8 +17,10 @@ data and checks every action. It runs in two ways:
 - **Without a database**: the browser-only demo. Each browser keeps its own data and nothing is shared.
   This is what the app does until a database is connected.
 
-Login codes are shown on the screen (**test mode**) until an SMS key is set; then they go out by SMS
-through sms.ir. [Deploying](#deploying-vercel) lists the steps.
+Login codes are shown on the screen until an SMS key is set; then they go out by SMS through sms.ir.
+[Deploying](#deploying-vercel) lists the steps. Nothing in the app calls itself a test version: the
+code simply appears in a box under the form, and there is no list of sample accounts and no button to
+wipe the data.
 
 Names: the clinic's contact person for a patient is the **account manager** («اکانت منیجر»; the
 code and the page addresses still say `consultant`). A case has one **main doctor** («پزشک اصلی»);
@@ -25,7 +28,7 @@ any other doctor on it is a **consulting doctor** («پزشک مشاور»).
 
 **Patient**
 
-- Login with mobile number and a one-time code. In test mode the code is shown on screen instead of being sent by SMS.
+- Login with mobile number and a one-time code. Until SMS is set up, the code is shown on screen instead of being sent.
 - Sign-up in two short steps: name, last name, year of birth and sex; then the doctor the patient would
   prefer to talk to, or "مطمئن نیستم" (not sure).
 - Confirmation with a live 30-minute countdown above the notice that an account manager will call. The
@@ -187,17 +190,47 @@ moved or cancelled, the other side entering the call room, the outcome of a call
 and its answer, a plan sent, a payment recorded. Each notice opens the patient's file or the call room. These are in-app only;
 SMS reminders are still ahead.
 
-**Home screen.** The site has a web app manifest and icons, so a phone's browser offers "Add to home
-screen" and then opens it full-screen like an app.
+**Home screen.** The site has a web app manifest and icons made from the clinic's logo, so it can be
+added to a phone's home screen and then opens full-screen like an app. A few seconds after signing in on
+a phone, a sheet rises from the bottom of the screen and says how: on an iPhone or iPad, the three steps
+in Safari (Share, "Add to Home Screen", "Add"); on Android, an "نصب" button where the browser allows it,
+otherwise the steps from the browser's menu. "متوجه شدم" hides it for a week, "دیگر نشان نده" for good;
+it never shows on a computer or once the app is installed (`src/components/InstallPrompt.tsx`).
+
+**Look.** The colours come from the logo: deep plum (`#7A238C`, and a near-black plum for the menu)
+with its gold (`#E0C189`) for small accents, on a warm ivory background. The logo is drawn as SVG from
+the supplied image (`public/logo.svg`, and inline in the header). The typeface is Vazirmatn, trimmed to
+the letters and weights the app uses (`src/app/fonts/`). Motion is short and only where it explains
+something (a sheet rising, a step changing); pages do not fade in, and people who ask their device for
+less motion get fades instead of movement.
+
+**Speed and accessibility (December 2026).** Measured with Lighthouse 12 on a production build, as a
+mid-range phone on a slow 4G connection (Lighthouse's "mobile") and as a desktop; median of several runs:
+
+| Page | Mobile | Desktop | Accessibility | Best practices |
+|---|---|---|---|---|
+| Sign-in (`/` and `/login`) | 97–98 | 100 | 100 | 100 |
+| Account manager's queue | 93 | 100 | 100 | 100 |
+| Patient home | 86 | 100 | 100 | 100 |
+
+The pages behind sign-in score lower on the slow phone because their content waits for the account's
+data, which can only be asked for once the page's code has loaded; PageSpeed Insights cannot reach them,
+since it cannot sign in. What made the difference: the browser-only demo's code is no longer downloaded
+when there is a server, the font went from 111 KB to 49 KB, the sign-in screen's drawing is a file
+instead of code, the first two questions every page asks (what kind of deployment, who is signed in) go
+out from the top of the page while its code is still loading, and the patient home draws its tooth chart
+just after the cards above it. Every page, for every role, on a phone and on a desktop, also passes the
+axe-core checks for WCAG 2.2 A and AA with no findings.
 
 **Referral rule.** A referral is plain text and its answer is plain text. Nobody accepts anything: sending
 it makes the colleague a consulting doctor of the case, with full access to the patient's case and
 history at once. The colleague answers once; the patient and the account manager read both texts.
 
-**Accounts.** The data starts with sample people: one admin, two account managers, three doctors
-and two patients. Their mobile numbers, the doctors' fees and working hours are placeholders. In test
-mode the login page lists them under "حساب‌های آزمایشی"; choosing one fills in the number. The two
-patients are known by name only and complete their details on first login.
+**Accounts.** Until SMS is turned on, the data starts with sample people: one admin, two account
+managers, three doctors and two patients. Their mobile numbers, the doctors' fees and working hours are
+placeholders, listed in `src/lib/core.ts` (`seedUsers`); signing in with one of those numbers opens that
+person's panel. The two patients are known by name only and complete their details on first login.
+Turning SMS on starts the clinic empty, with the owner as its admin.
 
 **Trying the whole flow.** With the server, use two devices (or two browsers): sign up as a patient on
 one; on the other log in as an account manager, accept the patient, press "تماس گرفته شد", fill in the
@@ -206,7 +239,8 @@ colleague and submit a plan; log in as the colleague to answer the referral. The
 along. In the browser-only demo the same steps work in one browser, one person after another.
 
 `src/lib/core.ts` holds the clinic's rules, and is the same code in both ways of running: the server
-runs it for each request as the signed-in person, and the browser-only demo runs it in the page. It
+runs it for each request as the signed-in person, and the browser-only demo runs it in the page (it is
+only downloaded when the demo needs it). It
 holds the access rules: a patient reads only their
 own data; an account manager reaches only patients they accepted; a doctor only patients with a case they are on; recording the call, opening cases, booking
 and payments belong to the account manager (or an admin); the diagnosis and the plan to the case's main
@@ -393,9 +427,10 @@ npm start
 | `src/components/LocationPicker.tsx` | "Where in the mouth": area buttons and a small tooth map, used by the problem and diagnosis forms |
 | `src/components/Countdown.tsx` | The 30-minute countdown ring |
 | `src/lib/core.ts` | The clinic's rules, run by the server and by the browser-only demo alike: login, people, queue and recording the call, cases with their problems and diagnosis, appointments and the call room, working hours, referrals, treatment plans, the chart records derived from them, files, payments, price list, clinic details, activity list, messages, notices, access rules |
-| `src/lib/api.ts` | What the pages call: each action goes to the server when there is one, or runs in the browser in the demo |
+| `src/lib/shared.ts` | The few rules the pages use on their own (error type, limits, names, derived statuses), kept apart so pages do not download core.ts |
+| `src/lib/api.ts` | What the pages call: each action goes to the server when there is one, or runs in the browser in the demo (loading core.ts only then) |
 | `src/lib/actions.ts` | The list of functions that may be called from outside |
-| `src/lib/remote.ts` | How a page reaches the server: actions, the five-second check for changes, files in pieces |
+| `src/lib/remote.ts` | How a page reaches the server: actions, the five-second check for changes, files in pieces; the small script at the top of every page that sends its first two questions early |
 | `src/app/api/*` | The server's five addresses: `mode` (what kind of deployment this is), `rpc` (actions), `pulse` (has anything changed), `upload` and `file` |
 | `src/server/rpc.ts` | Runs an action as the signed-in person and saves its changes; the limits on login codes |
 | `src/server/session.ts`, `sms.ts` | The session cookie; sending login codes through sms.ir |
@@ -422,3 +457,6 @@ npm start
 | `src/components/Shell.tsx`, `SessionProvider.tsx` | Signed-in frame with the menu and the notice bell; session and role routing |
 | `tests/e2e/*` | End-to-end flows, their runner (`run.js`), starting the app (`app.js`) and reaching its data (`data.js`) |
 | `src/components/ui.tsx`, `Segmented.tsx` | Shared interface pieces |
+| `src/components/Brand.tsx`, `public/logo.svg`, `public/arch.svg` | The logo, clinic name, and the arch drawing on the sign-in screen (`scripts/make-arch-svg.js` redraws it from the chart's geometry) |
+| `src/components/InstallPrompt.tsx` | The add-to-home-screen sheet on phones |
+| `src/app/fonts/` | Vazirmatn, trimmed; how it was made is in its README |

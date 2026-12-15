@@ -32,7 +32,7 @@ in page addresses). A case has one **main doctor** («پزشک اصلی»); ever
 | Tooth chart | Adults and children (permanent, primary and mixed dentition), FDI numbering. Display only: it is drawn from the forms staff fill in, and has a timeline |
 | Treatment plan | Priced line items in toman, view only (no accept/decline step in beta) |
 | Cases | A patient can have several cases; **one general tooth chart** per patient shows the full history across all cases |
-| Design | White and purple palette, modern UI |
+| Design | Plum and gold from the logo on warm ivory, modern UI |
 
 ## 3. Roles
 
@@ -220,8 +220,10 @@ apps, languages other than Persian.
 - **SMS:** sms.ir sandbox key for the beta; a production key and approved template
   before real patients.
 
-- **Brand:** logo in `assets/brand/logo.png`. Palette taken from it: purple `#702080`
-  as the primary colour on white, with the logo's gold `#E0C080` as a sparing accent.
+- **Brand:** the supplied logo is `assets/brand/logo.png`; the app uses it redrawn as SVG
+  (`public/logo.svg`). Palette taken from it: plum `#7A238C` as the primary colour (a near-black
+  plum `#2A1230` for the menu) on warm ivory `#FBF8F3`, with the logo's gold `#E0C189` as a
+  sparing accent.
 - **Legal text:** no terms or privacy pages in the beta.
 
 ## 11. Build status
@@ -241,12 +243,14 @@ whole brief except calls between two devices, SMS reminders and patient self-ser
 | Referrals | Built: plain text and a plain-text reply; the colleague gets access at once. |
 | Calls | The call room, its opening window and the entry record are built. Sound and picture between two people, and the 7-day recording, need a media service and are still ahead. |
 | SMS | Login codes: built, waiting for the key. Reminders: not built; notices are in-app only. |
+| Look and install | Built: plum and gold redesign, the logo as SVG in the header and the app icons, no test labels anywhere, and a sheet on phones after sign-in that explains how to add the app to the home screen (iPhone steps, Android install button). |
+| Speed and accessibility | Sign-in scores 97–98 on Lighthouse mobile and 100 on desktop; every page passes the WCAG 2.2 AA automated checks. Details in the README. |
 | Data | One shared database (PostgreSQL, MySQL or MariaDB) once it is connected on the host: every person on their own device, changes seen within seconds, sessions, access checked on the server. Stored as one document for the beta; to be split into tables before real volume. |
 
 ## 12. Still needed later
 
-1. A larger or vector (SVG) version of the logo — the supplied file is 80×60 px and will
-   look soft at large sizes.
+1. The logo was redrawn as SVG from the 80×60 px image. If the clinic has the original vector
+   file, the drawing can be checked against it.
 2. The clinic's medical licence number, address and phone for the login screen.
 3. A PostgreSQL database connected to the Vercel project (Storage → Neon). For the final launch, an Iranian hosting account; what it needs is in [HOSTING.md](HOSTING.md).
 4. A production sms.ir key and approved OTP template before real patients use it, set on the host together with the owner's mobile number. Turning SMS on erases everything entered while testing and starts the clinic empty, with the owner as its admin (README, "Deploying").

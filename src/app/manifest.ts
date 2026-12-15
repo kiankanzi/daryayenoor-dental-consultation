@@ -15,12 +15,14 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: `${BASE}/`,
     scope: `${BASE}/`,
     display: "standalone",
-    background_color: "#fbfafd",
-    theme_color: "#6b4fbb",
+    background_color: "#FBF8F3",
+    theme_color: "#FBF8F3",
     icons: [
+      { src: `${BASE}/logo.svg`, sizes: "any", type: "image/svg+xml", purpose: "any" },
       { src: `${BASE}/icon-192.png`, sizes: "192x192", type: "image/png", purpose: "any" },
       { src: `${BASE}/icon-512.png`, sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: `${BASE}/icon-512.png`, sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: `${BASE}/icon-maskable-192.png`, sizes: "192x192", type: "image/png", purpose: "maskable" },
+      { src: `${BASE}/icon-maskable-512.png`, sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
 }

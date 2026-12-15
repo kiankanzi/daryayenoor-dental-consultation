@@ -9,7 +9,7 @@ import { formatJalali, toFa } from "@/lib/format";
 
 const INK = "#3F3A56";
 const SOFT = "#B4B0C6";
-const PLUM = "#6B4FBB";
+const PLUM = "#7A238C";
 
 /* ---------- what the records of one tooth mean for how it is drawn ---------- */
 

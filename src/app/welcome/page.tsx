@@ -20,7 +20,7 @@ export default function WelcomePage() {
   }, [user?.preferredDoctorId]);
   if (!ready || !user) return <Loading full />;
   return (
-    <div className="grid min-h-screen place-items-center px-5 py-10">
+    <main className="grid min-h-screen place-items-center px-5 py-10">
       <div className="card page-in w-full max-w-lg p-7 text-center sm:p-10">
         <h1 className="text-2xl font-extrabold leading-10">{user.firstName} عزیز، ثبت‌نام شما کامل شد</h1>
         <div className="mt-6 flex justify-center">
@@ -47,6 +47,6 @@ export default function WelcomePage() {
           رفتن به صفحهٔ من
         </Link>
       </div>
-    </div>
+    </main>
   );
 }

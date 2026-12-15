@@ -3,6 +3,10 @@ import { SURFACES, areaTeeth, isArea, toothByFdi, whereText, type Surface } from
 import type { CallType, FileKind, Severity } from "./case-meta";
 import { BOOKING_DAYS_AHEAD, CALL_OPENS_MINUTES_BEFORE, FILE_KINDS, FILE_TYPES, LATE_WINDOW_MINUTES, MAX_FILE_BYTES, MAX_FILE_NOTE, MAX_FILE_TITLE, MAX_NAME_LENGTH, PATIENT_FILES_BYTES, SLOT_MINUTES } from "./case-meta";
 import * as browserFiles from "./files";
+import { ApiError, CONSULTANT_PROMISE_MINUTES, MAX_MESSAGE_LENGTH, OTP_LENGTH, OTP_RESEND_SECONDS, OTP_TTL_SECONDS, appointmentPhase, displayName, upcoming } from "./shared";
+
+// the small helpers the pages use without the rest of this file
+export * from "./shared";
 import { ageFromBirthYear, clinicTime, clinicWeekday, currentJalaliYear, formatDateTime, formatTime, formatToman, isoDay, normalizeMobile, toEn, toFa } from "./format";
 import { ARCHES, CUSTOM_TREATMENT, TREATMENTS, TREATMENT_BY_ID, archOrder, type TreatmentOption, type Where } from "./treatments";
 
@@ -380,12 +384,6 @@ export interface ClinicInfo {
   hours: string;
 }
 
-export class ApiError extends Error {}
-
-export const OTP_LENGTH = 5;
-export const OTP_TTL_SECONDS = 120;
-export const OTP_RESEND_SECONDS = 60;
-export const CONSULTANT_PROMISE_MINUTES = 30;
 const MAX_ATTEMPTS = 5;
 
 export interface Db {
@@ -514,12 +512,6 @@ function write(db: Db) {
 // the demo waits a moment so its screens behave as they will with a real network in between
 const delay = (ms = 300) => (backing.server ? Promise.resolve() : new Promise((r) => setTimeout(r, ms)));
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
-
-export function displayName(u: Pick<User, "firstName" | "lastName" | "role"> | undefined | null): string {
-  if (!u) return "";
-  const name = `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim();
-  return u.role === "doctor" ? `دکتر ${name}` : name;
-}
 
 function me(db: Db): User {
   const user = db.users.find((u) => u.id === db.sessionUserId);
@@ -1514,14 +1506,6 @@ export async function setMyHours(hours: DayHours[]): Promise<User> {
 /* Referrals to a colleague                                            */
 /* ------------------------------------------------------------------ */
 
-export type ReferralStatus = "waiting" | "answered";
-
-export function referralStatus(r: Referral): ReferralStatus {
-  return r.repliedAt ? "answered" : "waiting";
-}
-
-export const REFERRAL_STATUS_LABEL: Record<ReferralStatus, string> = { waiting: "در انتظار پاسخ", answered: "پاسخ داده شد" };
-
 export async function listReferrals(patientId: string): Promise<Referral[]> {
   const db = read();
   requireAccess(db, patientId);
@@ -2027,8 +2011,6 @@ export async function setClinicInfo(input: ClinicInfo): Promise<ClinicInfo> {
 /* Messages                                                            */
 /* ------------------------------------------------------------------ */
 
-export const MAX_MESSAGE_LENGTH = 2000;
-
 const threadKey = (patientId: string, peer: string) => `${patientId}:${peer}`;
 const inThread = (patientId: string, peer: string) => (m: Message) => m.patientId === patientId && m.peer === peer;
 
@@ -2223,61 +2205,4 @@ export async function listTimeline(patientId: string): Promise<Activity[]> {
   return db.log.filter((a) => a.patientId === patientId && (!a.kind || a.kind !== hidden)).reverse();
 }
 
-/* ------------------------------------------------------------------ */
-/* Derived status                                                      */
-/* ------------------------------------------------------------------ */
-
-export type CaseStatus = "preparing" | "awaiting_booking" | "booked" | "awaiting_diagnosis" | "awaiting_plan" | "plan_ready" | "concluded" | "closed";
-
-export const CASE_STATUS_LABEL: Record<CaseStatus, string> = {
-  preparing: "در حال تکمیل مشاوره",
-  awaiting_booking: "در انتظار رزرو نوبت",
-  booked: "نوبت رزرو شده",
-  awaiting_diagnosis: "در انتظار تشخیص پزشک",
-  awaiting_plan: "در انتظار طرح درمان",
-  plan_ready: "طرح درمان آماده است",
-  concluded: "پایان با تشخیص، بدون نیاز به درمان",
-  closed: "بسته‌شده",
-};
-
-/**
- * Where an appointment stands right now.
- * upcoming: booked, the call room is not open yet. open: the room can be entered (from a few minutes
- * before the start until the lateness allowance ends, and until the end of the slot once both are in).
- * held: both sides entered and the slot is over; the doctor's summary is awaited.
- * missed: the allowance passed and at least one side never entered.
- */
-export type AppointmentPhase = "upcoming" | "open" | "held" | "missed" | "completed" | "cancelled";
-
-export function appointmentPhase(a: Appointment, now = Date.now()): AppointmentPhase {
-  if (a.status !== "booked") return a.status;
-  const start = new Date(a.start).getTime();
-  if (now < start - CALL_OPENS_MINUTES_BEFORE * 60_000) return "upcoming";
-  if (now <= start + LATE_WINDOW_MINUTES * 60_000) return "open";
-  if (!a.joined?.patient || !a.joined?.doctor) return "missed";
-  return now <= start + SLOT_MS ? "open" : "held";
-}
-
-export const PHASE_LABEL: Record<AppointmentPhase, string> = {
-  upcoming: "رزرو شده",
-  open: "اتاق تماس باز است",
-  held: "برگزار شد، در انتظار ثبت نتیجه",
-  missed: "برگزار نشد",
-  completed: "انجام شد",
-  cancelled: "لغو شد",
-};
-
-/** Appointments still ahead or under way. */
-export function upcoming(appointments: Appointment[]): Appointment[] {
-  const now = Date.now();
-  return appointments.filter((a) => ["upcoming", "open"].includes(appointmentPhase(a, now)));
-}
-
-export function caseStatus(c: Case, appointments: Appointment[], plans: TreatmentPlan[] = []): CaseStatus {
-  if (c.closedAt) return c.diagnosis?.noPlan ? "concluded" : "closed";
-  if (c.doctorIds.length === 0) return "preparing";
-  if (upcoming(appointments).some((a) => a.caseId === c.id)) return "booked";
-  if (plans.some((p) => p.caseId === c.id && p.submittedAt)) return "plan_ready";
-  if (c.diagnosis) return "awaiting_plan";
-  return appointments.some((a) => a.caseId === c.id && a.status === "completed") ? "awaiting_diagnosis" : "awaiting_booking";
-}
+// Derived status (caseStatus, appointmentPhase, upcoming) is in shared.ts.

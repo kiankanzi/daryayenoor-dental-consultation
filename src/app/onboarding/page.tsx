@@ -80,12 +80,13 @@ export default function OnboardingPage() {
     ) : null;
 
   return (
-    <div className="min-h-screen px-5 py-8 sm:py-14">
+    <main className="min-h-screen px-5 py-8 sm:py-14">
       <div className="page-in mx-auto max-w-xl">
         <div className="flex items-center gap-3">
           <Logo size={44} />
           <p className="font-bold">{CLINIC_NAME}</p>
-          <p className="mr-auto text-sm text-muted" aria-label={`گام ${toFa(step)} از ۲`}>
+          <p className="mr-auto text-sm text-muted">
+            <span className="sr-only">گام </span>
             {toFa(step)} از ۲
           </p>
         </div>
@@ -181,6 +182,6 @@ export default function OnboardingPage() {
           </section>
         )}
       </div>
-    </div>
+    </main>
   );
 }

@@ -80,6 +80,7 @@ function Inner() {
     <>
       <PageHeader title="تاریخچه" text="مشاوره‌ها، نوبت‌ها، طرح‌های درمان و پرداخت‌های شما." />
       <section className="card p-4 sm:p-6" style={{ "--i": 1 } as CSSProperties}>
+        <h2 className="sr-only">{TABS.find(([k]) => k === tab)?.[1]}</h2>
         <Segmented label="بخش‌های تاریخچه" options={TABS} value={tab} onChange={setTab} className="sm:inline-grid sm:min-w-[34rem]" />
         {count === 0 ? (
           <EmptyState key={tab} {...EMPTY[tab]} />

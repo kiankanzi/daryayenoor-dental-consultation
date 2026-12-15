@@ -15,7 +15,7 @@ export function PageHeader({ title, text, children }: { title: string; text?: st
   return (
     <header className="flex flex-wrap items-end gap-x-6 gap-y-4">
       <div>
-        <h1 className="text-2xl font-extrabold sm:text-[1.75rem]">{title}</h1>
+        <h1 className="text-2xl font-extrabold leading-snug sm:text-[1.85rem]">{title}</h1>
         {text && <p className="mt-1 text-muted">{text}</p>}
       </div>
       {children && <div className="mr-auto flex flex-wrap items-center gap-3">{children}</div>}
@@ -28,7 +28,7 @@ export function PageHeader({ title, text, children }: { title: string; text?: st
 export function EmptyState({ icon: IconC, title, text, compact }: { icon: Icon; title: string; text: string; compact?: boolean }) {
   return (
     <div className={`fade flex flex-col items-center px-4 text-center ${compact ? "py-6" : "py-12 sm:py-16"}`}>
-      <span className={`grid place-items-center rounded-full bg-brand-50 text-brand-500 ${compact ? "h-12 w-12 ring-4 ring-brand-50/50" : "h-16 w-16 ring-8 ring-brand-50/50"}`}>
+      <span className={`grid place-items-center rounded-2xl border border-gold-200 bg-gold-50 text-gold-700 ${compact ? "h-12 w-12" : "h-16 w-16"}`}>
         <IconC size={compact ? 20 : 26} />
       </span>
       <p className={`font-bold ${compact ? "mt-3 text-base" : "mt-5 text-lg"}`}>{title}</p>

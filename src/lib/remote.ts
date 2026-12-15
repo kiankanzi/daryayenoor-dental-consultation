@@ -1,6 +1,6 @@
 import { CHUNK_BYTES } from "./case-meta";
 import { track } from "./activity";
-import { ApiError } from "./core";
+import { ApiError } from "./shared";
 
 // How a page reaches the clinic's server.
 //
@@ -30,17 +30,37 @@ export interface Mode {
 
 let modePromise: Promise<Mode> | null = null;
 
+/** A reply as it arrived: whether the server said OK, and its body if it was JSON. */
+interface Reply {
+  ok: boolean;
+  body: unknown;
+}
+const readReply = (res: Response): Promise<Reply> => res.json().then((body: unknown) => ({ ok: res.ok, body }), () => ({ ok: res.ok, body: null }));
+
+/**
+ * The two questions every page asks first (what kind of deployment this is, and who is signed in)
+ * are sent by a small script at the top of the page (EARLY_SCRIPT, in the root layout), while the
+ * rest of the page is still loading. Each answer is used once, by the first one to ask.
+ */
+function early(key: "mode" | "me"): Promise<Reply> | undefined {
+  if (typeof window === "undefined") return undefined;
+  const sent = (window as { __clinicEarly?: Partial<Record<"mode" | "me", Promise<Reply>>> }).__clinicEarly;
+  const reply = sent?.[key];
+  if (sent) delete sent[key];
+  return reply;
+}
+
 /**
  * Whether this deployment has a server behind it. Only a clear answer counts: if the question
  * cannot be asked, the call fails instead of quietly keeping someone's data in their own browser.
  */
 export function getMode(): Promise<Mode> {
   if (typeof window === "undefined") return Promise.resolve({ server: false, codeOnScreen: true, smsIncomplete: false });
-  modePromise ??= fetch(`${BASE}/api/mode/`, { cache: "no-store" })
-    .then(async (res) => {
-      const body = res.ok ? ((await res.json().catch(() => null)) as Partial<Mode> | null) : null;
-      if (!body || typeof body.server !== "boolean") throw new ApiError(OFFLINE);
-      return { server: body.server, codeOnScreen: body.codeOnScreen !== false, smsIncomplete: body.smsIncomplete === true };
+  modePromise ??= (early("mode") ?? fetch(`${BASE}/api/mode/`, { cache: "no-store" }).then(readReply))
+    .then(({ ok, body }) => {
+      const mode = ok ? (body as Partial<Mode> | null) : null;
+      if (!mode || typeof mode.server !== "boolean") throw new ApiError(OFFLINE);
+      return { server: mode.server, codeOnScreen: mode.codeOnScreen !== false, smsIncomplete: mode.smsIncomplete === true };
     })
     .catch((e) => {
       modePromise = null;
@@ -53,6 +73,12 @@ export function getMode(): Promise<Mode> {
 
 /** Fired in this window when the clinic's data, or who is signed in, has changed on the server. */
 export const DATA_CHANGED = "clinic-data-changed";
+
+/**
+ * The script at the top of every page that sends the first two questions straight away, before the
+ * page's code has arrived. Its answers are taken by getMode and the first getCurrentUser call.
+ */
+export const EARLY_SCRIPT = `(function(){try{var b=${JSON.stringify(BASE)},r=function(x){return x.json().then(function(d){return{ok:x.ok,body:d}},function(){return{ok:x.ok,body:null}})},e=window.__clinicEarly={mode:fetch(b+"/api/mode/",{cache:"no-store"}).then(r),me:fetch(b+"/api/rpc/",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:'{"fn":"getCurrentUser","args":[]}'}).then(r)};e.mode.catch(function(){});e.me.catch(function(){})}catch(_){}})();`;
 const MINUTE = 60_000;
 
 let lastUse = Date.now();
@@ -165,17 +191,21 @@ export function stayAwake(): () => void {
 const isQuestion = (fn: string) => /^(get|list|count)/.test(fn);
 
 async function postOne(fn: string, args: unknown[]): Promise<unknown> {
-  let res: Response;
+  let reply: Reply;
   try {
-    res = await fetch(`${BASE}/api/rpc/`, { method: "POST", headers: { "content-type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ fn, args }) });
+    reply = await fetch(`${BASE}/api/rpc/`, { method: "POST", headers: { "content-type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ fn, args }) }).then(readReply);
   } catch {
     throw new ApiError(OFFLINE);
   }
-  const body = (await res.json().catch(() => null)) as { result?: unknown; error?: string; v?: number } | null;
-  if (!body) throw new ApiError(OFFLINE);
-  learn(body.v);
-  if (!res.ok || body.error) throw new ApiError(body.error ?? OFFLINE);
-  return body.result;
+  return answerOf(reply);
+}
+
+function answerOf({ ok, body }: Reply): unknown {
+  const b = body as { result?: unknown; error?: string; v?: number } | null;
+  if (!b) throw new ApiError(OFFLINE);
+  learn(b.v);
+  if (!ok || b.error) throw new ApiError(b.error ?? OFFLINE);
+  return b.result;
 }
 
 /* ---- several questions at once travel as one request ---- */
@@ -240,8 +270,10 @@ export async function call<R>(fn: string, args: unknown[]): Promise<R> {
   const known = answers.get(key);
   if (known && known.version === version && Date.now() - known.at < answerMaxAge()) return structuredClone(await known.value) as R;
   // a first answer is waited for, and the loading bar shows it; a refresh of an answer already on
-  // the screen happens quietly
-  const asked = { version, at: Date.now(), value: known ? post(fn, args) : track(post(fn, args)) };
+  // the screen happens quietly. Who is signed in may already have been asked by the page's first script.
+  const sent = fn === "getCurrentUser" && args.length === 0 ? early("me") : undefined;
+  const ask = () => (sent ? sent.then(answerOf, () => Promise.reject(new ApiError(OFFLINE))) : post(fn, args));
+  const asked = { version, at: Date.now(), value: known ? ask() : track(ask()) };
   answers.set(key, asked);
   try {
     const value = await asked.value;

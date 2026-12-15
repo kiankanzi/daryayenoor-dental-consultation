@@ -1,33 +1,38 @@
-import type { CSSProperties } from "react";
-import { layoutOcclusal, occlusalFissures, occlusalOutline } from "@/lib/chart-geometry";
-
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
 export const CLINIC_NAME = "کلینیک دندانپزشکی دریای نور";
 export const CLINIC_SHORT = "دریای نور";
 export const CLINIC_SITE = "daryayenoorclinic.com";
 
-export function Logo({ size = 44, className = "" }: { size?: number; className?: string }) {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={`${BASE}/logo.png`} alt="نشان کلینیک دریای نور" width={size} height={Math.round(size * 0.75)} className={className} />;
-}
-
-export function BetaTag() {
-  return <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-xs font-semibold text-brand-700">آزمایشی</span>;
-}
-
-/** The dental arches as a line drawing that draws itself in, tooth by tooth. */
-export function ArchDrawing({ className = "" }: { className?: string }) {
-  const layout = layoutOcclusal("permanent");
-  // draw from the front teeth outwards on both arches
-  const order = [...layout.items].sort((a, b) => a.tooth.pos - b.tooth.pos);
+/**
+ * The clinic's mark, drawn inline so it needs no download: five plum facets of a gem between two
+ * gold wings. `tone="light"` draws it for a dark background.
+ */
+export function Logo({ size = 44, className = "", tone = "colour", title = "نشان کلینیک دریای نور" }: { size?: number; className?: string; tone?: "colour" | "light"; title?: string | null }) {
+  const plum = tone === "light" ? "#FBF8F3" : "#7A238C";
   return (
-    <svg viewBox={`0 0 ${layout.width} ${layout.height}`} className={className} aria-hidden="true" fill="none">
-      {order.map((it, i) => (
-        <g key={it.tooth.fdi} transform={`matrix(${it.ux} ${it.uy} ${it.vx} ${it.vy} ${it.cx} ${it.cy})`} style={{ "--i": i } as CSSProperties}>
-          <path d={occlusalOutline(it.tooth, it.w, it.d)} stroke="currentColor" strokeWidth={1.1} pathLength={1} className="draw" />
-          <path d={occlusalFissures(it.tooth, it.w, it.d)} stroke="currentColor" strokeWidth={0.7} opacity={0.55} strokeLinecap="round" pathLength={1} className="draw" />
-        </g>
-      ))}
+    <svg viewBox="0 12 80 40" width={size} height={size / 2} className={className} role={title ? "img" : undefined} aria-label={title ?? undefined} aria-hidden={title ? undefined : true}>
+      <g fill={plum}>
+        <path d="M16 13h19l-9.5 12.2z" />
+        <path d="M45 13h19l-9.5 12.2z" />
+        <path d="M40 12.6 50.6 25H29.4z" />
+        <path d="M27 29h11l-4.9 18.6z" />
+        <path d="M53 29H42l4.9 18.6z" />
+      </g>
+      <g fill="#E0C189">
+        <path d="M0 22.5C3.6 20.2 7.1 17.3 10.5 14.7c5 3.9 8.5 7.3 11 11.3 4 6.5 6.9 14 7.4 24.2C26.5 42.5 21.5 35.5 14 30 9.5 26.6 4.5 23.8 0 22.5z" />
+        <path d="M80 22.5C76.4 20.2 72.9 17.3 69.5 14.7c-5 3.9-8.5 7.3-11 11.3-4 6.5-6.9 14-7.4 24.2C53.5 42.5 58.5 35.5 66 30c4.5-3.4 9.5-6.2 14-7.5z" />
+      </g>
     </svg>
   );
+}
+
+/**
+ * The dental arches as a gold line drawing that draws itself in, tooth by tooth. It is a file
+ * (public/arch.svg, made from the chart's own geometry by scripts/make-arch-svg.js) so that the
+ * sign-in page does not carry the chart's code; it only loads where it is shown.
+ */
+export function ArchDrawing({ className = "" }: { className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={`${BASE}/arch.svg`} alt="" aria-hidden="true" loading="lazy" decoding="async" className={className} />;
 }

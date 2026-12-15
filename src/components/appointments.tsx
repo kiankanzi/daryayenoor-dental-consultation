@@ -126,7 +126,7 @@ export function AppointmentList({ appointments, doctors, patients, cases, patien
                   </Link>
                 )}
                 {inCall && phase === "upcoming" && (
-                  <Link href={`/call?id=${a.id}&demo=1`} className="rounded-lg px-3 py-1.5 text-sm font-semibold text-brand-600 hover:bg-brand-50" title="در نسخهٔ آزمایشی می‌توانید اتاق تماس را پیش از زمان نوبت ببینید">
+                  <Link href={`/call?id=${a.id}&demo=1`} className="rounded-lg px-3 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-50" title="پیش از زمان نوبت، دوربین و میکروفون خود را امتحان کنید">
                     دیدن اتاق تماس
                   </Link>
                 )}

@@ -96,7 +96,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 }
 
 const SESSION_SET = "session-set";
-const STORAGE_BLOCKED = "این نسخهٔ نمایشی اطلاعات را در حافظهٔ همین مرورگر نگه می‌دارد و مرورگر اجازهٔ دسترسی به آن را نداد. حالت مرور خصوصی را ببندید یا ذخیره‌سازی سایت را در تنظیمات مرورگر مجاز کنید و صفحه را دوباره باز کنید.";
+const STORAGE_BLOCKED = "مرورگر شما اجازهٔ نگه‌داشتن اطلاعات را نمی‌دهد. حالت خصوصی (Private) را خاموش کنید یا مرورگر دیگری را امتحان کنید.";
 
 export function useSession() {
   return useContext(Ctx);

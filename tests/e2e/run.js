@@ -15,7 +15,7 @@ const { spawn } = require("child_process");
 const { root, startApp } = require("./app");
 
 // server-flow needs a server: two people at once, files, sessions, what the server refuses, codes by SMS
-const FLOWS = ["doctor-flow", "admin-flow", "messages-flow", "appointments-flow", "server-flow"];
+const FLOWS = ["doctor-flow", "admin-flow", "messages-flow", "appointments-flow", "install-flow", "server-flow"];
 
 const args = process.argv.slice(2);
 const modeArg = (args.find((a) => a.startsWith("--mode=")) || "").slice(7);
