@@ -80,7 +80,7 @@ export default function SettingsPage() {
       {/* the SMS settings are half done on the server: say what is missing */}
       {mode?.smsIncomplete && (
         <p role="alert" className="card p-5 text-sm leading-7 text-danger sm:p-6" data-sms-incomplete>
-          تنظیمات پیامک روی سرور ناقص است، برای همین ورود پیامکی هنوز فعال نشده است. هر سه مقدار SMSIR_API_KEY، SMSIR_TEMPLATE_ID و ADMIN_MOBILE (شمارهٔ موبایل مدیر) باید تنظیم شود.
+          تنظیمات پیامک روی سرور ناقص است، برای همین ورود پیامکی هنوز فعال نشده است. هر سه مقدار SMSIR_API_KEY، SMSIR_TEMPLATE_ID و ADMIN_MOBILE (شمارهٔ موبایل مدیران) باید تنظیم شود.
         </p>
       )}
     </>

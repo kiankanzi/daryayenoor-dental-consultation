@@ -5,22 +5,33 @@ import { normalizeMobile } from "@/lib/format";
 // Set in the hosting provider's environment variables, never in the repository:
 //   SMSIR_API_KEY       the key from the sms.ir panel
 //   SMSIR_TEMPLATE_ID   the number of the approved "verify" template
-//   ADMIN_MOBILE        the clinic owner's own mobile number: always an admin
+//   ADMIN_MOBILE        the mobile numbers of the clinic's admins, separated by commas: each one is
+//                       always an admin, from the first time it asks for a code (also before SMS)
 //   SMSIR_CODE_PARAM    the name of the template's code parameter (default: CODE)
 //   SMSIR_URL           only for tests: another address to send to instead of sms.ir
 //
 // Until the first three are all set, the clinic runs in test mode: the code is shown on the login
-// screen instead. Setting them starts the clinic's real data (see `startLive` in core.ts).
+// screen instead. Setting them starts the clinic's real data (see `startLive` in core.ts), with the
+// ADMIN_MOBILE numbers as its admins.
 
 const endpoint = () => process.env.SMSIR_URL || "https://api.sms.ir/v1/send/verify";
 
-/** The owner's number as the clinic's rules read it, or "" when it is missing or not a mobile number. */
-export const ownerMobile = () => normalizeMobile(process.env.ADMIN_MOBILE ?? "") ?? "";
+/**
+ * The admins' numbers (ADMIN_MOBILE) as the clinic's rules read them, however they were typed. They
+ * may be separated by commas, spaces or semicolons; anything that is not a mobile number is left out.
+ */
+export const ownerMobiles = (): string[] => [...new Set((process.env.ADMIN_MOBILE ?? "").split(/[\s,،;]+/).map((m) => normalizeMobile(m) ?? "").filter(Boolean))];
 
-export const smsConfigured = () => Boolean(process.env.SMSIR_API_KEY && Number(process.env.SMSIR_TEMPLATE_ID) > 0 && ownerMobile());
+/** Whether a number (already read by the clinic's rules) is one of ADMIN_MOBILE's. */
+export const isOwner = (mobile: string) => ownerMobiles().includes(mobile);
 
-/** Some of the three settings are there and some are not: the clinic is still in test mode, probably not on purpose. */
-export const smsIncomplete = () => !smsConfigured() && Boolean(process.env.SMSIR_API_KEY || process.env.SMSIR_TEMPLATE_ID || process.env.ADMIN_MOBILE);
+export const smsConfigured = () => Boolean(process.env.SMSIR_API_KEY && Number(process.env.SMSIR_TEMPLATE_ID) > 0 && ownerMobiles().length > 0);
+
+/**
+ * Some of the SMS settings are there and some are not: the clinic is still in test mode, probably not
+ * on purpose. ADMIN_MOBILE on its own is not this: it is used before SMS too.
+ */
+export const smsIncomplete = () => !smsConfigured() && Boolean(process.env.SMSIR_API_KEY || process.env.SMSIR_TEMPLATE_ID);
 
 /** Send a login code. Resolves to false when sms.ir did not accept it; the reason goes to the server log. */
 export async function sendLoginCode(mobile: string, code: string): Promise<boolean> {

@@ -142,7 +142,7 @@ be slow).
 | Variable | |
 |---|---|
 | `DATABASE_URL` | The database's address. PostgreSQL: `postgres://user:password@host:5432/name`; if the provider's database uses its own certificate, put its CA file on the server and add `?sslmode=verify-full&sslrootcert=/path/to/ca.crt`, or connect over the private network. MySQL or MariaDB: `mysql://user:password@localhost:3306/name` (on cPanel the user and database names start with the account name, such as `account_clinic`; if only a socket is open, add `?socketPath=/var/lib/mysql/mysql.sock`). A MySQL or MariaDB database on another machine must be reached over an encrypted connection; I will set that up with the provider's details. A password with symbols such as `@`, `:` or `/` must be written URL-encoded (`@` becomes `%40`). |
-| `SMSIR_API_KEY`, `SMSIR_TEMPLATE_ID`, `ADMIN_MOBILE` | SMS login; see the README, "Deploying". Setting all three erases test data and starts the clinic clean. |
+| `SMSIR_API_KEY`, `SMSIR_TEMPLATE_ID`, `ADMIN_MOBILE` | SMS login; see the README, "Deploying". Setting all three erases test data and starts the clinic clean. `ADMIN_MOBILE` holds the admins' mobile numbers, separated by commas; each is always an admin. |
 | `SMSIR_CODE_PARAM` | Only if the sms.ir template's parameter is not `CODE`. |
 | `NEXT_PUBLIC_BASE_PATH` | Only if the app is served under a sub-path (`/consult`) instead of a subdomain. Must be set before the build. |
 

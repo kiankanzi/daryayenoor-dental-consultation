@@ -4,7 +4,7 @@ import { ACTIONS, type ActionName } from "@/lib/actions";
 import * as core from "@/lib/core";
 import { normalizeMobile } from "@/lib/format";
 import { clientIp, endSession, sessionUserId, startSession } from "./session";
-import { ownerMobile, sendLoginCode, smsConfigured, smsIncomplete } from "./sms";
+import { isOwner, ownerMobiles, sendLoginCode, smsConfigured, smsIncomplete } from "./sms";
 import { getStore, type Store } from "./store";
 
 // Runs one of the clinic's functions (core.ts) for a request.
@@ -180,7 +180,7 @@ async function state(store: Store): Promise<State> {
   const doc = await readDoc(store);
   if (!smsConfigured()) return doc.live ? "closed" : "test";
   // the first request after SMS is set up: test data is dropped and the owner becomes the admin
-  if (!doc.live) await run(null, "startLive", [ownerMobile()]);
+  if (!doc.live) await run(null, "startLive", [ownerMobiles()]);
   return "live";
 }
 
@@ -252,17 +252,18 @@ export async function handle(name: unknown, rawArgs: unknown): Promise<Reply> {
       // Once codes go out by SMS, each one costs money and lands on someone's phone: few per
       // number, and a ceiling per sender. (Many phones share one address on a mobile network, so
       // the ceiling per sender is generous.) A code itself allows five guesses.
+      // the number as the clinic's rules will read it, however it was typed
+      const mobile = fn === "requestOtp" && typeof args[0] === "string" ? normalizeMobile(args[0]) : null;
       if (mode === "live" && fn === "requestOtp") {
         await limit(store, `code:ip:${await clientIp()}`, 60);
-        // the number as the clinic's rules will read it, however it was typed
-        const mobile = typeof args[0] === "string" ? normalizeMobile(args[0]) : null;
         if (mobile) {
           await limit(store, `code:to:${mobile}`, 6);
           await limit(store, `code:day:${mobile}`, 15, 24 * HOUR);
-          // the owner's own number always gets in, as an admin
-          if (mobile === ownerMobile()) await run(null, "ensureOwner", [mobile]);
         }
       }
+      // the admins' numbers (ADMIN_MOBILE) always get in, as admins: with codes by SMS, and also
+      // while codes are shown on the screen
+      if (mobile && isOwner(mobile)) await run(null, "ensureOwner", [mobile]);
       if (mode === "live" && fn === "verifyOtp") await limit(store, `try:ip:${await clientIp()}`, 200);
     }
     // the sample accounts and wiping the data exist only while codes are shown on the screen

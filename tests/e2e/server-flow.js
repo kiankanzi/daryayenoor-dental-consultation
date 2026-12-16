@@ -333,8 +333,8 @@ const piece = (base, cookie, id, part) => fetch(`${base}/api/file/?${new URLSear
   await new Promise((r) => sms.listen(0, r));
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'daryayenoor-sms-'));
   const folder = path.join(work, 'data');
-  const OWNER = '09121112233', NEW = '09120000001', NEW2 = '09120000002', DOCTOR = '09120000003', MANAGER = '09120000004', BUSY = '09120000009', PLANTED = '09120000666';
-  const smsSettings = { SMSIR_API_KEY: 'test-key', SMSIR_TEMPLATE_ID: '123456', SMSIR_URL: `http://localhost:${sms.address().port}/v1/send/verify`, ADMIN_MOBILE: OWNER };
+  const OWNER = '09121112233', OWNER2 = '09121112244', NEW = '09120000001', NEW2 = '09120000002', DOCTOR = '09120000003', MANAGER = '09120000004', BUSY = '09120000009', PLANTED = '09120000666';
+  const smsSettings = { SMSIR_API_KEY: 'test-key', SMSIR_TEMPLATE_ID: '123456', SMSIR_URL: `http://localhost:${sms.address().port}/v1/send/verify`, ADMIN_MOBILE: `${OWNER}, ۰۹۱۲۱۱۱۲۲۴۴` };
   const lastCode = (mobile) => inbox.filter((m) => m.mobile === mobile).pop().parameters[0].value;
   const modeOf = async (base) => (await fetch(`${base}/api/mode/`)).json();
   const apps = [];
@@ -347,6 +347,16 @@ const piece = (base, cookie, id, part) => fetch(`${base}/api/file/?${new URLSear
     ok('in test mode anyone can be the admin', (await data.rpc(early.base, 'getCurrentUser', [], earlyAdmin)).result.role === 'admin');
     ok('…and add an admin of their own', !refused(await data.rpc(early.base, 'createUser', ['admin', { firstName: 'ناشناس', lastName: 'ناشناس', mobile: PLANTED }], earlyAdmin)));
     await early.stop();
+
+    // the admins' numbers alone, before SMS: they sign in as admins and nothing else changes
+    const named = await start({ ADMIN_MOBILE: `${OWNER},${OWNER2}` });
+    const namedMode = await modeOf(named.base);
+    ok('the admins\' numbers on their own keep codes on the screen and are not a half-done SMS setup', namedMode.codeOnScreen === true && namedMode.smsIncomplete === false);
+    const second = await data.signIn(named.base, OWNER2);
+    ok('each number in the list signs in as an admin while codes are on the screen', (await data.rpc(named.base, 'getCurrentUser', [], second)).result.role === 'admin');
+    const patientFirst = await data.signIn(named.base, '09120000777');
+    ok('a number not in the list signs up as a patient', (await data.rpc(named.base, 'getCurrentUser', [], patientFirst)).result.role === 'patient');
+    await named.stop();
 
     // the SMS settings half filled in: nothing changes, and the app says so
     const half = await start({ SMSIR_API_KEY: 'test-key', SMSIR_TEMPLATE_ID: '123456' });
@@ -395,7 +405,11 @@ const piece = (base, cookie, id, part) => fetch(`${base}/api/file/?${new URLSear
     const me = await data.rpc(S, 'verifyOtp', [OWNER, lastCode(OWNER)], owner);
     ok('the owner\'s number signs in as the admin', Boolean(me.result) && me.result.role === 'admin');
     const people = (await data.rpc(S, 'listUsers', [], owner)).result;
-    ok('nothing from test mode is left: no sample people, no planted admin', people.filter((u) => u.role !== 'patient').length === 1 && !people.some((u) => u.mobile === PLANTED || u.mobile === data.ADMIN || u.id === 'admin-1' || u.id === 'patient-1'));
+    ok('nothing from test mode is left: no sample people, no planted admin', people.filter((u) => u.role !== 'patient').length === 2 && !people.some((u) => u.mobile === PLANTED || u.mobile === data.ADMIN || u.id === 'admin-1' || u.id === 'patient-1'));
+    ok('every number in the list is an admin of the real data', [OWNER, OWNER2].every((m) => people.some((u) => u.mobile === m && u.role === 'admin')));
+    const owner2 = {};
+    await data.rpc(S, 'requestOtp', [OWNER2], owner2);
+    ok('the second admin signs in by SMS', (await data.rpc(S, 'verifyOtp', [OWNER2, lastCode(OWNER2)], owner2)).result.role === 'admin');
     const former = {};
     await data.rpc(S, 'requestOtp', [data.ADMIN], former);
     ok('the sample admin\'s number is an ordinary number now', (await data.rpc(S, 'verifyOtp', [data.ADMIN, lastCode(data.ADMIN)], former)).result.role === 'patient');

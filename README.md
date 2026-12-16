@@ -289,18 +289,18 @@ Three things are set in the Vercel project, none of them in this repository:
 | `DATABASE_URL` (or `POSTGRES_URL`) | The database's connection string: `postgres://…` for PostgreSQL (set by Vercel when the database is connected) or `mysql://…` for MySQL or MariaDB. |
 | `SMSIR_API_KEY` | Needed for SMS. The key from the sms.ir panel. |
 | `SMSIR_TEMPLATE_ID` | Needed for SMS. The number of the approved "verify" template in sms.ir. |
-| `ADMIN_MOBILE` | Needed for SMS. The clinic owner's own mobile number: the first, and at the start the only, admin. |
+| `ADMIN_MOBILE` | The mobile numbers of the clinic's admins, separated by commas (`09121234567,09351234567`). Each one is always an admin: signing in with it, now or after SMS is on, opens the admin panel. Needed for SMS. Not secret. |
 | `SMSIR_CODE_PARAM` | The name of the template's code parameter, if it is not `CODE`. |
 
 **Never put the sms.ir key in the repository**; it belongs only in the host's environment variables.
 
 **The day SMS is turned on.** Add `SMSIR_API_KEY`, `SMSIR_TEMPLATE_ID` and `ADMIN_MOBILE`, and
-redeploy. All three are needed: with only some of them the app stays in test mode and the admin's
-*تنظیمات* page says so. With all three, the first request does this, once:
+redeploy. All three are needed: with only the sms.ir settings the app stays in test mode and the admin's
+*تنظیمات* page says so. (`ADMIN_MOBILE` on its own is fine: it only makes those numbers admins.) With all three, the first request does this, once:
 
 - **everything entered in test mode is erased**: the sample people, every patient, case, message and
   file, and every open session. Test mode let anyone sign in as anyone, so nothing from it is trusted;
-- the clinic starts empty, with the `ADMIN_MOBILE` number as its only admin. Sign in with that number
+- the clinic starts empty, with the `ADMIN_MOBILE` numbers as its only admins. Sign in with one of them
   and add the real account managers and doctors in *کارکنان*. Patients sign up themselves.
 
 From then on codes go out by SMS and are never shown on the screen, the sample accounts are not listed,

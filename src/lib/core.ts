@@ -711,21 +711,23 @@ export async function cancelOtp(mobile: string): Promise<void> {
 /**
  * Server only: the moment login codes start going out by SMS. Everything entered while codes were
  * shown on the screen (when anyone could sign in as anyone) is dropped, sample people included, and
- * the clinic's real data starts with one person: the owner, as admin.
+ * the clinic's real data starts with the admins named in the server's settings (ADMIN_MOBILE), and
+ * nobody else.
  */
-export async function startLive(ownerMobile: string): Promise<void> {
+export async function startLive(ownerMobiles: string[]): Promise<void> {
   if (backing.load()?.live) return;
   await backing.clearBlobs();
   const now = new Date().toISOString();
-  const owner: User = { id: newId(), mobile: ownerMobile, role: "admin", firstName: "مدیر", lastName: "کلینیک", createdAt: now, profileCompletedAt: now };
-  const db: Db = { ...emptyDb(), users: [owner], live: true };
-  record(db, owner, "کلینیک با ورود پیامکی آغاز به کار کرد؛ داده‌های آزمایشی پاک شد");
+  const owners: User[] = ownerMobiles.map((mobile) => ({ id: newId(), mobile, role: "admin", firstName: "مدیر", lastName: "کلینیک", createdAt: now, profileCompletedAt: now }));
+  const db: Db = { ...emptyDb(), users: owners, live: true };
+  record(db, owners[0], "کلینیک با ورود پیامکی آغاز به کار کرد؛ داده‌های آزمایشی پاک شد");
   write(db);
 }
 
 /**
- * Server only: the clinic owner's own number (ADMIN_MOBILE) is always an active admin, so the
- * owner can get in on the day codes start going out by SMS and put the real staff in place.
+ * Server only: each number in the server's settings (ADMIN_MOBILE) is always an active admin, from
+ * the first time it asks for a code: while codes are shown on the screen, and on the day they start
+ * going out by SMS, so the clinic's admins can get in and put the real staff in place.
  */
 export async function ensureOwner(mobile: string): Promise<void> {
   const db = read();
