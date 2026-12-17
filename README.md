@@ -242,37 +242,47 @@ otherwise the steps from the browser's menu. "متوجه شدم" hides it for a 
 it never shows on a computer or once the app is installed (`src/components/InstallPrompt.tsx`).
 
 **Look.** Calm, careful and a little warm, drawn from the clinic's own records: the tooth chart, white
-enamel and paper files. Surfaces are quiet greys (a near-white page `#F7F7F6`, white cards with a
-hairline edge, three text greys for headings, body and notes). The logo's plum (`#75598A`) is used for
-three things only: the one main action on a screen, what is selected, and the keyboard focus ring. Two
-places keep their full colour because they carry meaning: the tooth chart and the patient's 30-minute
-countdown. Gold is kept for stars. Wherever a tooth is named it is written the way a dentist writes it,
-its FDI number in the corner of its quadrant (`┘16`, `src/components/Teeth.tsx`, class `.tooth-no`).
-Headings are set from size and weight 600, body text at weight 400 with Persian line spacing; small print
-is never under 13 pixels. Staff home pages open with a plain sentence about what needs doing, then a
-block of counts. Controls are at least 44 pixels tall where they are tapped. The logo keeps its own
-plum and gold and is drawn as SVG from the supplied image (`public/logo.svg`). The typeface is
-Vazirmatn, trimmed to the letters and weights the app uses (`src/app/fonts/`). Motion uses one easing
-curve and stays short and only where it explains something (a sheet rising, a step changing); nothing
-pulses or pops, and people who ask their device for less motion get fades instead of movement. The
-December 2026 rebuild followed the "unslop" design skill (unslop by @heydamir, CC BY 4.0), kept in
-`.claude/skills/unslop/`.
+enamel and paper files. Surfaces are greys with a breath of the logo's plum in them (a page of `#F4F2F6`,
+white cards with a hairline edge, three text greys that all pass WCAG AA on every surface they sit on,
+and field edges dark enough to find without looking for them). The logo's plum (`#75598A`) marks where
+you are and what you chose: the main action of a screen, the page in the menu, the open tab, a chosen
+option (its edge and a wash of plum), the steps done on the consultation's path, counts of what is new,
+avatars and the small label above a heading. A status label takes the colour of its state: green for
+done or answered, amber for waiting, plum for in progress. The tooth chart and the patient's 30-minute
+countdown keep their full colour. Gold is kept for stars and the sign-in page. Wherever a tooth is named
+it is written the way a dentist writes it, its FDI number in the corner of its quadrant (`┘16`,
+`src/components/Teeth.tsx`, class `.tooth-no`). On the chart itself the tooth numbers and the
+orientation words are set larger and darker (larger still on a phone), the gum has a darker edge so the
+arch reads at a glance, the chosen tooth's number sits on a plum disc, and a short key under the chart
+shows how each kind of record is drawn (the patient's report, the doctor's diagnosis, the proposed
+treatment, the treatment done); the full key is behind «راهنما». The sign-in page opens on a deep plum
+panel with the clinic's promise in large gold figures (a call within 30 minutes) and the dental arch
+drawn in gold (`public/arch-light.svg`); on a phone the panel is a band at the top that the form's card
+overlaps. Headings are set from size and weight 600, body text at weight 400 with Persian line spacing;
+small print is never under 13 pixels. Staff home pages open with a plain sentence about what needs
+doing, then a block of counts. Controls are at least 44 pixels tall where they are tapped. The logo
+keeps its own plum and gold and is drawn as SVG from the supplied image (`public/logo.svg`). The
+typeface is Vazirmatn, trimmed to the letters and weights the app uses (`src/app/fonts/`). Motion uses
+one easing curve and stays short and only where it explains something (a sheet rising, a step
+changing); nothing pulses or pops, and people who ask their device for less motion get fades instead
+of movement. The December 2026 rebuild followed the "unslop" design skill (unslop by @heydamir, CC BY
+4.0), kept in `.claude/skills/unslop/`; the colour and contrast pass after it is described here.
 
-**Speed and accessibility (17 December 2026, measured again after the quiet rebuild).** Measured with Lighthouse 12 on a production build, as a
+**Speed and accessibility (17 December 2026, measured again after the colour pass).** Measured with Lighthouse 12 on a production build, as a
 mid-range phone on a slow 4G connection (Lighthouse's "mobile") and as a desktop; median of three runs
 (range in brackets):
 
 | Page | Mobile | Desktop | Accessibility | Best practices |
 |---|---|---|---|---|
 | Sign-in (`/login`) | 94 (94–94) | 100 | 100 | 100 |
-| Root address (`/`, the same form) | 95 (93–96) | 100 | 100 | 100 |
-| Account manager's queue | 92 (90–92) | 100 | 100 | 100 |
-| Patient home | 80 (78–83) | 99 | 100 | 100 |
+| Root address (`/`, the same form) | 95 (92–98) | 100 | 100 | 100 |
+| Account manager's queue | 94 (93–94) | 100 | 100 | 100 |
+| Patient home | 85 (85–86) | 100 | 100 | 100 |
 
 Lighthouse's mobile score moves by a few points from run to run and from machine to machine, and
-PageSpeed Insights will too. The earlier measurement (88 for the patient home) was made on a faster
-machine: the version before the rebuild, measured on the same machine at the same time as the table
-above, scored 81 on the patient home, so the rebuild did not change the speed.
+PageSpeed Insights will too. On the same machine the quiet rebuild before this pass scored 94, 95, 92
+and 80 on these four pages, so the new sign-in panel and colours cost nothing; the earlier measurement
+of 88 for the patient home was made on a faster machine.
 
 The pages behind sign-in score lower on the slow phone because their content waits for the account's
 data, which can only be asked for once the page's code has loaded; PageSpeed Insights cannot reach them,
@@ -584,6 +594,6 @@ npm run build:php
 | `scripts/export-php-data.js`, `scripts/build-php.js` | Copying the fixed lists for PHP; building the package (`npm run build:php`) |
 | `.github/workflows/php-package.yml`, `tests/php-smoke.js` | Building, checking and publishing the package on GitHub after every change to `main` |
 | `src/components/ui.tsx`, `Segmented.tsx` | Shared interface pieces |
-| `src/components/Brand.tsx`, `public/logo.svg`, `public/arch.svg` | The logo, clinic name, and the arch drawing on the sign-in screen (`scripts/make-arch-svg.js` redraws it from the chart's geometry) |
+| `src/components/Brand.tsx`, `public/logo.svg`, `public/arch.svg`, `public/arch-light.svg` | The logo, clinic name, and the arch drawing on the sign-in screen, in mauve and in gold (`scripts/make-arch-svg.js` redraws both from the chart's geometry) |
 | `src/components/InstallPrompt.tsx` | The add-to-home-screen sheet on phones |
 | `src/app/fonts/` | Vazirmatn, trimmed; how it was made is in its README |

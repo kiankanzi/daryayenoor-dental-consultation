@@ -105,7 +105,7 @@ export default function AdminPatientsPage() {
               {shown?.map(({ patient: p, cases, appointments, plans }) => (
                 <li key={p.id} className="py-4" data-patient={p.id}>
                   <div className={`flex flex-wrap items-center gap-x-4 gap-y-3 ${p.disabledAt ? "opacity-55" : ""}`}>
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised font-medium text-muted">{p.firstName?.[0] ?? "؟"}</span>
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-100 font-semibold text-brand-800">{p.firstName?.[0] ?? "؟"}</span>
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-2 font-medium">
                         {displayName(p) || "بدون نام"}

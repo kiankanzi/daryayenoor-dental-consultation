@@ -1,10 +1,11 @@
 @import "tailwindcss";
 
 /*
- * Calm, careful, a little warm. The screens are quiet greys, like a clinic's paper records; the
- * clinic's plum is kept for the one main action on a screen, the selection and the focus ring.
- * Colour and detail are spent on two places only: the tooth chart and the 30-minute ring.
- * Gold, from the wings of the mark, is for stars and small notes.
+ * Calm, careful, a little warm. The screens are greys with a breath of the clinic's plum in them;
+ * plum itself marks where you are and what you chose (the main action, the page in the menu, the
+ * open tab, a chosen option) and a state's own colour tints its label: green for done, amber for
+ * waiting. The tooth chart and the 30-minute ring keep their full colour. Gold, from the wings of
+ * the mark, is for stars, small notes and the sign-in page.
  */
 @theme {
   --color-brand-900: #33273f;
@@ -26,12 +27,14 @@
   --color-gold-50: #fbf8f1;
   /* one grey ramp for every surface, border and text */
   --color-ink: #1d1b1f;
-  --color-muted: #545157;
-  --color-faint: #6f6c72;
-  --color-line: #e7e6e4;
-  --color-line-strong: #d5d3d0;
-  --color-canvas: #f7f7f6;
-  --color-raised: #f1f0ee;
+  --color-muted: #4a4650;
+  --color-faint: #625e68;
+  --color-line: #e3e0e7;
+  --color-line-strong: #c4bfca;
+  /* the edge of a field you type in: dark enough to find without looking for it */
+  --color-edge: #9d97a4;
+  --color-canvas: #f4f2f6;
+  --color-raised: #edeaf0;
   --color-note: #f6f3ec;
   --color-note-ink: #5f4d22;
   --color-danger: #b3261e;
@@ -94,7 +97,7 @@
     display: block;
     width: 100%;
     min-height: 2.75rem;
-    border: 1px solid var(--color-line-strong);
+    border: 1px solid var(--color-edge);
     border-radius: 0.625rem;
     background: #fff;
     padding: 0.5rem 0.875rem;
@@ -107,7 +110,7 @@
   }
   @media (hover: hover) and (pointer: fine) {
     .field:hover {
-      border-color: #bdbab6;
+      border-color: #746e7b;
     }
   }
   /* focus is a firmer edge in the accent, not a glow */
@@ -160,7 +163,8 @@
       background: var(--color-brand-700);
     }
     .btn-line:hover:not(:disabled) {
-      background: var(--color-raised);
+      border-color: var(--color-brand-300);
+      background: var(--color-brand-50);
     }
     .btn-quiet:hover:not(:disabled) {
       background: var(--color-raised);
@@ -179,13 +183,13 @@
     display: block;
     font-size: 0.8125rem;
     font-weight: 500;
-    color: var(--color-faint);
+    color: var(--color-brand-600);
   }
 
   /*
    * Choices. A chip is a small one in a row of words; an option is a larger one, a card with a
-   * name and a line under it. Either is chosen when it says so (aria-pressed, aria-checked or
-   * .is-on): the edge turns plum, nothing fills.
+   * name and a line under it. Either is chosen when it says so (aria-pressed, aria-checked,
+   * aria-expanded or .is-on): the edge turns plum and it takes a wash of plum.
    */
   .chip,
   .option {
@@ -212,15 +216,16 @@
   @media (hover: hover) and (pointer: fine) {
     .chip:hover,
     .option:hover {
-      border-color: #bdbab6;
+      border-color: var(--color-edge);
       color: var(--color-ink);
     }
   }
-  .chip:is([aria-pressed="true"], [aria-checked="true"], .is-on),
+  .chip:is([aria-pressed="true"], [aria-checked="true"], [aria-expanded="true"], .is-on),
   .option:is([aria-pressed="true"], [aria-checked="true"], .is-on) {
     border-color: var(--color-brand-600);
     box-shadow: inset 0 0 0 1px var(--color-brand-600);
-    color: var(--color-ink);
+    background: var(--color-brand-50);
+    color: var(--color-brand-800);
   }
   .chip:disabled,
   .option:disabled {
@@ -241,6 +246,23 @@
     line-height: 1.5rem;
     color: var(--color-muted);
     white-space: nowrap;
+  }
+  /* a status label takes the colour of its dot */
+  .tag:has(> .bg-emerald-600) {
+    background: #e6f4ec;
+    color: #1f6b45;
+  }
+  .tag:has(> .bg-amber-500) {
+    background: #fcf1d8;
+    color: #7a5212;
+  }
+  .tag:has(> :is(.bg-brand-500, .bg-brand-600)) {
+    background: var(--color-brand-50);
+    color: var(--color-brand-800);
+  }
+  .tag:has(> .bg-red-600) {
+    background: #fdecea;
+    color: #9b1c15;
   }
 
   /*
@@ -397,24 +419,49 @@
   animation: fade 0.4s var(--ease-out) backwards;
 }
 .tooth-number {
-  font-size: 10.5px;
-  font-weight: 500;
-  fill: var(--color-faint);
+  font-size: 12.5px;
+  font-weight: 600;
+  fill: var(--color-muted);
   transition: fill 0.18s var(--ease-out);
 }
 .tooth[data-selected] .tooth-number,
 .tooth:hover .tooth-number {
   fill: var(--color-brand-700);
-  font-weight: 600;
+  font-weight: 700;
+}
+/* the chosen tooth's number sits on a plum disc, so it can be found at a glance */
+.tooth-number-disc {
+  fill: var(--color-brand-600);
+  opacity: 0;
+  transition: opacity 0.18s var(--ease-out);
+}
+.tooth[data-selected] .tooth-number-disc {
+  opacity: 1;
+}
+.tooth[data-selected] .tooth-number {
+  fill: #fff;
 }
 .chart-caption {
+  font-size: 12.5px;
+  font-weight: 600;
+  fill: var(--color-ink);
+}
+.chart-side {
   font-size: 11px;
   font-weight: 500;
   fill: var(--color-muted);
 }
-.chart-side {
-  font-size: 9.5px;
-  fill: var(--color-faint);
+/* on a phone the chart is drawn small, so its words are drawn larger */
+@media (max-width: 639px) {
+  .tooth-number {
+    font-size: 14px;
+  }
+  .chart-caption {
+    font-size: 14px;
+  }
+  .chart-side {
+    font-size: 12.5px;
+  }
 }
 .surface {
   cursor: pointer;
@@ -445,20 +492,26 @@
   cursor: pointer;
 }
 .timeline::-webkit-slider-runnable-track {
-  height: 0.25rem;
+  height: 0.3125rem;
+  border-radius: 999px;
+  /* the part already travelled is plum; the page is right to left, so the slider starts on the right */
+  background: linear-gradient(to left, var(--color-brand-600) var(--fill, 100%), var(--color-line-strong) var(--fill, 100%));
+}
+.timeline::-moz-range-track {
+  height: 0.3125rem;
   border-radius: 999px;
   background: var(--color-line-strong);
 }
-.timeline::-moz-range-track {
-  height: 0.25rem;
+.timeline::-moz-range-progress {
+  height: 0.3125rem;
   border-radius: 999px;
-  background: var(--color-line-strong);
+  background: var(--color-brand-600);
 }
 .timeline::-webkit-slider-thumb {
   appearance: none;
   width: 1.25rem;
   height: 1.25rem;
-  margin-top: -0.5rem;
+  margin-top: -0.46875rem;
   border-radius: 50%;
   background: var(--color-brand-600);
   border: 3px solid #fff;
@@ -622,6 +675,47 @@
   }
 }
 
+/* ---------- sign-in ---------- */
+/* the clinic's deep plum, lit from the corner by the logo, with a breath of gold at the foot */
+.login-panel {
+  background:
+    radial-gradient(80% 55% at 90% 0%, rgb(138 110 158 / 0.35), transparent 70%),
+    radial-gradient(70% 45% at 15% 100%, rgb(195 164 102 / 0.16), transparent 70%),
+    linear-gradient(165deg, #48365a 0%, #33273f 55%, #2a2034 100%);
+}
+/* the space left under the panel's text, which the upper arch rises into: it shows its upper half
+   at most 20rem tall, and leaves out a space too short for it */
+.login-arch {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-top: 2rem;
+  container-type: size;
+  pointer-events: none;
+}
+.login-arch img {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  height: min(200cqh, 40rem);
+  width: auto;
+  max-width: none;
+  opacity: 0.6;
+  transform: translate(-50%, 50%);
+}
+@container (max-height: 9rem) {
+  .login-arch img {
+    display: none;
+  }
+}
+.login-card {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 18px 44px -16px rgb(51 39 63 / 0.3);
+}
+/* the main action of the page, lifted off the card by a plum shadow */
+.btn-glow:not(:disabled) {
+  box-shadow: 0 10px 22px -10px rgb(117 89 138 / 0.75);
+}
+
 /* ---------- survey ---------- */
 .star-choice {
   transition: background-color 150ms var(--ease-out);
@@ -651,7 +745,8 @@
 .choice-pill.is-on {
   border-color: var(--color-brand-600);
   box-shadow: inset 0 0 0 1px var(--color-brand-600);
-  color: var(--color-brand-700);
+  background: var(--color-brand-50);
+  color: var(--color-brand-800);
 }
 
 /* ---------- walkthrough ---------- */

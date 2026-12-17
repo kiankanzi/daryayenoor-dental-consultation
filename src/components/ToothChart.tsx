@@ -241,6 +241,7 @@ function OcclusalTooth({ item, marks, selected, onSelect, tabbable, uid, still }
         {a.plan.extraction && <path className="mark" d={`M${-w * 0.26} ${-d * 0.26}L${w * 0.26} ${d * 0.26}M${-w * 0.26} ${d * 0.26}L${w * 0.26} ${-d * 0.26}`} {...outlined(a.plan.extraction, 1.8)} />}
         {a.plan.ortho && <rect className="mark" x={-w * 0.16} y={d * 0.5 - 1} width={w * 0.32} height={3.4} rx={1} {...outlined(a.plan.ortho, 1)} />}
       </g>
+      <circle className="tooth-number-disc" cx={item.labelX} cy={item.labelY} r={10} />
       <text x={item.labelX} y={item.labelY} className="tooth-number" textAnchor="middle" dominantBaseline="central">
         {toFa(t.fdi)}
       </text>
@@ -370,6 +371,7 @@ function FrontalTooth({ item, marks, selected, onSelect, tabbable, uid, labelY, 
         {a.plan.extraction && <path className="mark" d={`M${-s.w * 0.3} ${s.h * 0.15}L${s.w * 0.3} ${s.h * 0.85}M${-s.w * 0.3} ${s.h * 0.85}L${s.w * 0.3} ${s.h * 0.15}`} {...outlined(a.plan.extraction, 2)} />}
         {a.plan.ortho && <rect className="mark" x={-s.w * 0.2} y={s.h * 0.4} width={s.w * 0.4} height={s.h * 0.22} rx={1.2} {...outlined(a.plan.ortho, 1)} />}
       </g>
+      <circle className="tooth-number-disc" cx={item.x} cy={labelY} r={10} />
       <text x={item.x} y={labelY} className="tooth-number" textAnchor="middle" dominantBaseline="central">
         {toFa(t.fdi)}
       </text>
@@ -654,13 +656,19 @@ export default function ToothChart({ marks, dentition, age, view, picker, still,
     <div className={bare ? "" : wide ? "lg:space-y-6" : "lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-8"}>
       <div className="min-w-0">
         {view === "occlusal" ? (
-          <svg key={`o-${dentition}-${teeth.length}`} viewBox={`0 0 ${occlusal.width} ${occlusal.height}`} className="chart mx-auto block w-full max-w-[440px]" direction="ltr" role="group" aria-label="نمودار دندان‌ها، نمای بالا">
+          <svg key={`o-${dentition}-${teeth.length}`} viewBox={`0 0 ${occlusal.width} ${occlusal.height}`} className="chart mx-auto block w-full max-w-[500px]" direction="ltr" role="group" aria-label="نمودار دندان‌ها، نمای بالا">
             <ChartDefs uid={uid} />
             {(["upper", "lower"] as const).map((arch) => {
               const gum = occlusalGum(occlusal.items, arch);
-              return <path key={arch} d={gum.path} fill="none" stroke="#F6DCE3" strokeWidth={gum.width} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" />;
+              // the gum: a band of soft pink with a darker edge, so the arch reads at a glance
+              return (
+                <g key={arch} aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                  <path d={gum.path} stroke="#E7A9B9" strokeWidth={gum.width + 2.4} />
+                  <path d={gum.path} stroke="#F7D5DE" strokeWidth={gum.width} />
+                </g>
+              );
             })}
-            <line x1={occlusal.width / 2} y1={22} x2={occlusal.width / 2} y2={occlusal.height - 22} stroke="#EBE8F1" strokeDasharray="2 4" />
+            <line x1={occlusal.width / 2} y1={22} x2={occlusal.width / 2} y2={occlusal.height - 22} stroke="#CFC8DA" strokeDasharray="2 4" />
             <text x={occlusal.width / 2} y={occlusal.upperLabelY} textAnchor="middle" className="chart-caption">فک بالا</text>
             <text x={occlusal.width / 2} y={occlusal.lowerLabelY} textAnchor="middle" className="chart-caption">فک پایین</text>
             <text x={6} y={occlusal.upperLabelY} textAnchor="start" className="chart-side">راست بیمار</text>
@@ -683,13 +691,13 @@ export default function ToothChart({ marks, dentition, age, view, picker, still,
             <div ref={scroller} dir="ltr" className="overflow-x-auto pb-2">
               <svg key={`f-${dentition}-${teeth.length}`} viewBox={`0 0 ${frontal.width} ${frontal.height}`} className={`chart mx-auto block w-full ${dentition === "primary" ? "max-w-[560px]" : "min-w-[640px] max-w-[860px]"}`} direction="ltr" role="group" aria-label="نمودار دندان‌ها، نمای روبه‌رو">
                 <ChartDefs uid={uid} />
-                <line x1={frontal.width / 2} y1={26} x2={frontal.width / 2} y2={frontal.height - 26} stroke="#EBE8F1" strokeDasharray="2 4" />
+                <line x1={frontal.width / 2} y1={26} x2={frontal.width / 2} y2={frontal.height - 26} stroke="#CFC8DA" strokeDasharray="2 4" />
                 <g aria-hidden="true">
                   {frontal.items.map((it) => (
                     <FrontalRoots key={it.tooth.fdi} item={it} marks={byTooth.get(it.tooth.fdi) ?? none} selected={isOn(it.tooth.fdi)} uid={uid} />
                   ))}
                   {(["upper", "lower"] as const).map((arch) => (
-                    <path key={arch} d={frontalGum(frontal, arch)} fill="#F2C4CF" fillOpacity={0.5} stroke="#E4A3B4" strokeOpacity={0.55} strokeWidth={0.8} pointerEvents="none" />
+                    <path key={arch} d={frontalGum(frontal, arch)} fill="#F2C4CF" fillOpacity={0.72} stroke="#DB8FA4" strokeOpacity={0.9} strokeWidth={1} pointerEvents="none" />
                   ))}
                   {(["upper", "lower"] as const).map((arch) => (
                     <clipPath key={arch} id={`${uid}-gum-${arch}`}>
@@ -727,6 +735,7 @@ export default function ToothChart({ marks, dentition, age, view, picker, still,
             {dentition !== "primary" && <p className="text-center text-xs text-faint lg:hidden">برای دیدن همهٔ دندان‌ها، نمودار را به چپ و راست بکشید.</p>}
           </>
         )}
+        {!bare && <ChartKey />}
         {dentition === "mixed" && !bare && <p className="mt-3 text-center text-[0.8125rem] leading-6 text-faint">در دورهٔ دندانی مخلوط، هر جایگاه دندانی را نشان می‌دهد که برای آن سابقه ثبت شده است؛ اگر سابقه‌ای نباشد، دندان معمول در سن بیمار نمایش داده می‌شود و دندانی که هنوز زمان رویش آن نرسیده، نمایش داده نمی‌شود. برای دیدن همهٔ دندان‌های یک مجموعه، «دائمی» یا «شیری» را انتخاب کنید.</p>}
       </div>
 
@@ -735,7 +744,7 @@ export default function ToothChart({ marks, dentition, age, view, picker, still,
       <aside
         ref={details}
         aria-label="جزئیات دندان"
-        className={`fixed inset-x-0 bottom-[4.25rem] z-30 max-h-[46vh] overflow-y-auto rounded-t-3xl border border-line bg-white p-5 shadow-(--shadow-lift) transition-transform duration-300 ease-(--ease-out) lg:sticky lg:top-6 lg:scroll-mt-6 lg:z-auto lg:max-h-none lg:self-start lg:translate-y-0 lg:rounded-2xl lg:bg-white lg:shadow-none ${current ? "translate-y-0" : "translate-y-[calc(100%+5rem)]"}`}
+        className={`fixed inset-x-0 bottom-[4.25rem] z-30 max-h-[46vh] overflow-y-auto rounded-t-3xl border border-line bg-white p-5 shadow-(--shadow-lift) transition-transform duration-300 ease-(--ease-out) lg:sticky lg:top-6 lg:bottom-auto lg:scroll-mt-6 lg:z-auto lg:max-h-none lg:self-start lg:translate-y-0 lg:rounded-2xl lg:bg-white lg:shadow-none ${current ? "translate-y-0" : "translate-y-[calc(100%+5rem)]"}`}
       >
         {current ? (
           <>
@@ -749,7 +758,9 @@ export default function ToothChart({ marks, dentition, age, view, picker, still,
           </>
         ) : (
           <div className={`hidden h-full flex-col items-center justify-center px-4 text-center lg:flex ${wide ? "py-6" : "min-h-64"}`}>
-            <ToothIcon size={28} className="text-faint" />
+            <span className="grid h-14 w-14 place-items-center rounded-full bg-brand-50 text-brand-600">
+              <ToothIcon size={28} />
+            </span>
             <p className="mt-3 font-medium text-ink">یک دندان را انتخاب کنید</p>
             <p className="mt-1 text-sm leading-7 text-muted">نام، سطوح و سوابق آن اینجا نمایش داده می‌شود.</p>
           </div>
@@ -760,12 +771,39 @@ export default function ToothChart({ marks, dentition, age, view, picker, still,
   );
 }
 
+/** The swatch of a layer: solid for what was found or done, dashed for what was said or planned. */
+function LayerSwatch({ layer, size = "sm" }: { layer: Layer; size?: "sm" | "md" }) {
+  const l = LAYER_BY_ID[layer];
+  const solidLayer = layer === "existing" || layer === "completed";
+  return (
+    <span
+      className={`shrink-0 border-[1.5px] ${size === "md" ? "h-3.5 w-3.5 rounded-[5px]" : "h-2.5 w-2.5 rounded-[3px]"}`}
+      style={{ borderColor: l.color, borderStyle: solidLayer ? "solid" : "dashed", background: solidLayer ? l.color : layer === "reported" ? `${l.color}40` : "transparent" }}
+      aria-hidden="true"
+    />
+  );
+}
+
+/** A short key under the chart: how each kind of record is drawn. The full key is behind «راهنما». */
+function ChartKey() {
+  return (
+    <ul className="mx-auto mt-4 flex max-w-[500px] flex-wrap justify-center gap-x-4 gap-y-1.5 text-[0.8125rem] text-muted" aria-label="راهنمای رنگ‌ها">
+      {LAYERS.map((l) => (
+        <li key={l.id} className="flex items-center gap-1.5" title={l.hint}>
+          <LayerSwatch layer={l.id} />
+          {l.label}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Which layer a record is on, with the same swatch as the legend. */
 function LayerTag({ layer, className = "" }: { layer: Layer; className?: string }) {
   const l = LAYER_BY_ID[layer];
   return (
     <span className={`tag ${className}`}>
-      <span className="h-2.5 w-2.5 rounded-[3px] border-[1.5px]" style={{ borderColor: l.color, borderStyle: layer === "existing" || layer === "completed" ? "solid" : "dashed", background: layer === "existing" ? l.color : "transparent" }} aria-hidden="true" />
+      <LayerSwatch layer={layer} />
       {l.label}
     </span>
   );
@@ -779,7 +817,7 @@ export function ChartLegend() {
       <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted">
         {LAYERS.map((l) => (
           <li key={l.id} className="flex items-center gap-2" title={l.hint}>
-            <span className="h-3.5 w-3.5 rounded-[5px] border-[1.5px]" style={{ borderColor: l.color, borderStyle: l.id === "existing" || l.id === "completed" ? "solid" : "dashed", background: l.id === "existing" ? l.color : "transparent" }} />
+            <LayerSwatch layer={l.id} size="md" />
             {l.label}
           </li>
         ))}

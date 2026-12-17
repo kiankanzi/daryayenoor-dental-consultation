@@ -20,7 +20,7 @@ export function PatientHeader({ patient, messagesHref, preferred }: { patient: U
   const age = patient.birthYear ? ageFromBirthYear(patient.birthYear) : null;
   return (
     <section className="card flex flex-wrap items-center gap-x-5 gap-y-4 p-5 sm:p-6">
-      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-raised text-lg font-medium text-muted">{patient.firstName?.[0]}</span>
+      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-brand-100 text-lg font-semibold text-brand-800">{patient.firstName?.[0]}</span>
       <div className="min-w-0">
         <h1 className="text-[1.375rem] font-semibold sm:text-[1.625rem]">{displayName(patient)}</h1>
         <p className="text-sm text-muted">

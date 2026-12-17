@@ -152,7 +152,7 @@ export default function Tour({ steps, onClose, label = "راهنمای پنل" }
         </p>
         <div className="mt-4 flex items-center gap-1" aria-hidden="true">
           {steps.map((_, i) => (
-            <span key={i} className={`h-1 rounded-full transition-[width,background-color] duration-200 ${i === index ? "w-5 bg-ink" : "w-1.5 bg-line-strong"}`} />
+            <span key={i} className={`h-1 rounded-full transition-[width,background-color] duration-200 ${i === index ? "w-5 bg-brand-600" : "w-1.5 bg-line-strong"}`} />
           ))}
         </div>
         <div className="mt-5 flex items-center gap-2">

@@ -102,7 +102,7 @@ function Inner({ base, empty, hint, patientFile }: Props) {
               {threads.map((t) => (
                 <li key={t.key}>
                   <Link href={href(t.key)} scroll={false} aria-current={t.key === openKey ? "true" : undefined} className={`flex items-center gap-3 rounded-xl px-3 py-3 transition-colors ${t.key === openKey ? "bg-raised" : "hover:bg-canvas"}`} data-thread-link={t.key}>
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised font-medium text-muted">{t.title.replace(/^دکتر /, "")[0]}</span>
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-100 font-semibold text-brand-800">{t.title.replace(/^دکتر /, "")[0]}</span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline gap-2">
                         <span className="truncate font-medium">{t.title}</span>
@@ -111,7 +111,7 @@ function Inner({ base, empty, hint, patientFile }: Props) {
                       <span className="flex items-center gap-2">
                         <span className={`truncate text-sm ${t.unread ? "font-medium text-ink" : "text-muted"}`}>{t.last ? `${t.last.mine ? "شما: " : ""}${t.last.text}` : t.subtitle}</span>
                         {t.unread > 0 && (
-                          <span className="nums ms-auto shrink-0 rounded-md bg-ink px-1.5 text-xs font-medium leading-5 text-white">
+                          <span className="nums ms-auto shrink-0 rounded-md bg-brand-600 px-1.5 text-xs font-medium leading-5 text-white">
                             {toFa(t.unread)}
                             <span className="sr-only"> پیام خوانده‌نشده</span>
                           </span>

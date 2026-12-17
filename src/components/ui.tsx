@@ -27,14 +27,14 @@ export function PageHeader({ title, text, children }: { title: ReactNode; text?:
 
 /**
  * A few plain counts at the top of a staff page, each a link to where it is counted. One bordered
- * block split by hairlines: numbers and words only, no icons.
+ * block split by hairlines: numbers in plum and words, no icons.
  */
 export function Figures({ items, className = "grid-cols-2 sm:grid-cols-3" }: { items: readonly (readonly [href: string, label: string, value: string])[]; className?: string }) {
   return (
     <section aria-label="آمار" className={`grid gap-px overflow-hidden rounded-2xl border border-line bg-line ${className}`}>
       {items.map(([href, label, value]) => (
         <Link key={label} href={href} className="bg-white px-4 py-4 transition-colors hover:bg-canvas sm:px-5 sm:py-5">
-          <span className={`nums block font-semibold text-ink ${value.length > 8 ? "text-lg leading-9 sm:text-xl" : "text-2xl leading-9 sm:text-[1.75rem]"}`}>{value}</span>
+          <span className={`nums block font-semibold text-brand-700 ${value.length > 8 ? "text-lg leading-9 sm:text-xl" : "text-2xl leading-9 sm:text-[1.75rem]"}`}>{value}</span>
           <span className="mt-0.5 block text-[0.8125rem] leading-6 text-muted sm:text-sm">{label}</span>
         </Link>
       ))}
@@ -47,8 +47,8 @@ export function Figures({ items, className = "grid-cols-2 sm:grid-cols-3" }: { i
 export function EmptyState({ icon: IconC, title, text, compact }: { icon: Icon; title: string; text: string; compact?: boolean }) {
   return (
     <div className={`fade flex flex-col items-center px-4 text-center ${compact ? "py-6" : "py-12 sm:py-16"}`}>
-      <span className="text-faint">
-        <IconC size={compact ? 22 : 28} />
+      <span className={`grid place-items-center rounded-full bg-brand-50 text-brand-600 ${compact ? "h-11 w-11" : "h-14 w-14"}`}>
+        <IconC size={compact ? 22 : 26} />
       </span>
       <p className={`font-medium ${compact ? "mt-2 text-base" : "mt-4 text-lg"}`}>{title}</p>
       <p className="mt-1 max-w-sm text-[0.9375rem] leading-7 text-muted">{text}</p>
@@ -60,7 +60,7 @@ export function EmptyState({ icon: IconC, title, text, compact }: { icon: Icon; 
 export function Switch({ checked, onChange, label, name }: { checked: boolean; onChange: (v: boolean) => void; label: string; name?: string }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={name} onClick={() => onChange(!checked)} className="group flex items-center gap-2.5 text-[0.9375rem] text-muted hover:text-ink">
-      <span className={`relative h-6 w-10 rounded-full transition-colors duration-200 ${checked ? "bg-brand-600" : "bg-line-strong"}`}>
+      <span className={`relative h-6 w-10 rounded-full transition-colors duration-200 ${checked ? "bg-brand-600" : "bg-edge"}`}>
         <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-[inset-inline-start] duration-200 ease-(--ease-out) ${checked ? "start-[1.125rem]" : "start-0.5"}`} />
       </span>
       {label}

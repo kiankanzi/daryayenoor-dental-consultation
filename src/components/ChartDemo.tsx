@@ -111,7 +111,7 @@ export default function ChartDemo() {
         <ol className="mt-4 flex gap-1.5" aria-hidden="true">
           {STEPS.map((s, i) => (
             <li key={s.title} className="h-1 flex-1 overflow-hidden rounded-full bg-line">
-              <span className={`block h-full rounded-full bg-ink ${i < step ? "w-full" : i === step ? "demo-bar" : "w-0"}`} style={i === step ? { animationDuration: `${STEP_MS}ms` } : undefined} />
+              <span className={`block h-full rounded-full bg-brand-600 ${i < step ? "w-full" : i === step ? "demo-bar" : "w-0"}`} style={i === step ? { animationDuration: `${STEP_MS}ms` } : undefined} />
             </li>
           ))}
         </ol>

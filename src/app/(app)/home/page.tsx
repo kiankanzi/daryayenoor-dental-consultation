@@ -172,7 +172,9 @@ export default function HomePage() {
         <section aria-label="بخش‌های پرونده" className="card grid divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0" style={{ "--i": 3 } as CSSProperties}>
           {links.map(([href, title, state, Icon]) => (
             <Link key={href} href={href} className="flex items-center gap-3.5 px-5 py-4 transition-colors first:rounded-t-2xl last:rounded-b-2xl hover:bg-canvas/70 sm:py-5 sm:first:rounded-none sm:last:rounded-none">
-              <Icon size={20} className="shrink-0 text-faint" />
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600">
+                <Icon size={20} />
+              </span>
               <span className="min-w-0">
                 <span className="block font-medium">{title}</span>
                 <span className="block truncate text-sm text-faint">{state}</span>
@@ -185,7 +187,9 @@ export default function HomePage() {
 
       {payments.length > 0 && (
         <Link href="/cases?tab=payments" className="card flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-4 transition-colors hover:border-line-strong sm:px-6" style={{ "--i": 3 } as CSSProperties}>
-          <Wallet size={20} className="shrink-0 text-faint" />
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gold-100 text-gold-700">
+            <Wallet size={20} />
+          </span>
           <span>
             <span className="block font-medium">پرداخت‌های ثبت‌شده</span>
             <span className="block text-sm text-faint">{toFa(payments.length)} پرداخت</span>
@@ -261,7 +265,7 @@ function AssignedCard({ consultant, hasCase, unread }: { consultant: User; hasCa
     <section className="flex flex-col p-6 sm:p-7" data-tour="manager">
       <p className="eyebrow">اکانت منیجر شما</p>
       <div className="mt-2 flex items-center gap-3">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised font-medium text-muted">{consultant.firstName?.[0]}</span>
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-100 font-semibold text-brand-800">{consultant.firstName?.[0]}</span>
         <h2 className="text-xl font-semibold">{displayName(consultant)}</h2>
       </div>
       <p className="mt-3 text-[0.9375rem] leading-7 text-muted">{hasCase ? "اکانت منیجر پیگیر نوبت‌ها و مدارک شماست. هر پرسشی دارید برای او بنویسید." : "اکانت منیجر با شما صحبت کرده است و مشکل شما را در مشاوره ثبت می‌کند."}</p>
@@ -301,13 +305,13 @@ function ProcessCard({ current }: { current: number }) {
         <p className="text-sm text-muted">{current >= n ? "همهٔ مراحل انجام شد" : `مرحلهٔ ${toFa(current + 1)} از ${toFa(n)}، ${PROCESS[current]}`}</p>
       </div>
       <ol className="relative mt-6 grid" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
-        <span aria-hidden="true" className="absolute top-3.5 h-px bg-line-strong" style={{ insetInline: `${50 / n}%` }} />
-        <span aria-hidden="true" className="absolute top-3.5 h-px bg-ink transition-[width] duration-500 ease-(--ease-out)" style={{ insetInlineStart: `${50 / n}%`, width: grown ? `${(Math.min(current, n - 1) / n) * 100}%` : "0%" }} />
+        <span aria-hidden="true" className="absolute top-3.5 h-0.5 -translate-y-1/2 rounded-full bg-line" style={{ insetInline: `${50 / n}%` }} />
+        <span aria-hidden="true" className="absolute top-3.5 h-0.5 -translate-y-1/2 rounded-full bg-brand-600 transition-[width] duration-500 ease-(--ease-out)" style={{ insetInlineStart: `${50 / n}%`, width: grown ? `${(Math.min(current, n - 1) / n) * 100}%` : "0%" }} />
         {PROCESS.map((label, i) => {
           const state = i < current ? "done" : i === current ? "current" : "todo";
           return (
             <li key={label} className="relative text-center" aria-current={state === "current" ? "step" : undefined}>
-              <span className={`nums relative mx-auto grid h-7 w-7 place-items-center rounded-full text-sm transition-colors ${state === "done" ? "bg-ink text-white" : state === "current" ? "bg-white font-medium text-brand-700 ring-2 ring-brand-600" : "bg-white text-faint ring-1 ring-line-strong"}`}>
+              <span className={`nums relative mx-auto grid h-7 w-7 place-items-center rounded-full text-sm transition-colors ${state === "done" ? "bg-brand-600 text-white" : state === "current" ? "bg-brand-50 font-semibold text-brand-700 ring-2 ring-brand-600" : "bg-white text-faint ring-1 ring-line-strong"}`}>
                 {state === "done" ? <Check size={15} strokeWidth={2.5} /> : toFa(i + 1)}
               </span>
               {/* on a phone the line above names the current step; the labels need a wider screen */}

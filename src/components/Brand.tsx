@@ -28,11 +28,12 @@ export function Logo({ size = 44, className = "", tone = "colour", title = "نش
 }
 
 /**
- * The dental arches as a gold line drawing that draws itself in, tooth by tooth. It is a file
- * (public/arch.svg, made from the chart's own geometry by scripts/make-arch-svg.js) so that the
- * sign-in page does not carry the chart's code; it only loads where it is shown.
+ * The dental arches as a line drawing that draws itself in, tooth by tooth: mauve on a light
+ * background, gold (`tone="light"`) on the dark one. It is a file (public/arch.svg and
+ * public/arch-light.svg, made from the chart's own geometry by scripts/make-arch-svg.js) so that
+ * the sign-in page does not carry the chart's code; it only loads where it is shown.
  */
-export function ArchDrawing({ className = "" }: { className?: string }) {
+export function ArchDrawing({ className = "", tone = "colour" }: { className?: string; tone?: "colour" | "light" }) {
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={`${BASE}/arch.svg`} alt="" aria-hidden="true" loading="lazy" decoding="async" className={className} />;
+  return <img src={`${BASE}/${tone === "light" ? "arch-light" : "arch"}.svg`} alt="" aria-hidden="true" loading="lazy" decoding="async" className={className} />;
 }

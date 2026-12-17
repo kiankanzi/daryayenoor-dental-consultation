@@ -34,7 +34,7 @@ export default function AccountPage() {
       <PageHeader title="حساب کاربری" />
       <section className="card p-6 sm:p-8" style={{ "--i": 1 } as CSSProperties}>
         <div className="flex items-center gap-4">
-          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-raised text-xl font-medium text-muted">{user.firstName?.[0]}</span>
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-brand-100 text-xl font-semibold text-brand-800">{user.firstName?.[0]}</span>
           <div>
             <p className="text-xl font-semibold">
               {user.firstName} {user.lastName}

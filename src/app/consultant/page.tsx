@@ -75,7 +75,7 @@ export default function QueuePage() {
             return (
               <li key={p.id} className="card rise overflow-hidden" style={{ "--i": i } as CSSProperties}>
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-4 p-5 sm:p-6">
-                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-raised text-lg font-medium text-muted">{p.firstName?.[0]}</span>
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-brand-100 text-lg font-semibold text-brand-800">{p.firstName?.[0]}</span>
                   <div className="min-w-0">
                     <p className="text-lg font-medium">{displayName(p)}</p>
                     <p className="text-sm text-muted">
@@ -88,7 +88,7 @@ export default function QueuePage() {
                         {p.preferredDoctorId ? `پزشک دلخواه: ${displayName(doctors.find((d) => d.id === p.preferredDoctorId))}` : "پزشک خاصی انتخاب نکرده است"}
                       </span>
                       {p.waitingMessages > 0 && (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-ink px-1.5 font-medium leading-6 text-white" data-waiting-messages>
+                        <span className="inline-flex items-center gap-1 rounded-md bg-brand-600 px-1.5 font-medium leading-6 text-white" data-waiting-messages>
                           <MessageCircle size={12} />
                           {toFa(p.waitingMessages)} پیام در انتظار
                         </span>

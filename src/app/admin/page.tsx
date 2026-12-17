@@ -94,7 +94,7 @@ export default function AdminHomePage() {
               const shown = Math.abs(left);
               return (
                 <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-raised font-medium text-muted">{p.firstName?.[0]}</span>
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-100 font-semibold text-brand-800">{p.firstName?.[0]}</span>
                   <div className="min-w-0">
                     <p className="font-medium">{displayName(p)}</p>
                     <p className="text-sm text-muted">

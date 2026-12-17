@@ -84,7 +84,7 @@ export default function UsersPage() {
               {people.map((u) => (
                 <li key={u.id} className="py-4">
                   <div className={`flex flex-wrap items-center gap-x-4 gap-y-2 ${u.disabledAt ? "opacity-55" : ""}`}>
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised font-medium text-muted">{u.firstName?.[0]}</span>
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-100 font-semibold text-brand-800">{u.firstName?.[0]}</span>
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-2 font-medium">
                         {displayName(u)}

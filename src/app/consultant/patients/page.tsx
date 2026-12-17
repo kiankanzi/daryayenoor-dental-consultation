@@ -57,7 +57,7 @@ export default function PatientsPage() {
                 return (
                   <li key={patient.id}>
                     <Link href={`/consultant/patient?id=${patient.id}`} className="group flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl px-2 py-4 transition-colors hover:bg-canvas">
-                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised font-medium text-muted">{patient.firstName?.[0]}</span>
+                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-100 font-semibold text-brand-800">{patient.firstName?.[0]}</span>
                       <span className="min-w-0">
                         <span className="block font-medium">{displayName(patient)}</span>
                         <span dir="ltr" className="nums block text-end text-sm text-faint">

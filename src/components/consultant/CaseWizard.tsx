@@ -48,9 +48,9 @@ export default function CaseWizard({ patient, doctors, onDone, onCancel }: { pat
       <ol className="mb-7 grid grid-cols-4 gap-2">
         {STEPS.map((label, i) => (
           <li key={label} aria-current={i === step ? "step" : undefined}>
-            <span className={`block h-1 rounded-full transition-colors duration-200 ${i <= step ? "bg-ink" : "bg-line"}`} />
+            <span className={`block h-1 rounded-full transition-colors duration-200 ${i <= step ? "bg-brand-600" : "bg-line"}`} />
             <span className={`mt-2 flex items-center gap-1.5 text-[0.8125rem] sm:text-sm ${i === step ? "font-medium text-ink" : "text-faint"}`}>
-              <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs ${i < step ? "bg-ink text-white" : i === step ? "text-brand-700 ring-[1.5px] ring-brand-600" : "ring-1 ring-line-strong"}`}>{i < step ? <Check size={12} strokeWidth={3} /> : toFa(i + 1)}</span>
+              <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs ${i < step ? "bg-brand-600 text-white" : i === step ? "text-brand-700 ring-[1.5px] ring-brand-600" : "ring-1 ring-line-strong"}`}>{i < step ? <Check size={12} strokeWidth={3} /> : toFa(i + 1)}</span>
               {label}
             </span>
           </li>

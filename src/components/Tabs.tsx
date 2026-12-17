@@ -17,7 +17,7 @@ export default function Tabs<T extends string>({ options, value, onChange, label
     <div role="group" aria-label={label} className={`-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 ${className}`}>
       <div className="flex min-w-max gap-6 border-b border-line">
         {options.map(([id, text]) => (
-          <button key={id} type="button" aria-pressed={id === value} onClick={() => onChange(id)} className={`relative -mb-px whitespace-nowrap border-b-2 pb-2.5 pt-1 text-[0.9375rem] transition-colors ${id === value ? "border-brand-600 font-medium text-ink" : "border-transparent text-muted hover:text-ink"}`}>
+          <button key={id} type="button" aria-pressed={id === value} onClick={() => onChange(id)} className={`relative -mb-px whitespace-nowrap border-b-2 pb-2.5 pt-1 text-[0.9375rem] transition-colors ${id === value ? "border-brand-600 font-semibold text-brand-700" : "border-transparent text-muted hover:text-ink"}`}>
             {text}
           </button>
         ))}

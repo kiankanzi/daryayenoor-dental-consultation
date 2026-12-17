@@ -53,7 +53,7 @@ export default function Shell({ nav, subtitle, badges = {}, locked, children }: 
       <Bell size={19} />
       {/* the count sits beside the bell, not over it */}
       {news > 0 && (
-        <span className="nums min-w-5 rounded-md bg-ink px-1 text-center text-xs font-medium leading-5 text-white" data-bell-count>
+        <span className="nums min-w-5 rounded-md bg-brand-600 px-1 text-center text-xs font-medium leading-5 text-white" data-bell-count>
           {toFa(news)}
         </span>
       )}
@@ -93,11 +93,11 @@ export default function Shell({ nav, subtitle, badges = {}, locked, children }: 
                 <span className="sr-only">، هنوز در دسترس نیست</span>
               </button>
             ) : (
-              <Link key={href} href={href} aria-current={active === href ? "page" : undefined} data-tour={`nav-${href}`} className={`flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 transition-colors ${active === href ? "bg-raised font-medium text-ink [&>svg]:text-brand-600" : "text-muted hover:bg-raised/60 hover:text-ink"}`}>
+              <Link key={href} href={href} aria-current={active === href ? "page" : undefined} data-tour={`nav-${href}`} className={`flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 transition-colors ${active === href ? "bg-brand-50 font-medium text-brand-800 [&>svg]:text-brand-600" : "text-muted hover:bg-raised hover:text-ink"}`}>
                 <Icon size={18} />
                 {label}
                 {badges[href] > 0 && (
-                  <span className="nums ms-auto min-w-6 rounded-md bg-white px-1.5 text-center text-xs font-medium leading-6 text-ink ring-1 ring-line-strong" data-badge>
+                  <span className="nums ms-auto min-w-6 rounded-md bg-brand-600 px-1.5 text-center text-xs font-medium leading-6 text-white" data-badge>
                     {toFa(badges[href])}
                     <span className="sr-only"> مورد تازه</span>
                   </span>
@@ -114,7 +114,7 @@ export default function Shell({ nav, subtitle, badges = {}, locked, children }: 
         )}
         <div className="mt-auto border-t border-line pt-4">
           <div className="flex items-center gap-3 px-2">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-raised text-sm font-medium text-muted">{user.firstName?.[0]}</span>
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-100 text-sm font-semibold text-brand-800">{user.firstName?.[0]}</span>
             <p className="min-w-0 truncate text-sm font-medium">{displayName(user)}</p>
           </div>
           <button type="button" onClick={signOut} className="mt-2 flex min-h-10 w-full items-center gap-3 rounded-xl px-3 py-2 text-sm text-muted transition-colors hover:bg-raised hover:text-ink">
@@ -156,12 +156,12 @@ export default function Shell({ nav, subtitle, badges = {}, locked, children }: 
               <span className="sr-only">، هنوز در دسترس نیست</span>
             </button>
           ) : (
-          <Link key={href} href={href} aria-current={active === href ? "page" : undefined} data-tour={`nav-${href}`} className={`relative flex flex-col items-center justify-center gap-0.5 text-xs transition-colors ${active === href ? "font-medium text-ink" : "text-faint"}`}>
-            {/* the page you are on: its icon takes the clinic's plum */}
-            <span className={`relative grid h-7 w-14 place-items-center ${active === href ? "text-brand-600" : ""}`}>
+          <Link key={href} href={href} aria-current={active === href ? "page" : undefined} data-tour={`nav-${href}`} className={`relative flex flex-col items-center justify-center gap-0.5 text-xs transition-colors ${active === href ? "font-medium text-brand-800" : "text-faint"}`}>
+            {/* the page you are on: its icon sits on a pill of the clinic's plum */}
+            <span className={`relative grid h-7 w-14 place-items-center rounded-full transition-colors ${active === href ? "bg-brand-100 text-brand-700" : ""}`}>
               <Icon size={20} />
               {badges[href] > 0 && (
-                <span className="nums absolute -top-1.5 end-1 min-w-5 rounded-md bg-ink px-1 text-center text-[0.6875rem] font-medium leading-5 text-white ring-2 ring-white" data-badge>
+                <span className="nums absolute -top-1.5 end-1 min-w-5 rounded-md bg-brand-600 px-1 text-center text-[0.6875rem] font-medium leading-5 text-white ring-2 ring-white" data-badge>
                   {toFa(badges[href])}
                   <span className="sr-only"> مورد تازه</span>
                 </span>

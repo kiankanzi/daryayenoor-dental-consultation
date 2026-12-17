@@ -77,7 +77,7 @@ export default function Conversation({ patientId, peer, backHref }: Props) {
         <Link href={backHref} aria-label="بازگشت" className="-ms-1 grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted hover:bg-raised lg:hidden">
           <ArrowRight size={18} />
         </Link>
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-raised font-medium text-muted">{thread.title.replace(/^دکتر /, "")[0]}</span>
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-100 font-semibold text-brand-800">{thread.title.replace(/^دکتر /, "")[0]}</span>
         <div className="min-w-0">
           <h2 className="truncate font-medium leading-6">{thread.title}</h2>
           <p className="truncate text-[0.8125rem] text-faint">{thread.subtitle}</p>

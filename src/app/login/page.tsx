@@ -8,7 +8,7 @@ import { AREA_HOME, areaOf, useArea, useSession } from "@/components/SessionProv
 import { ArchDrawing, CLINIC_NAME, CLINIC_SITE, Logo } from "@/components/Brand";
 import Spinner from "@/components/Spinner";
 
-const STEPS = ["با شماره موبایل ثبت‌نام می‌کنید.", `اکانت منیجر کلینیک حداکثر تا ${toFa(CONSULTANT_PROMISE_MINUTES)} دقیقه با شما تماس می‌گیرد و مشکل شما را ثبت می‌کند.`, "با دندانپزشک تماس تصویری می‌گیرید و تشخیص و طرح درمان خود را دریافت می‌کنید."];
+const STEPS = ["با شماره موبایل ثبت‌نام می‌کنید.", "اکانت منیجر کلینیک با شما تماس می‌گیرد و مشکل شما را ثبت می‌کند.", "با دندانپزشک تماس تصویری می‌گیرید و تشخیص و طرح درمان خود را دریافت می‌کنید."];
 
 export default function LoginPage() {
   const ready = useArea("guest");
@@ -91,50 +91,66 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-canvas lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      {/* the clinic, on wide screens: what happens after sign-in, over the dental arch drawn from the chart */}
-      <aside className="relative hidden overflow-hidden border-e border-line bg-white px-14 pt-10 lg:flex lg:flex-col">
-        <div className="flex items-center gap-3">
-          <Logo size={48} />
+      {/* the clinic, on wide screens: a deep plum panel with what happens after sign-in, over the dental arch drawn in gold */}
+      <aside className="login-panel relative hidden overflow-hidden px-14 pt-10 text-white lg:flex lg:flex-col">
+        <div className="relative z-10 flex items-center gap-3.5">
+          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-white/10 ring-1 ring-white/15">
+            <Logo size={44} tone="light" />
+          </span>
           <div>
             <p className="font-semibold leading-7">{CLINIC_NAME}</p>
-            <a href={`https://${CLINIC_SITE}`} target="_blank" rel="noreferrer" dir="ltr" className="text-sm text-faint underline-offset-4 hover:text-ink hover:underline">
+            <a href={`https://${CLINIC_SITE}`} target="_blank" rel="noreferrer" dir="ltr" className="text-sm text-brand-200 underline-offset-4 hover:text-white hover:underline">
               {CLINIC_SITE}
             </a>
           </div>
         </div>
-        <div className="relative z-10 mt-[min(9vh,5rem)] max-w-md">
-          <p className="eyebrow">مشاورهٔ آنلاین دندانپزشکی</p>
-          <h1 className="mt-3 text-[2.125rem] font-semibold leading-[1.4]">مشاوره با دندانپزشک، بدون آمدن به کلینیک</h1>
+        <div className="relative z-10 mt-[min(8vh,4.5rem)] max-w-md">
+          <p className="text-sm font-medium text-gold-400">مشاورهٔ آنلاین دندانپزشکی</p>
+          <h1 className="mt-3 text-[2.5rem] font-bold leading-[1.35]">
+            مشاوره با دندانپزشک، <span className="block text-gold-400">بدون آمدن به کلینیک</span>
+          </h1>
+          <CallPromise className="mt-7" />
           <ol className="mt-8 space-y-4">
             {STEPS.map((step, i) => (
               <li key={i} className="flex gap-3.5">
-                <span className="nums mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm text-muted ring-1 ring-line-strong">{toFa(i + 1)}</span>
-                <span className="leading-8 text-muted">{step}</span>
+                <span className="nums mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gold-400 text-sm font-semibold text-brand-900">{toFa(i + 1)}</span>
+                <span className="leading-8 text-brand-100">{step}</span>
               </li>
             ))}
           </ol>
-          <ClinicContact className="mt-8" />
+          <ClinicContact className="mt-8" tone="dark" />
         </div>
-        {/* the upper arch rises from the foot of the panel, clear of the text; short screens leave it out */}
-        <ArchDrawing className="pointer-events-none absolute inset-x-0 bottom-0 mx-auto h-[min(36rem,68vh)] w-auto max-w-none translate-y-1/2 [@media(max-height:720px)]:hidden" />
+        {/* the upper arch rises from the foot of the panel into the space under the text; where that space is too short, it is left out */}
+        <div className="login-arch">
+          <ArchDrawing tone="light" />
+        </div>
       </aside>
 
       {/* the form */}
-      <main className="flex min-h-screen flex-col px-5 pb-10 pt-8 sm:px-10 lg:min-h-0 lg:justify-center lg:py-12">
-        <div className="mx-auto w-full max-w-[25rem]">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <Logo size={48} />
+      <main className="flex min-h-screen flex-col pb-10 lg:min-h-0 lg:justify-center lg:px-10 lg:py-12">
+        {/* on a phone: a plum band with the clinic, which the form card overlaps */}
+        <div className="login-panel relative overflow-hidden rounded-b-[2rem] px-5 pb-24 pt-7 text-white sm:px-10 lg:hidden">
+          <div className="relative z-10 mx-auto flex max-w-[25rem] items-center gap-3">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/10 ring-1 ring-white/15">
+              <Logo size={38} tone="light" />
+            </span>
             <div>
               {/* on a phone the clinic's name is the page's heading; on a wide screen the side panel has it */}
               <h1 className="font-semibold leading-6">{CLINIC_NAME}</h1>
-              <p className="text-sm text-faint">مشاورهٔ آنلاین دندانپزشکی</p>
+              <p className="text-sm text-brand-200">مشاورهٔ آنلاین دندانپزشکی</p>
             </div>
           </div>
-          <div className="card p-6 sm:p-8">
+          <p className="relative z-10 mx-auto mt-6 max-w-[25rem] text-[1.625rem] font-bold leading-[1.45]">
+            مشاوره با دندانپزشک، <span className="block text-gold-400">بدون آمدن به کلینیک</span>
+          </p>
+        </div>
+        <div className="relative z-10 mx-auto -mt-16 w-full max-w-[25rem] px-5 sm:px-0 lg:mt-0">
+          <div className="card login-card p-6 sm:p-8">
           {!mobile ? (
             // the first view is there at once; it only fades in when someone comes back to it
             <form key="mobile" onSubmit={submitMobile} noValidate className={cameBack ? "fade" : undefined}>
-              <h2 className="text-2xl font-semibold">ورود یا ثبت‌نام</h2>
+              <p className="eyebrow">خوش آمدید</p>
+              <h2 className="mt-1 text-2xl font-semibold">ورود یا ثبت‌نام</h2>
               <p className="mt-2 text-muted">شماره موبایل خود را وارد کنید تا کد تأیید برایتان پیامک شود.</p>
               <label htmlFor="mobile" className="mt-6 block text-[0.9375rem] font-medium">
                 شماره موبایل
@@ -158,7 +174,7 @@ export default function LoginPage() {
                   {error}
                 </p>
               )}
-              <button type="submit" className="btn btn-primary mt-6 w-full !min-h-12" disabled={busy || !mobileInput.trim()}>
+              <button type="submit" className="btn btn-primary btn-glow mt-6 w-full !min-h-12" disabled={busy || !mobileInput.trim()}>
                 {busy && <Spinner />}
                 {busy ? "در حال ارسال…" : "دریافت کد تأیید"}
               </button>
@@ -197,7 +213,7 @@ export default function LoginPage() {
                   {Array.from({ length: OTP_LENGTH }, (_, i) => {
                     const active = focused && i === Math.min(code.length, OTP_LENGTH - 1);
                     return (
-                      <span key={i} className={`grid h-14 place-items-center rounded-xl border bg-white text-2xl font-medium transition-[border-color,box-shadow] ${error ? "border-danger" : active ? "border-brand-600 shadow-[inset_0_0_0_1px_var(--color-brand-600)]" : "border-line-strong"}`}>
+                      <span key={i} className={`grid h-14 place-items-center rounded-xl border bg-white text-2xl font-medium transition-[border-color,box-shadow] ${error ? "border-danger" : active ? "border-brand-600 shadow-[inset_0_0_0_1px_var(--color-brand-600)]" : code[i] ? "border-brand-300 bg-brand-50" : "border-edge"}`}>
                         {code[i] && toFa(code[i])}
                       </span>
                     );
@@ -223,7 +239,7 @@ export default function LoginPage() {
                   {error}
                 </p>
               )}
-              <button type="submit" className="btn btn-primary mt-6 w-full !min-h-12" disabled={busy || code.length !== OTP_LENGTH}>
+              <button type="submit" className="btn btn-primary btn-glow mt-6 w-full !min-h-12" disabled={busy || code.length !== OTP_LENGTH}>
                 {busy && <Spinner />}{busy ? "در حال بررسی…" : "تأیید و ورود"}
               </button>
               <div className="mt-3 flex items-center justify-between text-sm">
@@ -246,10 +262,11 @@ export default function LoginPage() {
             </form>
           )}
           </div>
-          <ol className="mt-8 space-y-4 lg:hidden">
+          <CallPromise className="mt-8 lg:hidden" light />
+          <ol className="mt-6 space-y-4 lg:hidden">
             {STEPS.map((step, i) => (
               <li key={i} className="flex gap-3 text-[0.9375rem]">
-                <span className="nums grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm text-muted ring-1 ring-line-strong">{toFa(i + 1)}</span>
+                <span className="nums grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-100 text-sm font-semibold text-brand-800">{toFa(i + 1)}</span>
                 <span className="leading-7 text-muted">{step}</span>
               </li>
             ))}
@@ -262,19 +279,19 @@ export default function LoginPage() {
 }
 
 /** The clinic's contact details, once an admin has entered them. */
-function ClinicContact({ className }: { className: string }) {
+function ClinicContact({ className, tone = "light" }: { className: string; tone?: "light" | "dark" }) {
   const [info, setInfo] = useState<ClinicInfo | null>(null);
   useEffect(() => {
     getClinicInfo().then(setInfo);
   }, []);
   if (!info || !(info.phone || info.address || info.licence || info.hours)) return null;
   return (
-    <dl className={`space-y-1 text-sm leading-7 text-muted ${className}`} data-clinic-contact>
+    <dl className={`space-y-1 text-sm leading-7 ${tone === "dark" ? "text-brand-100 [&_dt]:text-white" : "text-muted [&_dt]:text-ink"} ${className}`} data-clinic-contact>
       {info.phone && (
         <div className="flex gap-2">
-          <dt className="shrink-0 text-ink">تلفن:</dt>
+          <dt className="shrink-0">تلفن:</dt>
           <dd dir="ltr">
-            <a href={`tel:${info.phone.replace(/[^0-9+]/g, "")}`} className="underline-offset-4 hover:text-ink hover:underline">
+            <a href={`tel:${info.phone.replace(/[^0-9+]/g, "")}`} className="underline-offset-4 hover:underline">
               {toFa(info.phone)}
             </a>
           </dd>
@@ -282,22 +299,35 @@ function ClinicContact({ className }: { className: string }) {
       )}
       {info.hours && (
         <div className="flex gap-2">
-          <dt className="shrink-0 text-ink">ساعات پاسخ‌گویی:</dt>
+          <dt className="shrink-0">ساعات پاسخ‌گویی:</dt>
           <dd>{info.hours}</dd>
         </div>
       )}
       {info.address && (
         <div className="flex gap-2">
-          <dt className="shrink-0 text-ink">نشانی:</dt>
+          <dt className="shrink-0">نشانی:</dt>
           <dd>{info.address}</dd>
         </div>
       )}
       {info.licence && (
         <div className="flex gap-2">
-          <dt className="shrink-0 text-ink">شمارهٔ پروانه:</dt>
+          <dt className="shrink-0">شمارهٔ پروانه:</dt>
           <dd>{toFa(info.licence)}</dd>
         </div>
       )}
     </dl>
+  );
+}
+
+/** The clinic's promise, in large figures: a call within 30 minutes of signing up. */
+function CallPromise({ className, light }: { className: string; light?: boolean }) {
+  return (
+    <p className={`flex items-center gap-4 rounded-2xl px-5 py-4 ${light ? "bg-gold-50 ring-1 ring-gold-200" : "bg-white/[0.07] ring-1 ring-white/10"} ${className}`}>
+      <span className={`nums shrink-0 text-[2.75rem] font-bold leading-none ${light ? "text-gold-700" : "text-gold-400"}`}>{toFa(CONSULTANT_PROMISE_MINUTES)}</span>
+      <span className={`text-[0.9375rem] leading-7 ${light ? "text-ink" : "text-brand-100"}`}>
+        <span className={`block font-semibold ${light ? "text-ink" : "text-white"}`}>دقیقه</span>
+        حداکثر زمان تا تماس اکانت منیجر کلینیک پس از ثبت‌نام
+      </span>
+    </p>
   );
 }

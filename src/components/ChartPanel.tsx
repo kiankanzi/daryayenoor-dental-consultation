@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { BookOpen, History, ListChecks } from "lucide-react";
 import { VIEWS, ageOf, defaultDentition, dentitionOptions, useChartView } from "@/components/chart-options";
 import ToothChart, { ChartHistory, ChartLegend } from "@/components/ToothChart";
@@ -43,8 +43,8 @@ export default function ChartPanel({ marks, person, heading, withSample, emptyTe
   const sampleShown = useMemo(() => currentState(SAMPLE_MARKS), []);
   const toggle = (what: "legend" | "history") => setBelow((v) => (v === what ? null : what));
   const tab = (what: "legend" | "history", label: string, Icon: typeof History) => (
-    <button type="button" onClick={() => toggle(what)} aria-expanded={below === what} className={`flex items-center gap-2 rounded-lg px-2.5 py-1 text-sm transition-colors ${below === what ? "bg-raised font-medium text-ink" : "text-muted hover:text-ink"}`}>
-      <Icon size={17} />
+    <button type="button" onClick={() => toggle(what)} aria-expanded={below === what} className="chip">
+      <Icon size={16} />
       {label}
     </button>
   );
@@ -72,15 +72,15 @@ export default function ChartPanel({ marks, person, heading, withSample, emptyTe
       </div>
 
       {!sample && moments.length > 1 && (
-        <div className="mb-6 rounded-xl border border-line px-4 pb-3 pt-3.5" data-timeline>
+        <div className="mb-6 rounded-xl border border-brand-100 bg-brand-50/60 px-4 pb-3 pt-3.5" data-timeline>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <History size={16} className="shrink-0 text-faint" />
+            <History size={16} className="shrink-0 text-brand-600" />
             <label htmlFor="chart-timeline" className="font-medium">
               تاریخچهٔ نمودار
             </label>
-            <span className="text-faint">نشانگر را بکشید تا نمودار در آن تاریخ را ببینید.</span>
+            <span className="text-muted">نشانگر را بکشید تا نمودار در آن تاریخ را ببینید.</span>
             {at && (
-              <button type="button" onClick={() => setChosen(null)} className="ms-auto font-medium text-ink underline-offset-4 hover:underline">
+              <button type="button" onClick={() => setChosen(null)} className="ms-auto font-medium text-brand-700 underline-offset-4 hover:underline">
                 بازگشت به اکنون
               </button>
             )}
@@ -93,13 +93,14 @@ export default function ChartPanel({ marks, person, heading, withSample, emptyTe
             max={moments.length - 1}
             step={1}
             value={at ? position : moments.length - 1}
+            style={{ "--fill": `${((at ? position : moments.length - 1) / (moments.length - 1)) * 100}%` } as CSSProperties}
             onChange={(e) => {
               const i = Number(e.target.value);
               setChosen(i >= moments.length - 1 ? null : moments[i]);
             }}
             aria-valuetext={at ? formatDateTime(at) : "اکنون"}
           />
-          <div className="flex justify-between text-[0.8125rem] text-faint">
+          <div className="flex justify-between text-[0.8125rem] text-muted">
             <span>{formatJalali(moments[0])}</span>
             <span>اکنون</span>
           </div>
