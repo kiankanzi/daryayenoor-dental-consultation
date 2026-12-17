@@ -124,7 +124,7 @@ export default function BookingCalendar({ load, value, onChange }: Props) {
                 {d.open || taken ? (
                   <span className="flex w-full flex-col items-center gap-0.5 text-[10px] leading-3 sm:text-[11px]">
                     <span className={on ? "text-white" : free ? "text-emerald-700" : "text-faint"}>{free ? `${toFa(free)} آزاد` : "پر"}</span>
-                    {taken > 0 && <span className={on ? "text-white/80" : "text-brand-500"}>{toFa(taken)} رزرو</span>}
+                    {taken > 0 && <span className={on ? "text-white/90" : "text-brand-600"}>{toFa(taken)} رزرو</span>}
                     {/* the day at a glance: free and booked times as a bar */}
                     <span className="mt-0.5 flex h-1 w-4/5 overflow-hidden rounded-full bg-brand-100">
                       <span className={on ? "bg-white" : "bg-emerald-500"} style={{ width: `${(free / Math.max(1, free + taken)) * 100}%` }} />

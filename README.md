@@ -248,16 +248,16 @@ the letters and weights the app uses (`src/app/fonts/`). Motion is short and onl
 something (a sheet rising, a step changing); pages do not fade in, and people who ask their device for
 less motion get fades instead of movement.
 
-**Speed and accessibility (December 2026).** Measured with Lighthouse 12 on a production build, as a
+**Speed and accessibility (December 2026, measured again after the soft mauve redesign).** Measured with Lighthouse 12 on a production build, as a
 mid-range phone on a slow 4G connection (Lighthouse's "mobile") and as a desktop; median of three runs
 (range in brackets):
 
 | Page | Mobile | Desktop | Accessibility | Best practices |
 |---|---|---|---|---|
-| Sign-in (`/login`) | 97 (95–98) | 100 | 100 | 100 |
-| Root address (`/`, the same form) | 95 (94–97) | 100 | 100 | 100 |
+| Sign-in (`/login`) | 96 (93–98) | 100 | 100 | 100 |
+| Root address (`/`, the same form) | 95 (95–97) | 100 | 100 | 100 |
 | Account manager's queue | 94 (93–94) | 100 | 100 | 100 |
-| Patient home | 87 (84–88) | 100 | 100 | 100 |
+| Patient home | 88 (86–88) | 100 | 100 | 100 |
 
 Lighthouse's mobile score moves by a few points from run to run, and PageSpeed Insights will too.
 

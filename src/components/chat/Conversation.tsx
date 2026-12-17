@@ -111,14 +111,14 @@ export default function Conversation({ patientId, peer, backHref }: Props) {
                   )}
                   <div className={`flex ${own ? "justify-end" : "justify-start"} ${before && before.senderId !== m.senderId && !newDay ? "mt-3" : ""}`}>
                     <div className={`fade max-w-[85%] rounded-2xl px-3.5 py-2 sm:max-w-[70%] ${own ? "rounded-ee-md bg-brand-600 text-white" : "rounded-es-md bg-brand-50 text-ink"}`} data-mine={m.mine || undefined}>
-                      {named && <p className={`mb-0.5 text-xs font-bold ${own ? "text-white/80" : "text-brand-700"}`}>{m.sender}</p>}
+                      {named && <p className={`mb-0.5 text-xs font-bold ${own ? "text-white/90" : "text-brand-700"}`}>{m.sender}</p>}
                       {m.fileId && <Attachment file={m.file ?? null} own={own} />}
                       {m.text && (
                         <p dir="auto" className="whitespace-pre-wrap break-words text-[15px] leading-7">
                           {m.text}
                         </p>
                       )}
-                      <p className={`text-left text-[11px] tabular-nums ${own ? "text-white/70" : "text-faint"}`}>{formatTime(m.at)}</p>
+                      <p className={`text-left text-[11px] tabular-nums ${own ? "text-white/90" : "text-faint"}`}>{formatTime(m.at)}</p>
                     </div>
                   </div>
                 </li>
@@ -141,7 +141,7 @@ export default function Conversation({ patientId, peer, backHref }: Props) {
 function Attachment({ file, own }: { file: MediaFile | null; own: boolean }) {
   const isImage = !!file && isPicture(file.mime);
   const url = useObjectUrl(file?.id ?? "", isImage);
-  if (!file) return <p className={`text-sm italic ${own ? "text-white/80" : "text-muted"}`}>این فایل از مدارک بیمار حذف شده است.</p>;
+  if (!file) return <p className={`text-sm italic ${own ? "text-white/90" : "text-muted"}`}>این فایل از مدارک بیمار حذف شده است.</p>;
   if (isImage)
     return (
       <button type="button" onClick={() => openFile(file)} aria-label={`باز کردن ${file.name}`} className="my-1 block overflow-hidden rounded-xl bg-white/20">
@@ -156,7 +156,7 @@ function Attachment({ file, own }: { file: MediaFile | null; own: boolean }) {
         <span className="block truncate text-sm font-semibold" dir="auto">
           {file.name}
         </span>
-        <span className={`block text-xs ${own ? "text-white/75" : "text-muted"}`}>{formatFileSize(file.size)}</span>
+        <span className={`block text-xs ${own ? "text-white/90" : "text-muted"}`}>{formatFileSize(file.size)}</span>
       </span>
     </button>
   );
