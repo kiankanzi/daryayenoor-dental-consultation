@@ -2,19 +2,18 @@
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut, Wallet } from "lucide-react";
+import { Compass, LogOut, Wallet } from "lucide-react";
+import { TOUR_AGAIN } from "@/components/patient-tour";
 import { useSession } from "@/components/SessionProvider";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { PaymentList } from "@/components/records";
-import { useMode } from "@/components/useMode";
-import { displayName, getPerson, listPayments, logout, resetDemo, type Payment, type User } from "@/lib/api";
+import { displayName, getPerson, listPayments, logout, type Payment, type User } from "@/lib/api";
 import { ageFromBirthYear, formatJalali, formatMobile, toFa } from "@/lib/format";
 import { Loading } from "@/components/Loading";
 
 export default function AccountPage() {
   const { user, setUser } = useSession();
   const router = useRouter();
-  const mode = useMode();
   const [payments, setPayments] = useState<Payment[]>([]);
   const [preferred, setPreferred] = useState<User | null>(null);
   useEffect(() => {
@@ -64,7 +63,21 @@ export default function AccountPage() {
         )}
       </section>
 
-      <section className="flex flex-wrap items-center gap-4" style={{ "--i": 3 } as CSSProperties}>
+      <section className="flex flex-wrap items-center gap-3" style={{ "--i": 3 } as CSSProperties}>
+        <button
+          type="button"
+          className="btn btn-line"
+          data-tour-again
+          onClick={() => {
+            try {
+              sessionStorage.setItem(TOUR_AGAIN, "1");
+            } catch {}
+            router.push("/home");
+          }}
+        >
+          <Compass size={18} />
+          دیدن دوبارهٔ راهنمای پنل
+        </button>
         <button type="button" onClick={signOut} className="btn btn-line">
           <LogOut size={18} className="-scale-x-100" />
           خروج از حساب

@@ -25,6 +25,7 @@ const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 async function person(browser, name, viewport) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
+  await data.dismissTours(page);
   page.on('console', (m) => m.type() === 'error' && errors.push(`${name}: ${m.text()}`));
   page.on('pageerror', (e) => errors.push(`${name}: PAGEERROR ${e.message}`));
   page.on('dialog', (d) => d.accept());
@@ -334,7 +335,11 @@ const piece = (base, cookie, id, part) => fetch(`${base}/api/file/?${new URLSear
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'daryayenoor-sms-'));
   const folder = path.join(work, 'data');
   const OWNER = '09121112233', OWNER2 = '09121112244', NEW = '09120000001', NEW2 = '09120000002', DOCTOR = '09120000003', MANAGER = '09120000004', BUSY = '09120000009', PLANTED = '09120000666';
-  const smsSettings = { SMSIR_API_KEY: 'test-key', SMSIR_TEMPLATE_ID: '123456', SMSIR_URL: `http://localhost:${sms.address().port}/v1/send/verify`, ADMIN_MOBILE: `${OWNER}, ۰۹۱۲۱۱۱۲۲۴۴` };
+  const smsSettings = { SMSIR_API_KEY: 'test-key', SMSIR_TEMPLATE_ID: '123456', SMSIR_URL: `http://localhost:${sms.address().port}/v1/send/verify`, ADMIN_MOBILE: `${OWNER}, ۰۹۱۲۱۱۱۲۲۴۴`,
+    // some of the clinic's messages have their sms.ir templates set up, one does not
+    SMSIR_TEMPLATE_QUEUE: '201', SMSIR_TEMPLATE_CLAIMED: '202', SMSIR_TEMPLATE_UNLOCKED: '203', SMSIR_TEMPLATE_LATE: '204',
+    // look for what time has made due at every request, not once a minute
+    SWEEP_EVERY_SECONDS: '0' };
   const lastCode = (mobile) => inbox.filter((m) => m.mobile === mobile).pop().parameters[0].value;
   const modeOf = async (base) => (await fetch(`${base}/api/mode/`)).json();
   const apps = [];
@@ -417,6 +422,53 @@ const piece = (base, cookie, id, part) => fetch(`${base}/api/file/?${new URLSear
     // the owner puts the real staff in place
     ok('the owner adds an account manager and a doctor', !refused(await data.rpc(S, 'createUser', ['consultant', { firstName: 'یگانه', lastName: 'رحمانی', mobile: MANAGER }], owner)) && !refused(await data.rpc(S, 'createUser', ['doctor', { firstName: 'سارا', lastName: 'نمونه', mobile: DOCTOR, specialty: 'دندانپزشک عمومی', fee: 300000 }], owner)));
     for (const role of ['owner', 'constructor', '__proto__', ['admin']]) ok(`a made-up role (${JSON.stringify(role)}) is refused`, refused(await data.rpc(S, 'createUser', [role, { firstName: 'سارا', lastName: 'نمونه', mobile: '09120000008' }], owner)));
+
+    // text messages: each event's message goes out through its own sms.ir template, once the change is saved
+    const until = async (test, ms = 8000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await test()) return true; await new Promise((r) => setTimeout(r, 150)); } return false; };
+    const sentTo = (mobile, templateId) => inbox.filter((m) => m.mobile === mobile && m.templateId === templateId);
+    const settled = () => until(async () => (await data.rpc(S, 'listSms', [], owner)).result.every((m) => m.status !== 'waiting' && m.status !== 'sending'));
+    const P3 = '09120000005', P4 = '09120000006';
+    const p3 = {};
+    await data.rpc(S, 'requestOtp', [P3], p3);
+    await data.rpc(S, 'verifyOtp', [P3, lastCode(P3)], p3);
+    const p3me = (await data.rpc(S, 'completeProfile', [{ firstName: 'مریم', lastName: 'نمونه', birthYear: 1365, gender: 'female' }], p3)).result;
+    ok('a new patient waiting: each account manager gets a message', (await until(() => sentTo(MANAGER, 201).length === 1)) && sentTo(MANAGER, 201)[0].parameters.some((p) => p.name === 'PATIENT' && p.value.includes('مریم')));
+    const mgr = {};
+    await data.rpc(S, 'requestOtp', [MANAGER], mgr);
+    await data.rpc(S, 'verifyOtp', [MANAGER, lastCode(MANAGER)], mgr);
+    await data.rpc(S, 'claimPatient', [p3me.id], mgr);
+    ok('taken on: the patient is told who will call', (await until(() => sentTo(P3, 202).length === 1)) && sentTo(P3, 202)[0].parameters.some((p) => p.name === 'MANAGER' && p.value.includes('یگانه')) && sentTo(P3, 202)[0].parameters.some((p) => p.name === 'NAME' && p.value === 'مریم'));
+    await data.rpc(S, 'confirmContact', [p3me.id], mgr);
+    ok('the call recorded: the patient is told the whole panel is open', await until(() => sentTo(P3, 203).length === 1));
+    const doctorId = (await data.rpc(S, 'listUsers', [], owner)).result.find((u) => u.mobile === DOCTOR).id;
+    ok('a consultation for a doctor', !refused(await data.rpc(S, 'createCase', [p3me.id, { title: 'معاینه', problems: [{ tags: ['درد'], text: 'درد', teeth: [16], areas: [], unsure: false }], goal: { fullCheckup: false, text: '' }, doctorId }], mgr)));
+    await settled();
+    const log = (await data.rpc(S, 'listSms', [], owner)).result;
+    const unset = log.find((m) => m.kind === 'new-patient');
+    ok('a message whose template is not set is listed, not sent', Boolean(unset) && unset.status === 'skipped' && unset.note.includes('SMSIR_TEMPLATE_NEW_PATIENT') && inbox.every((m) => m.mobile !== DOCTOR || m.templateId === 123456));
+    ok('the list holds no login codes', log.every((m) => !JSON.stringify(m.params).match(/\b\d{5}\b/)) && ['claimed', 'unlocked', 'queue'].every((k) => log.some((m) => m.kind === k && m.status === 'sent')));
+    ok('only an admin reads the list of messages', refused(await data.rpc(S, 'listSms', [], mgr)) && refused(await data.rpc(S, 'listSms', [], p3)));
+
+    // nobody takes a patient on within 30 minutes: an apology, once
+    const p4 = {};
+    await data.rpc(S, 'requestOtp', [P4], p4);
+    await data.rpc(S, 'verifyOtp', [P4, lastCode(P4)], p4);
+    const p4me = (await data.rpc(S, 'completeProfile', [{ firstName: 'نرگس', lastName: 'نمونه', birthYear: 1368, gender: 'female' }], p4)).result;
+    await until(() => sentTo(MANAGER, 201).length === 2);
+    await settled();
+    const stateFile = path.join(folder, 'state.json');
+    const stored = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+    const doc = JSON.parse(stored.data);
+    doc.users.find((u) => u.id === p4me.id).queuedAt = new Date(Date.now() - 31 * 60000).toISOString();
+    fs.writeFileSync(stateFile, JSON.stringify({ version: stored.version + 1, data: JSON.stringify(doc) }));
+    ok('the waiting patient has not been written to yet', sentTo(P4, 204).length === 0);
+    await fetch(`${S}/api/sweep/`);
+    ok('after 30 minutes without an account manager the patient gets an apology', await until(() => sentTo(P4, 204).length === 1));
+    ok('…and a notice in the app', (await data.rpc(S, 'listNotices', [], p4)).result.filter((n) => n.text.includes('پوزش')).length === 1);
+    await settled();
+    await fetch(`${S}/api/sweep/`);
+    await new Promise((r) => setTimeout(r, 800));
+    ok('…only once', sentTo(P4, 204).length === 1 && sentTo(P3, 204).length === 0);
 
     // the login page itself
     const visitor = await person(browser, 'sms', { width: 390, height: 800 });

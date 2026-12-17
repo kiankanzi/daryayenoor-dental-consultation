@@ -110,7 +110,7 @@ rebuilt in PHP (see the note at the top). The MySQL requirements below still hol
 | 20 or more "entry processes" (requests at the same moment) | Every open page asks the server every five seconds whether anything changed. |
 | Daily automatic backups of files and databases, kept 30 days | Usually JetBackup. Try one restore before launch. |
 | AutoSSL (Let's Encrypt) for the subdomain | HTTPS. |
-| Cron jobs | Not needed today. SMS reminders, when they are built, will need one. |
+| Cron jobs | One, every minute: call `https://<the app's address>/api/sweep/` (for example `curl -s https://consult.example.com/api/sweep/ > /dev/null`). It sends the apology to a patient nobody has taken on within 30 minutes, even when nobody has the app open. Without it the server still does this, but only while someone uses the app. |
 
 **What cPanel cannot do: calls.** A shared cPanel account cannot run the media server or open UDP ports.
 Calls will need a small cloud server (VPS) beside it, or an Iranian meeting service with an API (Skyroom,
@@ -142,6 +142,7 @@ be slow).
 | Variable | |
 |---|---|
 | `DATABASE_URL` | The database's address. PostgreSQL: `postgres://user:password@host:5432/name`; if the provider's database uses its own certificate, put its CA file on the server and add `?sslmode=verify-full&sslrootcert=/path/to/ca.crt`, or connect over the private network. MySQL or MariaDB: `mysql://user:password@localhost:3306/name` (on cPanel the user and database names start with the account name, such as `account_clinic`; if only a socket is open, add `?socketPath=/var/lib/mysql/mysql.sock`). A MySQL or MariaDB database on another machine must be reached over an encrypted connection; I will set that up with the provider's details. A password with symbols such as `@`, `:` or `/` must be written URL-encoded (`@` becomes `%40`). |
+| `SMSIR_TEMPLATE_CLAIMED`, `…_UNLOCKED`, `…_BOOKED_PATIENT`, `…_BOOKED_DOCTOR`, `…_RESULT`, `…_LATE`, `…_QUEUE`, `…_NEW_PATIENT`, `…_REFERRAL`, `…_SURVEY` | The sms.ir template numbers of the clinic's other text messages; the texts to register are in the README, "Text messages", and on the admin's SMS page. A message without its number is not sent. |
 | `SMSIR_API_KEY`, `SMSIR_TEMPLATE_ID`, `ADMIN_MOBILE` | SMS login; see the README, "Deploying". Setting all three erases test data and starts the clinic clean. `ADMIN_MOBILE` holds the admins' mobile numbers, separated by commas; each is always an admin. |
 | `SMSIR_CODE_PARAM` | Only if the sms.ir template's parameter is not `CODE`. |
 | `NEXT_PUBLIC_BASE_PATH` | Only if the app is served under a sub-path (`/consult`) instead of a subdomain. Must be set before the build. |
@@ -162,6 +163,11 @@ and the font have names that change whenever they change, so they can be cached 
 (`Cache-Control: public, max-age=31536000, immutable`); the pages themselves (`.html`) and `/api/` must
 not be cached. Every page asks two things as soon as it starts loading: `/api/mode/` and, through
 `/api/rpc/`, who is signed in. The PHP server must answer both the same way the current one does.
+
+**For the PHP rebuild.** Text messages are queued with each change (`sms` in the clinic's data) and
+sent just after it is saved; the PHP server needs the same: queue them in the same transaction as the
+change, send them after answering (or from the cron job), and record each one as sent, failed or
+skipped. The cron job above is then also what sends any message still waiting.
 
 **Outgoing connections.** Only HTTPS to `api.sms.ir`.
 

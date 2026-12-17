@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useState, type CSSProperties } from "react";
 import { useSearchParams } from "next/navigation";
-import { CalendarClock, ClipboardList, FolderOpen, History, Wallet } from "lucide-react";
+import { CalendarClock, ChevronLeft, ClipboardList, FolderOpen, History, Star, Wallet } from "lucide-react";
 import ActivityList from "@/components/admin/ActivityList";
 import { AppointmentList } from "@/components/appointments";
 import { usePolling } from "@/components/chat/useUnread";
@@ -12,7 +12,9 @@ import { CaseCard, PaymentList } from "@/components/records";
 import { ReferralList } from "@/components/referrals";
 import { useSession } from "@/components/SessionProvider";
 import { EmptyState, PageHeader } from "@/components/ui";
-import { listAppointments, listCases, listDoctors, listPayments, listPlans, listReferrals, listTimeline, type Activity, type Appointment, type Case, type Payment, type Referral, type TreatmentPlan, type User } from "@/lib/api";
+import { listAppointments, listCases, listDoctors, listPayments, listPlans, listReferrals, listSurveys, listTimeline, type Activity, type Appointment, type Case, type Payment, type Referral, type SurveyView, type TreatmentPlan, type User } from "@/lib/api";
+import { Stars } from "@/components/survey";
+import Link from "next/link";
 import { LoadingList } from "@/components/Loading";
 
 const TABS = [
@@ -40,6 +42,7 @@ interface Data {
   referrals: Referral[];
   payments: Payment[];
   timeline: Activity[];
+  surveys: SurveyView[];
 }
 
 export default function CasesPage() {
@@ -59,8 +62,8 @@ function Inner() {
 
   const load = useCallback(() => {
     if (!user) return;
-    Promise.all([listCases(user.id), listAppointments(user.id), listDoctors(), listPlans(user.id), listReferrals(user.id), listPayments(user.id), listTimeline(user.id)])
-      .then(([cases, appointments, doctors, plans, referrals, payments, timeline]) => setData({ cases, appointments, doctors, plans, payments, timeline, referrals }))
+    Promise.all([listCases(user.id), listAppointments(user.id), listDoctors(), listPlans(user.id), listReferrals(user.id), listPayments(user.id), listTimeline(user.id), listSurveys()])
+      .then(([cases, appointments, doctors, plans, referrals, payments, timeline, surveys]) => setData({ cases, appointments, doctors, plans, payments, timeline, referrals, surveys }))
       .catch(() => {});
   }, [user]);
   // the account manager and the doctors work on the file while the patient is looking: the page keeps up
@@ -89,6 +92,7 @@ function Inner() {
             {cases.map((c) => (
               <div key={c.id}>
                 <CaseCard c={c} appointments={appointments} doctors={doctors} plans={plans} />
+                <SurveyLine survey={data.surveys.find((s) => s.caseId === c.id)} />
                 {referrals.some((r) => r.caseId === c.id) && (
                   <div className="mx-2 mt-3">
                     <p className="mb-2 text-sm font-semibold text-muted">نظرخواهی پزشک شما از پزشک مشاور</p>
@@ -122,5 +126,24 @@ function Inner() {
         )}
       </section>
     </>
+  );
+}
+
+/** Under a finished consultation: its survey, to answer or as answered. */
+function SurveyLine({ survey }: { survey: SurveyView | undefined }) {
+  if (!survey) return null;
+  return (
+    <Link href={`/survey?id=${survey.id}`} className="mx-2 mt-2 flex items-center gap-3 rounded-2xl bg-gold-50/70 px-4 py-3 text-sm transition-colors duration-150 hover:bg-gold-50" data-survey-line={survey.answeredAt ? "answered" : "open"}>
+      <Star size={17} className="shrink-0 text-gold-700" />
+      {survey.answeredAt ? (
+        <>
+          <span className="text-muted">نظر شما ثبت شد</span>
+          <Stars value={survey.overall ?? 0} size={14} label="تجربهٔ کلی" />
+        </>
+      ) : (
+        <span className="font-semibold">نظرسنجی این مشاوره منتظر پاسخ شماست</span>
+      )}
+      <ChevronLeft size={16} className="mr-auto shrink-0 text-muted" />
+    </Link>
   );
 }

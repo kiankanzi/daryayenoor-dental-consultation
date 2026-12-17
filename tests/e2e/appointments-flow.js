@@ -11,6 +11,7 @@ const data = require('./data');
     await data.fresh(B);
     const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, permissions: ['camera', 'microphone'] });
     const page = await ctx.newPage();
+    await data.dismissTours(page);
     const errors = [];
     page.on('console', m => m.type() === 'error' && errors.push(m.text()));
     page.on('pageerror', e => errors.push('PAGEERROR ' + e.message));
@@ -232,6 +233,38 @@ const data = require('./data');
     await page.click('button:has-text("بازگشایی مشاوره")');
     await page.waitForSelector('button:has-text("بستن مشاوره")');
     ok('case reopened', true);
+    // closing it again does not ask the patient twice
+    await page.click('button:has-text("بستن مشاوره")');
+    await page.waitForSelector('button:has-text("بازگشایی مشاوره")');
+    await page.click('button:has-text("بازگشایی مشاوره")');
+    await page.waitForSelector('button:has-text("بستن مشاوره")');
+    await logout();
+
+    /* ---- the survey of the closed consultation ---- */
+    await login(P);
+    await page.waitForSelector('[data-survey-invite]');
+    ok('the patient is invited to the closed consultation\'s survey, once', (await page.locator('[data-survey-invite]').count()) === 1);
+    await page.click('[data-survey-invite]');
+    await page.waitForSelector('[data-survey-form]');
+    await page.click('[data-survey-form] button[type=submit]');
+    await page.waitForSelector('[data-survey-form] [role=alert]');
+    ok('the survey needs its stars', true);
+    for (const [name, n] of [['overall', 5], ['doctor', 4], ['consultant', 5]]) await page.locator(`[data-stars="${name}"] label`).nth(n - 1).click();
+    await page.click('[data-survey-form] label:has-text("بله")');
+    await page.fill('[data-survey-form] textarea', 'برخورد پزشک بسیار خوب بود.');
+    await shot('15-survey', 300, true);
+    await page.click('[data-survey-form] button[type=submit]');
+    await page.waitForSelector('[data-survey-answer]');
+    ok('the patient answers the survey', (await page.locator('[data-survey-form]').count()) === 0 && (await page.textContent('[data-survey-answer]')).includes('برخورد پزشک'));
+    await nav('home'); await page.waitForTimeout(1200);
+    ok('the invitation is gone once answered', (await page.locator('[data-survey-invite]').count()) === 0);
+    await logout();
+    await login(data.ADMIN);
+    await page.waitForURL(/\/admin/);
+    await page.goto(B + '/admin/surveys/');
+    await page.waitForSelector('[data-survey-row]');
+    ok('the admin reads the answer, with averages', (await page.textContent('[data-survey-row]')).includes('برخورد پزشک') && (await page.textContent('[data-survey-summary]')).includes('۵٫۰ از ۵'));
+    await shot('16-admin-surveys', 300, true);
     await logout();
 
     /* ---- a referral: plain text out, plain text back, nobody has to accept ---- */

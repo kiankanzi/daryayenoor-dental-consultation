@@ -3,11 +3,11 @@ import { SURFACES, areaTeeth, isArea, toothByFdi, whereText, type Surface } from
 import type { CallType, FileKind, Severity } from "./case-meta";
 import { BOOKING_DAYS_AHEAD, CALL_OPENS_MINUTES_BEFORE, FILE_KINDS, FILE_TYPES, LATE_WINDOW_MINUTES, MAX_FILE_BYTES, MAX_FILE_NOTE, MAX_FILE_TITLE, MAX_NAME_LENGTH, PATIENT_FILES_BYTES, SLOT_MINUTES } from "./case-meta";
 import * as browserFiles from "./files";
-import { ApiError, CONSULTANT_PROMISE_MINUTES, MAX_MESSAGE_LENGTH, OTP_LENGTH, OTP_RESEND_SECONDS, OTP_TTL_SECONDS, appointmentPhase, displayName, upcoming } from "./shared";
+import { ApiError, CONSULTANT_PROMISE_MINUTES, MAX_MESSAGE_LENGTH, MAX_SURVEY_COMMENT, OTP_LENGTH, OTP_RESEND_SECONDS, OTP_TTL_SECONDS, appointmentPhase, displayName, upcoming } from "./shared";
 
 // the small helpers the pages use without the rest of this file
 export * from "./shared";
-import { ageFromBirthYear, clinicTime, clinicWeekday, currentJalaliYear, formatDateTime, formatTime, formatToman, isoDay, normalizeMobile, toEn, toFa } from "./format";
+import { ageFromBirthYear, clinicTime, clinicWeekday, currentJalaliYear, formatDateTime, formatDay, formatTime, formatToman, isoDay, normalizeMobile, toEn, toFa } from "./format";
 import { ARCHES, CUSTOM_TREATMENT, TREATMENTS, TREATMENT_BY_ID, archOrder, type TreatmentOption, type Where } from "./treatments";
 
 // The clinic's rules: who may do what, and what each action changes.
@@ -55,6 +55,10 @@ export interface User {
   claimedAt?: string;
   /** when the account manager confirmed having spoken to the patient; the patient's panel opens fully from then */
   contactedAt?: string;
+  /** when the patient was told, by SMS and in the app, that no account manager had taken them on in time */
+  lateNoticeAt?: string;
+  /** when the patient finished or skipped the walkthrough of their panel shown at their first visit */
+  tourSeenAt?: string;
   // doctors only
   specialty?: string;
   /** consultation fee in toman */
@@ -402,6 +406,10 @@ export interface Db {
   /** when each person last read each conversation: `${userId}|${threadKey}` → time */
   reads: Record<string, string>;
   notices: Notice[];
+  /** text messages (SMS) to send or already sent, newest last; login codes are not kept here */
+  sms: SmsEntry[];
+  /** one per closed consultation */
+  surveys: Survey[];
   catalog: { prices: Record<string, number>; hidden: string[]; custom: { id: string; label: string; tooth: boolean }[] };
   clinic: ClinicInfo;
   /** server only: set once login codes go out by SMS. From then on this is the clinic's real data. */
@@ -410,9 +418,10 @@ export interface Db {
 
 const LOG_LIMIT = 500;
 const NOTICE_LIMIT = 400;
+const SMS_LIMIT = 500;
 const KEY = "daryayenoor-demo-v3";
 const OLD_KEYS = ["daryayenoor-demo-v1", "daryayenoor-demo-v2"];
-export const emptyDb = (): Db => ({ users: [], sessionUserId: null, otps: {}, cases: [], appointments: [], files: [], payments: [], referrals: [], plans: [], log: [], messages: [], reads: {}, notices: [], catalog: { prices: {}, hidden: [], custom: [] }, clinic: { phone: "", address: "", licence: "", hours: "" } });
+export const emptyDb = (): Db => ({ users: [], sessionUserId: null, otps: {}, cases: [], appointments: [], files: [], payments: [], referrals: [], plans: [], log: [], messages: [], reads: {}, notices: [], sms: [], surveys: [], catalog: { prices: {}, hidden: [], custom: [] }, clinic: { phone: "", address: "", licence: "", hours: "" } });
 
 // The clinic's people, so every panel can be tried before the admin panel exists.
 // Mobile numbers, fees and working hours are placeholders until the real ones are entered.
@@ -582,6 +591,49 @@ function notify(db: Db, actor: User | null, userIds: (string | undefined)[], tex
   if (db.notices.length > NOTICE_LIMIT) db.notices = db.notices.slice(-NOTICE_LIMIT);
 }
 
+/* ---- text messages (SMS) ---- */
+
+/**
+ * The text messages the clinic sends, each through its own sms.ir template (the template IDs are
+ * set on the server: see src/server/sms.ts). The login code is sent on its own and never kept.
+ */
+export type SmsKind = "claimed" | "unlocked" | "booked-patient" | "booked-doctor" | "result" | "late" | "queue" | "new-patient" | "referral" | "survey";
+
+export interface SmsEntry {
+  id: string;
+  at: string;
+  kind: SmsKind;
+  userId: string;
+  mobile: string;
+  /** the template's parameters, by name */
+  params: Record<string, string>;
+  /** waiting: not handed to sms.ir yet. skipped: SMS is off, or this message's template is not set. */
+  status: "waiting" | "sending" | "sent" | "failed" | "skipped";
+  /** why it failed or was skipped */
+  note?: string;
+  doneAt?: string;
+}
+
+/** sms.ir keeps each value of a template short; a longer name is cut rather than the message refused. */
+const SMS_VALUE_MAX = 25;
+const firstNameOf = (u: User) => (u.firstName || displayName(u) || "").trim();
+
+/**
+ * Queue a text message for each of these people (anyone deactivated, or without a number, is left
+ * out). The server sends what is queued once the change is saved; the browser-only demo only keeps
+ * the list, which the admin can read.
+ */
+function textMessage(db: Db, kind: SmsKind, userIds: (string | undefined)[], params: (user: User) => Record<string, string>) {
+  const at = new Date().toISOString();
+  for (const id of new Set(userIds)) {
+    const user = db.users.find((u) => u.id === id);
+    if (!user || user.disabledAt || !user.mobile) continue;
+    const values = Object.fromEntries(Object.entries(params(user)).map(([k, v]) => [k, v.trim().slice(0, SMS_VALUE_MAX)]));
+    db.sms.push({ id: newId(), at, kind, userId: user.id, mobile: user.mobile, params: values, status: "waiting" });
+  }
+  if (db.sms.length > SMS_LIMIT) db.sms = db.sms.slice(-SMS_LIMIT);
+}
+
 const consultantOf = (db: Db, patientId: string) => db.users.find((u) => u.id === patientId)?.consultantId;
 const nameOf = (db: Db, id: string | undefined) => displayName(db.users.find((u) => u.id === id));
 
@@ -672,6 +724,8 @@ export async function completeProfile(input: ProfileInput): Promise<User> {
   const now = new Date().toISOString();
   Object.assign(user, { firstName, lastName, birthYear: input.birthYear, gender: input.gender, preferredDoctorId: preferred?.id, profileCompletedAt: now, queuedAt: user.queuedAt ?? now });
   record(db, user, preferred ? `ثبت‌نام خود را کامل کرد و ${displayName(preferred)} را برای مشاوره ترجیح داد` : "ثبت‌نام خود را کامل کرد و وارد صف انتظار شد", user.id);
+  // every account manager hears of a new patient waiting to be taken on
+  textMessage(db, "queue", db.users.filter((u) => u.role === "consultant").map((u) => u.id), () => ({ PATIENT: displayName(user) }));
   write(db);
   return user;
 }
@@ -807,6 +861,7 @@ export async function claimPatient(patientId: string): Promise<User> {
   patient.claimedAt = new Date().toISOString();
   record(db, actor, "بیمار را از صف انتظار پذیرفت", patient.id);
   notify(db, actor, [patient.id], `${displayName(actor)} اکانت منیجر شما شد و به‌زودی با شما تماس می‌گیرد.`, undefined, "/messages");
+  textMessage(db, "claimed", [patient.id], (u) => ({ NAME: firstNameOf(u), MANAGER: displayName(actor) }));
   write(db);
   return patient;
 }
@@ -823,6 +878,7 @@ export async function confirmContact(patientId: string): Promise<User> {
   patient.contactedAt = new Date().toISOString();
   record(db, actor, "تماس با بیمار را ثبت کرد", patient.id);
   notify(db, actor, [patient.id], "اکانت منیجر با شما تماس گرفت و دسترسی کامل به پنل شما فعال شد.", undefined, "/home");
+  textMessage(db, "unlocked", [patient.id], (u) => ({ NAME: firstNameOf(u) }));
   write(db);
   return patient;
 }
@@ -975,6 +1031,7 @@ export async function createCase(patientId: string, input: CaseInput): Promise<C
   record(db, actor, `مشاورهٔ «${created.title}» را باز کرد`, patientId);
   notify(db, actor, [patientId], `مشاورهٔ «${created.title}» برای شما باز شد.`, patientId);
   notify(db, actor, [doctorId], `مشاورهٔ «${created.title}» (${displayName(patient)}) به شما سپرده شد.`, patientId);
+  textMessage(db, "new-patient", [doctorId], () => ({ PATIENT: displayName(patient) }));
   write(db);
   return created;
 }
@@ -1002,6 +1059,7 @@ export async function setCaseTeam(caseId: string, doctorIds: string[], leadDocto
   record(db, actor, `پزشکان مشاورهٔ «${found.title}» را تغییر داد`, found.patientId);
   notify(db, actor, added.filter((id) => id !== lead), `به‌عنوان پزشک مشاور به مشاورهٔ «${found.title}» (${nameOf(db, found.patientId)}) اضافه شدید.`, found.patientId);
   if (newLead) notify(db, actor, [lead], `پزشک اصلی مشاورهٔ «${found.title}» (${nameOf(db, found.patientId)}) شدید.`, found.patientId);
+  textMessage(db, "new-patient", added, () => ({ PATIENT: nameOf(db, found.patientId) }));
   write(db);
   return found;
 }
@@ -1054,10 +1112,12 @@ export async function saveDiagnosis(caseId: string, input: DiagnosisInput): Prom
   }
   const first = !c.diagnosis;
   c.diagnosis = { doctorId: actor.id, summary, findings: [...current, ...ended], ...(noPlan ? { noPlan: true } : {}), submittedAt: c.diagnosis?.submittedAt ?? now, updatedAt: now };
+  if (first) textMessage(db, "result", [c.patientId], (u) => ({ NAME: firstNameOf(u), KIND: "تشخیص" }));
   if (noPlan) {
     c.closedAt = now;
     record(db, actor, `تشخیص مشاورهٔ «${c.title}» را ثبت کرد؛ طرح درمانی لازم نبود و مشاوره بسته شد`, c.patientId);
     notify(db, actor, [c.patientId, consultantOf(db, c.patientId), ...c.doctorIds], `مشاورهٔ «${c.title}» (${nameOf(db, c.patientId)}) با تشخیص ${displayName(actor)} به پایان رسید؛ طرح درمانی لازم نبود.`, c.patientId);
+    openSurvey(db, c, actor);
   } else {
     record(db, actor, first ? `تشخیص مشاورهٔ «${c.title}» را ثبت کرد` : `تشخیص مشاورهٔ «${c.title}» را به‌روز کرد`, c.patientId);
     notify(db, actor, [c.patientId, consultantOf(db, c.patientId)], `${displayName(actor)} تشخیص مشاورهٔ «${c.title}» (${nameOf(db, c.patientId)}) را ${first ? "ثبت" : "به‌روز"} کرد.`, c.patientId);
@@ -1079,6 +1139,7 @@ export async function setCaseClosed(caseId: string, closed: boolean): Promise<Ca
   found.closedAt = closed ? new Date().toISOString() : undefined;
   record(db, actor, closed ? `مشاورهٔ «${found.title}» را بست` : `مشاورهٔ «${found.title}» را بازگشایی کرد`, found.patientId);
   notify(db, actor, [found.patientId, ...found.doctorIds], closed ? `مشاورهٔ «${found.title}» (${nameOf(db, found.patientId)}) بسته شد.` : `مشاورهٔ «${found.title}» (${nameOf(db, found.patientId)}) بازگشایی شد.`, found.patientId);
+  if (closed) openSurvey(db, found, actor);
   write(db);
   return found;
 }
@@ -1160,6 +1221,9 @@ export async function bookAppointment(input: { caseId: string; doctorId: string;
   db.appointments.push(appointment);
   record(db, actor, `برای ${formatDateTime(appointment.start)} با ${displayName(doctor)} نوبت رزرو کرد`, found.patientId);
   notify(db, actor, [found.patientId, doctor.id, patient.consultantId], `نوبت ${displayName(patient)} با ${displayName(doctor)} برای ${formatDateTime(appointment.start)} رزرو شد.`, found.patientId);
+  const when = { DATE: formatDay(appointment.start), TIME: formatTime(appointment.start) };
+  textMessage(db, "booked-patient", [patient.id], (u) => ({ NAME: firstNameOf(u), DOCTOR: displayName(doctor), ...when }));
+  textMessage(db, "booked-doctor", [doctor.id], () => ({ PATIENT: displayName(patient), ...when }));
   write(db);
   return appointment;
 }
@@ -1564,6 +1628,7 @@ export async function createReferral(input: { caseId: string; toDoctorId: string
   if (joined) c.doctorIds.push(target.id);
   record(db, actor, joined ? `مشاورهٔ «${c.title}» را به ${displayName(target)} ارجاع داد؛ ${displayName(target)} به‌عنوان پزشک مشاور به این مشاوره پیوست` : `دربارهٔ مشاورهٔ «${c.title}» از ${displayName(target)} نظر خواست`, c.patientId);
   notify(db, actor, [target.id], `${displayName(actor)} مشاورهٔ «${c.title}» (${nameOf(db, c.patientId)}) را به شما ارجاع داد. پروندهٔ بیمار در دسترس شماست.`, undefined, "/doctor");
+  textMessage(db, "referral", [target.id], () => ({ PATIENT: nameOf(db, c.patientId), DOCTOR: displayName(actor) }));
   if (joined) notify(db, actor, [c.patientId, consultantOf(db, c.patientId)], `${displayName(target)} به‌عنوان پزشک مشاور به مشاورهٔ «${c.title}» (${nameOf(db, c.patientId)}) اضافه شد.`, c.patientId);
   write(db);
   return referral;
@@ -1762,6 +1827,7 @@ export async function submitPlan(caseId: string): Promise<TreatmentPlan> {
     const actor = me(db);
     record(db, actor, "طرح درمان را برای بیمار ارسال کرد", plan.patientId);
     notify(db, actor, [plan.patientId, consultantOf(db, plan.patientId)], `${displayName(actor)} طرح درمان ${nameOf(db, plan.patientId)} را ارسال کرد.`, plan.patientId);
+    textMessage(db, "result", [plan.patientId], (u) => ({ NAME: firstNameOf(u), KIND: "طرح درمان" }));
   }
   plan.submittedAt = plan.submittedAt ?? new Date().toISOString();
   write(db);
@@ -1922,6 +1988,7 @@ export async function setUserActive(id: string, active: boolean): Promise<User> 
         patient.consultantId = undefined;
         patient.claimedAt = undefined;
         patient.queuedAt = new Date().toISOString();
+        patient.lateNoticeAt = undefined;
         record(db, actor, `بیمار را به صف انتظار برگرداند، چون حساب ${displayName(user)} غیرفعال شد`, patient.id);
         notify(db, actor, [patient.id], "اکانت منیجر شما تغییر می‌کند. اکانت منیجر تازهٔ کلینیک به‌زودی با شما تماس می‌گیرد.", undefined, "/home");
       }
@@ -2205,6 +2272,189 @@ export async function listTimeline(patientId: string): Promise<Activity[]> {
   // and a plan that has not been sent yet from the patient
   const hidden = actor.role === "doctor" ? "payment" : actor.role === "patient" ? "plan-draft" : null;
   return db.log.filter((a) => a.patientId === patientId && (!a.kind || a.kind !== hidden)).reverse();
+}
+
+/* ------------------------------------------------------------------ */
+/* Surveys                                                             */
+/* ------------------------------------------------------------------ */
+
+/** What the patient is asked once a consultation is over. One per consultation. */
+export interface Survey {
+  id: string;
+  caseId: string;
+  patientId: string;
+  createdAt: string;
+  /** who the patient is asked about: the main doctor and the account manager when the consultation closed */
+  doctorId?: string;
+  consultantId?: string;
+  answeredAt?: string;
+  /** 1 to 5 stars */
+  overall?: number;
+  doctor?: number;
+  consultant?: number;
+  recommend?: boolean;
+  comment?: string;
+}
+
+/** A survey with the names it is read with. */
+export interface SurveyView extends Survey {
+  caseTitle: string;
+  patientName: string;
+  doctorName: string;
+  consultantName: string;
+}
+
+export interface SurveyInput {
+  overall: number;
+  doctor?: number;
+  consultant?: number;
+  recommend: boolean;
+  comment?: string;
+}
+
+/** A closed consultation gets its survey, once: closing it again after reopening does not ask twice. */
+function openSurvey(db: Db, c: Case, actor: User | null) {
+  if (db.surveys.some((s) => s.caseId === c.id)) return;
+  const survey: Survey = { id: newId(), caseId: c.id, patientId: c.patientId, createdAt: new Date().toISOString(), doctorId: c.leadDoctorId ?? c.doctorIds[0], consultantId: consultantOf(db, c.patientId) };
+  db.surveys.push(survey);
+  notify(db, actor, [c.patientId], `مشاورهٔ «${c.title}» به پایان رسید. لطفاً در نظرسنجی کوتاه آن شرکت کنید؛ نظر شما به بهتر شدن خدمات کلینیک کمک می‌کند.`, undefined, `/survey?id=${survey.id}`);
+  textMessage(db, "survey", [c.patientId], (u) => ({ NAME: firstNameOf(u) }));
+}
+
+const surveyView = (db: Db, s: Survey): SurveyView => ({
+  ...s,
+  caseTitle: db.cases.find((c) => c.id === s.caseId)?.title ?? "",
+  patientName: nameOf(db, s.patientId),
+  doctorName: nameOf(db, s.doctorId),
+  consultantName: nameOf(db, s.consultantId),
+});
+
+/** A patient's own surveys; an admin's: everyone's. Newest first. */
+export async function listSurveys(): Promise<SurveyView[]> {
+  const db = read();
+  const actor = me(db);
+  if (actor.role !== "patient" && actor.role !== "admin") throw new ApiError("نتیجهٔ نظرسنجی‌ها را مدیر کلینیک می‌بیند.");
+  return db.surveys
+    .filter((s) => actor.role === "admin" || s.patientId === actor.id)
+    .map((s) => surveyView(db, s))
+    .reverse();
+}
+
+const stars = (n: unknown, what: string): number => {
+  if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > 5) throw new ApiError(`برای ${what} از یک تا پنج ستاره انتخاب کنید.`);
+  return n;
+};
+
+/** The patient answers their survey, once. */
+export async function answerSurvey(id: string, input: SurveyInput): Promise<SurveyView> {
+  await delay();
+  const db = read();
+  const actor = me(db);
+  const survey = db.surveys.find((s) => s.id === id && s.patientId === actor.id);
+  if (!survey) throw new ApiError("نظرسنجی پیدا نشد.");
+  if (survey.answeredAt) throw new ApiError("پاسخ شما به این نظرسنجی قبلاً ثبت شده است. سپاسگزاریم.");
+  if (typeof input.recommend !== "boolean") throw new ApiError("بگویید ما را به دیگران پیشنهاد می‌کنید یا نه.");
+  const comment = String(input.comment ?? "").trim();
+  if (comment.length > MAX_SURVEY_COMMENT) throw new ApiError(`توضیحات بلندتر از ${toFa(MAX_SURVEY_COMMENT)} نویسه است.`);
+  Object.assign(survey, {
+    overall: stars(input.overall, "تجربهٔ کلی"),
+    doctor: survey.doctorId ? stars(input.doctor, "پزشک") : undefined,
+    consultant: survey.consultantId ? stars(input.consultant, "اکانت منیجر") : undefined,
+    recommend: input.recommend,
+    comment: comment || undefined,
+    answeredAt: new Date().toISOString(),
+  });
+  const c = db.cases.find((x) => x.id === survey.caseId);
+  record(db, actor, `در نظرسنجی مشاورهٔ «${c?.title ?? ""}» شرکت کرد`, actor.id);
+  notify(db, actor, db.users.filter((u) => u.role === "admin").map((u) => u.id), `${displayName(actor)} به نظرسنجی مشاورهٔ «${c?.title ?? ""}» پاسخ داد (${toFa(survey.overall!)} از ۵).`, undefined, "/admin/surveys");
+  write(db);
+  return surveyView(db, survey);
+}
+
+/* ------------------------------------------------------------------ */
+/* The walkthrough at a patient's first visit                          */
+/* ------------------------------------------------------------------ */
+
+/** The patient has finished or skipped the walkthrough of their panel; it is not shown again. */
+export async function markTourSeen(): Promise<User> {
+  const db = read();
+  const actor = me(db);
+  if (actor.tourSeenAt) return actor;
+  actor.tourSeenAt = new Date().toISOString();
+  write(db);
+  return actor;
+}
+
+/* ------------------------------------------------------------------ */
+/* Text messages: the admin's list, and the server's sending           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Whether text messages go out, and which of their sms.ir templates are set up. Only the server
+ * knows (it reads its settings in place of this answer); the browser-only demo sends none. Admin only.
+ */
+export async function getSmsSetup(): Promise<{ live: boolean; templates: Record<string, boolean> }> {
+  const db = read();
+  requireAdmin(db);
+  return { live: false, templates: {} };
+}
+
+/** Every text message the clinic sent or would have sent, newest first. Admin only. */
+export async function listSms(): Promise<SmsEntry[]> {
+  const db = read();
+  requireAdmin(db);
+  return [...db.sms].reverse();
+}
+
+/** Server only: hand the waiting messages to the sender, marking them so no other request sends them too. */
+export async function takeSms(): Promise<SmsEntry[]> {
+  const db = read();
+  const due = db.sms.filter((m) => m.status === "waiting");
+  if (due.length === 0) return [];
+  for (const m of due) m.status = "sending";
+  write(db);
+  return due.map((m) => ({ ...m, params: { ...m.params } }));
+}
+
+/** Server only: what became of the messages that were handed to the sender. */
+export async function settleSms(results: { id: string; status: "sent" | "failed" | "skipped"; note?: string }[]): Promise<void> {
+  const db = read();
+  const at = new Date().toISOString();
+  for (const r of results) {
+    const m = db.sms.find((x) => x.id === r.id);
+    if (m) Object.assign(m, { status: r.status, note: r.note, doneAt: at });
+  }
+  write(db);
+}
+
+/**
+ * Things that happen because time has passed, run now and then by the server (and on a host's
+ * schedule after the move): a patient no account manager has taken on within the promised time is
+ * told so, with an apology, once. Returns how many things it did.
+ */
+export async function sweepDue(): Promise<number> {
+  const db = read();
+  const now = Date.now();
+  let done = 0;
+  for (const u of db.users) {
+    if (u.role !== "patient" || u.disabledAt || !u.profileCompletedAt || u.consultantId || u.lateNoticeAt || !u.queuedAt) continue;
+    const waited = now - new Date(u.queuedAt).getTime();
+    // only within the day: someone who waited far longer (data from before this existed) is not written to now
+    if (waited < CONSULTANT_PROMISE_MINUTES * 60_000 || waited > 24 * 60 * 60_000) continue;
+    u.lateNoticeAt = new Date(now).toISOString();
+    notify(db, null, [u.id], `پوزش می‌خواهیم؛ اکانت منیجرهای کلینیک در ${toFa(CONSULTANT_PROMISE_MINUTES)} دقیقهٔ گذشته فرصت پذیرش شما را نداشتند. به‌زودی با شما تماس می‌گیریم.`, undefined, "/home");
+    textMessage(db, "late", [u.id], (p) => ({ NAME: firstNameOf(p) }));
+    done++;
+  }
+  // a message handed to sms.ir by a server that stopped before writing down the answer
+  for (const m of db.sms) {
+    if (m.status === "sending" && now - new Date(m.at).getTime() > 15 * 60_000) {
+      Object.assign(m, { status: "failed", note: "پاسخ سرویس پیامک ثبت نشد", doneAt: new Date(now).toISOString() });
+      done++;
+    }
+  }
+  if (done) write(db);
+  return done;
 }
 
 // Derived status (caseStatus, appointmentPhase, upcoming) is in shared.ts.

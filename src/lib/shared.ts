@@ -14,6 +14,7 @@ export const OTP_TTL_SECONDS = 120;
 export const OTP_RESEND_SECONDS = 60;
 export const CONSULTANT_PROMISE_MINUTES = 30;
 export const MAX_MESSAGE_LENGTH = 2000;
+export const MAX_SURVEY_COMMENT = 1000;
 
 export function displayName(u: Pick<User, "firstName" | "lastName" | "role"> | undefined | null): string {
   if (!u) return "";

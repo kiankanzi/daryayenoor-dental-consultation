@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ChevronLeft, MessageSquareText } from "lucide-react";
 import { useSession } from "@/components/SessionProvider";
 import { PageHeader } from "@/components/ui";
 import { useMode } from "@/components/useMode";
@@ -76,6 +78,17 @@ export default function SettingsPage() {
           </div>
         </form>
       </section>
+
+      <Link href="/admin/sms" className="card flex items-center gap-4 p-5 transition-[box-shadow,border-color] duration-200 hover:border-brand-200 hover:shadow-(--shadow-lift) sm:p-6" style={{ "--i": 2 } as CSSProperties}>
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600">
+          <MessageSquareText size={22} />
+        </span>
+        <span className="min-w-0">
+          <span className="block font-bold">پیامک‌ها</span>
+          <span className="block text-sm leading-7 text-muted">متن قالب‌های پیامک برای sms.ir، وضعیت تنظیم هر کدام، و پیامک‌های فرستاده‌شده.</span>
+        </span>
+        <ChevronLeft size={18} className="mr-auto shrink-0 text-muted" />
+      </Link>
 
       {/* the SMS settings are half done on the server: say what is missing */}
       {mode?.smsIncomplete && (

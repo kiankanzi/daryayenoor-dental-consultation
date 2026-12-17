@@ -85,4 +85,11 @@ async function endSessionElsewhere(page, base) {
   await rpc(base, 'logout', [], { cookie: `clinic_session=${cookie.value}` });
 }
 
-module.exports = { MODE, SERVER, ADMIN, rpc, signIn, fresh, patch, endSessionElsewhere };
+/** A patient's first visit opens a walkthrough over the page; flows that are not about it pass it by. */
+async function dismissTours(page) {
+  await page.addLocatorHandler(page.locator('[data-tour-skip]'), async () => {
+    await page.locator('[data-tour-skip]').click();
+  });
+}
+
+module.exports = { MODE, SERVER, ADMIN, rpc, signIn, fresh, patch, endSessionElsewhere, dismissTours };

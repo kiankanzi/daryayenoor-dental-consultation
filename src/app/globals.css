@@ -1,43 +1,44 @@
 @import "tailwindcss";
 
 /*
- * Plum and gold, from the clinic's mark, on warm ivory.
- * Plum carries every action; gold is kept for small accents (the facet before a label, the marker
- * of the page you are on) so it stays precious. Surfaces are white on ivory, separated by hairlines
- * rather than shadows.
+ * Soft mauve: the clinic's plum, toned down, on a quiet near-white.
+ * Mauve carries every action and the page you are on; a muted gold is kept for small warm accents
+ * (stars, the survey, notes). Surfaces are white on the near-white page, separated by hairlines and
+ * the softest of shadows. Nothing is dark except the call room.
  */
 @theme {
-  --color-brand-900: #2a1230;
-  --color-brand-800: #46164f;
-  --color-brand-700: #5e1c6b;
-  --color-brand-600: #7a238c;
-  --color-brand-500: #9440a6;
-  --color-brand-300: #cfa6d9;
-  --color-brand-200: #e6d0eb;
-  --color-brand-100: #f3e8f5;
-  --color-brand-50: #faf5fb;
-  --color-gold-700: #82632a;
-  --color-gold-600: #a8823f;
-  --color-gold-500: #c9a15a;
-  --color-gold-400: #e0c189;
-  --color-gold-200: #f0e2c4;
-  --color-gold-100: #f7eedc;
-  --color-gold-50: #fbf6ec;
-  --color-ink: #1f1424;
-  --color-muted: #665a6b;
-  --color-faint: #786c7c;
-  --color-line: #ece5dd;
-  --color-line-strong: #ddd2c7;
-  --color-canvas: #fbf8f3;
-  --color-note: #fcf3df;
-  --color-note-ink: #7a5200;
+  --color-brand-900: #33273f;
+  --color-brand-800: #48365a;
+  --color-brand-700: #5e4672;
+  --color-brand-600: #75598a;
+  --color-brand-500: #8a6e9e;
+  --color-brand-400: #a58bb6;
+  --color-brand-300: #c7b5d3;
+  --color-brand-200: #e0d5e8;
+  --color-brand-100: #eee7f2;
+  --color-brand-50: #f6f2f8;
+  --color-gold-700: #7a6230;
+  --color-gold-600: #a1844a;
+  --color-gold-500: #c3a466;
+  --color-gold-400: #d8bf8c;
+  --color-gold-200: #ecdfc2;
+  --color-gold-100: #f5eedd;
+  --color-gold-50: #fbf8f1;
+  --color-ink: #2b2430;
+  --color-muted: #665d6c;
+  --color-faint: #716876;
+  --color-line: #ece8ef;
+  --color-line-strong: #ddd6e2;
+  --color-canvas: #f8f7f9;
+  --color-note: #fbf4e4;
+  --color-note-ink: #73561a;
   --color-danger: #b3261e;
   --font-sans: var(--font-vazirmatn), system-ui, "Segoe UI", Tahoma, sans-serif;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  --shadow-soft: 0 1px 2px rgb(31 20 36 / 0.04);
-  --shadow-lift: 0 1px 2px rgb(31 20 36 / 0.05), 0 18px 44px -20px rgb(70 22 79 / 0.35);
+  --shadow-soft: 0 1px 2px rgb(43 36 48 / 0.04);
+  --shadow-lift: 0 1px 2px rgb(43 36 48 / 0.04), 0 16px 40px -18px rgb(72 54 90 / 0.28);
 }
 
 html {
@@ -52,7 +53,7 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 ::selection {
-  background: var(--color-gold-200);
+  background: var(--color-brand-200);
   color: var(--color-ink);
 }
 h1,
@@ -73,10 +74,11 @@ p {
 .field {
   display: block;
   width: 100%;
+  min-height: 3rem;
   border: 1px solid var(--color-line-strong);
-  border-radius: 0.75rem;
+  border-radius: 0.9rem;
   background: #fff;
-  padding: 0.75rem 0.95rem;
+  padding: 0.7rem 1rem;
   font-size: 1rem;
   color: var(--color-ink);
   transition: border-color 160ms ease, box-shadow 160ms ease;
@@ -92,7 +94,7 @@ p {
 .field:focus {
   border-color: var(--color-brand-600);
   outline: none;
-  box-shadow: 0 0 0 3px var(--color-brand-100);
+  box-shadow: 0 0 0 4px var(--color-brand-100);
 }
 .field[aria-invalid="true"] {
   border-color: var(--color-danger);
@@ -103,8 +105,9 @@ p {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border-radius: 0.75rem;
-  padding: 0.75rem 1.3rem;
+  min-height: 2.75rem;
+  border-radius: 0.9rem;
+  padding: 0.65rem 1.25rem;
   font-weight: 700;
   line-height: 1.6;
   transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms var(--ease-out);
@@ -119,7 +122,7 @@ p {
 .btn-primary {
   background: var(--color-brand-600);
   color: #fff;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 1px 2px rgb(70 22 79 / 0.3);
+  box-shadow: 0 1px 2px rgb(72 54 90 / 0.18);
 }
 @media (hover: hover) and (pointer: fine) {
   .btn-primary:hover:not(:disabled) {
@@ -146,7 +149,7 @@ p {
 
 .card {
   border: 1px solid var(--color-line);
-  border-radius: 1.125rem;
+  border-radius: 1.25rem;
   background: #fff;
   box-shadow: var(--shadow-soft);
 }
@@ -528,5 +531,73 @@ p {
   .install-sheet {
     transform: none;
     transition: opacity 200ms ease;
+  }
+}
+
+/* ---------- survey ---------- */
+.star-choice {
+  transition: background-color 150ms ease;
+}
+.star-choice:has(input:focus-visible),
+.choice-pill:has(input:focus-visible) {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .star-choice:hover {
+    background: var(--color-brand-50);
+  }
+}
+.choice-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.9rem;
+  border-radius: 0.9rem;
+  border: 1px solid var(--color-line-strong);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.choice-pill.is-on {
+  background: var(--color-brand-50);
+  border-color: var(--color-brand-500);
+  color: var(--color-brand-700);
+}
+
+/* ---------- walkthrough ---------- */
+/* the page is dimmed around the part being shown; the outline follows it from step to step */
+.tour-light {
+  box-shadow:
+    0 0 0 3px var(--color-brand-300),
+    0 0 0 200vmax rgb(32 22 38 / 0.55);
+  transition:
+    top 320ms var(--ease-in-out),
+    left 320ms var(--ease-in-out),
+    width 320ms var(--ease-in-out),
+    height 320ms var(--ease-in-out);
+}
+.tour-dim {
+  background: rgb(32 22 38 / 0.55);
+}
+.tour-card {
+  animation: tour-in 260ms var(--ease-out) both;
+  transition:
+    top 320ms var(--ease-in-out),
+    left 320ms var(--ease-in-out);
+}
+@keyframes tour-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-light,
+  .tour-card {
+    transition: none;
+  }
+  .tour-card {
+    animation: fade 0.2s ease both;
   }
 }

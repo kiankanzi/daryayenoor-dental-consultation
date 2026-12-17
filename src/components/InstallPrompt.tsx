@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { EllipsisVertical, Share, SquarePlus, X } from "lucide-react";
 import { Logo } from "@/components/Brand";
+import { useSession } from "@/components/SessionProvider";
 
 // Asks people on a phone to add the app to their home screen, where it opens full-screen like an
 // installed app. On Android the browser can install it with one tap; on iPhone and iPad it can only
@@ -42,9 +43,12 @@ export default function InstallPrompt() {
   const [kind, setKind] = useState<Kind | null>(null);
   const [open, setOpen] = useState(false);
   const deferred = useRef<InstallEvent | null>(null);
+  // a patient's first visit starts with the walkthrough of their panel; the tip waits until it is over
+  const { user } = useSession();
+  const touring = user?.role === "patient" && !user.tourSeenAt;
 
   useEffect(() => {
-    if (!onPhone() || installed()) return;
+    if (touring || !onPhone() || installed()) return;
     const saved = remembered();
     if (saved.never || (saved.later && Date.now() - saved.later < WEEK)) return;
     let timer: number | undefined;
@@ -74,7 +78,7 @@ export default function InstallPrompt() {
       window.removeEventListener("beforeinstallprompt", offered);
       window.removeEventListener("appinstalled", done);
     };
-  }, []);
+  }, [touring]);
 
   useEffect(() => {
     if (!open) return;
@@ -175,9 +179,6 @@ export default function InstallPrompt() {
 
 function Step({ n }: { n: string }) {
   return (
-    <span className="relative grid h-6 w-6 shrink-0 place-items-center text-[11px] font-extrabold text-brand-900">
-      <span aria-hidden="true" className="absolute inset-0 bg-gold-400 [clip-path:polygon(50%_0,100%_50%,50%_100%,0_50%)]" />
-      <span className="relative">{n}</span>
-    </span>
+    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-100 text-[11px] font-extrabold text-brand-700">{n}</span>
   );
 }

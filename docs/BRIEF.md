@@ -32,7 +32,7 @@ in page addresses). A case has one **main doctor** («پزشک اصلی»); ever
 | Tooth chart | Adults and children (permanent, primary and mixed dentition), FDI numbering. Display only: it is drawn from the forms staff fill in, and has a timeline |
 | Treatment plan | Priced line items in toman, view only (no accept/decline step in beta) |
 | Cases | A patient can have several cases; **one general tooth chart** per patient shows the full history across all cases |
-| Design | Plum and gold from the logo on warm ivory, modern UI |
+| Design | Soft mauve (the logo's plum, toned down) on a quiet near-white, light menus, modern UI |
 
 ## 3. Roles
 
@@ -221,9 +221,9 @@ apps, languages other than Persian.
   before real patients.
 
 - **Brand:** the supplied logo is `assets/brand/logo.png`; the app uses it redrawn as SVG
-  (`public/logo.svg`). Palette taken from it: plum `#7A238C` as the primary colour (a near-black
-  plum `#2A1230` for the menu) on warm ivory `#FBF8F3`, with the logo's gold `#E0C189` as a
-  sparing accent.
+  (`public/logo.svg`). Palette, chosen in December 2026 as a milder version of the logo's colours:
+  soft mauve `#75598A` as the primary colour on a near-white `#F8F7F9`, with a muted gold `#D8BF8C`
+  as a sparing accent (stars, the survey).
 - **Legal text:** no terms or privacy pages in the beta.
 
 ## 11. Build status
@@ -242,8 +242,10 @@ whole brief except calls between two devices, SMS reminders and patient self-ser
 | Appointments (section 10) | Built: 15-minute visits chosen on a two-week calendar of the doctor's free and booked times, 10-minute lateness allowance, missed state, cancel and move by patient, doctor and account manager, with notices to the others. |
 | Referrals | Built: plain text and a plain-text reply; the colleague gets access at once. |
 | Calls | The call room, its opening window and the entry record are built. Sound and picture between two people, and the 7-day recording, need a media service and are still ahead. |
-| SMS | Login codes: built, waiting for the key. Reminders: not built; notices are in-app only. |
 | Look and install | Built: plum and gold redesign, the logo as SVG in the header and the app icons, no test labels anywhere, and a sheet on phones after sign-in that explains how to add the app to the home screen (iPhone steps, Android install button). |
+| SMS | Login codes and ten notification messages (taken on, full access, booking to patient and doctor, diagnosis or plan, 30-minute apology, new patient for account managers, patient added for doctors, referral, survey), each through its own sms.ir template, set on the host. The admin's SMS page lists the template texts and every message sent. Appointment reminders: not built. |
+| Survey | Built: one per closed consultation, by SMS and in the app; stars for the experience, the doctor and the account manager, recommend yes/no, comment. Admins see the answers and averages. |
+| First-visit walkthrough | Built: a guided walk through the patient's panel at the first visit, scrolling to the tooth chart; once per account, replayable from the account page. |
 | Speed and accessibility | Sign-in scores 95–97 on Lighthouse mobile (median of three runs) and 100 on desktop; every page passes the WCAG 2.2 AA automated checks. Details in the README. |
 | Data | One shared database (PostgreSQL, MySQL or MariaDB) once it is connected on the host: every person on their own device, changes seen within seconds, sessions, access checked on the server. Stored as one document for the beta; to be split into tables before real volume. |
 

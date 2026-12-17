@@ -102,6 +102,11 @@ export const listNotices = action("listNotices");
 export const countUnreadNotices = action("countUnreadNotices");
 export const markNoticesRead = action("markNoticesRead");
 export const listTimeline = action("listTimeline");
+export const listSurveys = action("listSurveys");
+export const answerSurvey = action("answerSurvey");
+export const markTourSeen = action("markTourSeen");
+export const listSms = action("listSms");
+export const getSmsSetup = action("getSmsSetup");
 
 /* ---- actions that carry a file: on the server the contents go up first, then the action names the upload ---- */
 

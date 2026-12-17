@@ -1,6 +1,6 @@
 "use client";
 
-import { IdCard, LayoutDashboard, Settings, Tags, UsersRound } from "lucide-react";
+import { IdCard, LayoutDashboard, Settings, Star, Tags, UsersRound } from "lucide-react";
 import Shell, { type NavItem } from "@/components/Shell";
 import { useArea } from "@/components/SessionProvider";
 import { Loading } from "@/components/Loading";
@@ -10,7 +10,8 @@ const NAV: NavItem[] = [
   ["/admin/patients", "بیماران", UsersRound, ["/admin/patient", "/admin/messages"]],
   ["/admin/users", "کارکنان", IdCard],
   ["/admin/prices", "تعرفه‌ها", Tags],
-  ["/admin/settings", "تنظیمات", Settings],
+  ["/admin/surveys", "نظرسنجی", Star],
+  ["/admin/settings", "تنظیمات", Settings, ["/admin/sms"]],
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

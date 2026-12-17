@@ -107,6 +107,13 @@ export function formatTime(iso: string): string {
   return toFa(clinic(new Date(iso)).toISOString().slice(11, 16));
 }
 
+/** «شنبه ۲۲ آذر»: the day of a moment on the clinic's clock, short enough for a text message */
+export function formatDay(iso: string): string {
+  const d = new Date(iso);
+  const j = jalaliParts(d);
+  return `${WEEKDAYS[clinicWeekday(d)]} ${toFa(j.jd)} ${JALALI_MONTHS[j.jm - 1]}`;
+}
+
 /** «شنبه ۲۲ آذر، ساعت ۱۰:۳۰» */
 export function formatDateTime(iso: string): string {
   const d = new Date(iso);

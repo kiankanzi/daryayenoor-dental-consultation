@@ -187,8 +187,50 @@ any other doctor on it is a **consulting doctor** («پزشک مشاور»).
 **Notices.** The bell in the menu counts what a person has not seen yet: an account manager taking the
 patient on, the call being recorded, a case opened or closed, a doctor added, an appointment booked,
 moved or cancelled, the other side entering the call room, the outcome of a call, a diagnosis, a referral
-and its answer, a plan sent, a payment recorded. Each notice opens the patient's file or the call room. These are in-app only;
-SMS reminders are still ahead.
+and its answer, a plan sent, a payment recorded, a survey to answer. Each notice opens the patient's file or the call room.
+
+**Text messages (SMS).** Besides the login code, the clinic sends ten kinds of text message through
+sms.ir, each through its own template (sms.ir sends only texts written and approved in advance):
+
+| Message | To | Setting for its template | Suggested text (parameters between #) |
+|---|---|---|---|
+| Login code | anyone signing in | `SMSIR_TEMPLATE_ID` | کد ورود شما به پنل مشاورهٔ دریای نور: #CODE# |
+| Taken on by an account manager | patient | `SMSIR_TEMPLATE_CLAIMED` | #NAME# عزیز، #MANAGER# اکانت منیجر شما در کلینیک دریای نور شد و به‌زودی با شما تماس می‌گیرد. |
+| Full access to the panel | patient | `SMSIR_TEMPLATE_UNLOCKED` | #NAME# عزیز، دسترسی کامل به پنل مشاورهٔ دریای نور برای شما فعال شد. اکنون نمودار دندان، تاریخچه و مدارک خود را می‌بینید. |
+| Appointment booked | patient | `SMSIR_TEMPLATE_BOOKED_PATIENT` | #NAME# عزیز، نوبت مشاورهٔ آنلاین شما با #DOCTOR# برای #DATE# ساعت #TIME# ثبت شد. کلینیک دریای نور |
+| Appointment booked | doctor | `SMSIR_TEMPLATE_BOOKED_DOCTOR` | نوبت مشاورهٔ آنلاین تازه: #PATIENT#، #DATE# ساعت #TIME#. پنل پزشک دریای نور |
+| New diagnosis or treatment plan | patient | `SMSIR_TEMPLATE_RESULT` | #NAME# عزیز، #KIND# پزشک برای مشاورهٔ شما ثبت شد. برای دیدن آن وارد پنل خود شوید. کلینیک دریای نور |
+| Not taken on within 30 minutes (apology) | patient | `SMSIR_TEMPLATE_LATE` | #NAME# عزیز، از انتظار شما پوزش می‌خواهیم. اکانت منیجرهای کلینیک دریای نور به‌زودی با شما تماس می‌گیرند. |
+| New patient waiting | every account manager | `SMSIR_TEMPLATE_QUEUE` | بیمار تازه در صف انتظار: #PATIENT#. لطفاً از پنل اکانت منیجر دریای نور او را بپذیرید. |
+| Patient added to a doctor's panel | doctor | `SMSIR_TEMPLATE_NEW_PATIENT` | بیمار #PATIENT# به پنل پزشک شما در دریای نور اضافه شد. |
+| Referral | the doctor referred to | `SMSIR_TEMPLATE_REFERRAL` | #DOCTOR# مشاورهٔ بیمار #PATIENT# را به شما ارجاع داد. پرونده در پنل پزشک دریای نور در دسترس شماست. |
+| Survey after a consultation | patient | `SMSIR_TEMPLATE_SURVEY` | #NAME# عزیز، مشاورهٔ شما در کلینیک دریای نور به پایان رسید. لطفاً در نظرسنجی کوتاه آن در پنل خود شرکت کنید. |
+
+`#KIND#` is «تشخیص» or «طرح درمان». To set one up: write the text in the sms.ir panel, wait for its
+approval, and put the template's number in the host's settings under the name above; a message whose
+setting is empty is not sent. The same table, with a copy button and whether each one is set, is on the
+admin's *تنظیمات → پیامک‌ها* page, with the list of every message sent (or, before SMS is on, the ones
+that would have been). A message is sent just after the change it tells of is saved, so it never holds
+up the screen. A diagnosis is told once, when it is first recorded; a booked appointment is told, a
+moved one is not. Appointment reminders before the call are not built yet.
+
+**30 minutes without an account manager.** A patient no account manager has taken on within 30 minutes
+of signing up gets an apology, once, by SMS and in the app. The server looks for this at most once a
+minute while the app is in use (`/api/sweep/` asks it to look now, for a host's scheduled job).
+
+**Survey.** When a consultation is closed (by the account manager, or by itself when the diagnosis
+needs no treatment plan), its survey opens: the patient is told in the app and by SMS, sees a card on
+their home page and a line under the consultation in *تاریخچه*, and gives one to five stars for the
+whole experience, the doctor and the account manager, says whether they would recommend the clinic,
+and may add a comment. Each consultation has one survey, answered once; reopening and closing it again
+does not ask twice. Only admins read the answers (*نظرسنجی* in the admin menu), with averages for each
+doctor and account manager.
+
+**Walkthrough.** A patient's first visit to their home page starts with a short guided walk through the
+panel: their account manager, then the tooth chart (the page scrolls to it and lights it up), the path of
+a consultation, messages, history, documents and the notice bell. It can be skipped at any point, is
+shown once per account (remembered on the server, so not again on another device), and can be watched
+again from *حساب*. The add-to-home-screen sheet waits until it is over.
 
 **Home screen.** The site has a web app manifest and icons made from the clinic's logo, so it can be
 added to a phone's home screen and then opens full-screen like an app. A few seconds after signing in on
@@ -197,8 +239,10 @@ in Safari (Share, "Add to Home Screen", "Add"); on Android, an "نصب" button w
 otherwise the steps from the browser's menu. "متوجه شدم" hides it for a week, "دیگر نشان نده" for good;
 it never shows on a computer or once the app is installed (`src/components/InstallPrompt.tsx`).
 
-**Look.** The colours come from the logo: deep plum (`#7A238C`, and a near-black plum for the menu)
-with its gold (`#E0C189`) for small accents, on a warm ivory background. The logo is drawn as SVG from
+**Look.** Soft mauve: the logo's plum toned down (`#75598A` for actions, a pale mauve for the page you
+are on), a muted gold for small warm accents (stars, the survey), on a quiet near-white (`#F8F7F9`) with
+white surfaces. The menu, header and tab bar are light; only the call room is dark. Controls are at least
+44 pixels tall so they are easy to tap. The logo keeps its own plum and gold and is drawn as SVG from
 the supplied image (`public/logo.svg`, and inline in the header). The typeface is Vazirmatn, trimmed to
 the letters and weights the app uses (`src/app/fonts/`). Motion is short and only where it explains
 something (a sheet rising, a step changing); pages do not fade in, and people who ask their device for
@@ -255,7 +299,7 @@ back home); the data layer adds that no case can be opened before the call is re
 **What is still ahead.**
 
 - sound and picture between two people in a call, and recording it (a media service);
-- reminders by SMS;
+- reminders by SMS before an appointment;
 - splitting the clinic's data into tables: it is one document today, saved whole on every change, which
   is right for a beta and not for thousands of patients;
 - patient self-service (opening a case, booking and uploading by the patient), which the brief leaves
@@ -291,6 +335,8 @@ Three things are set in the Vercel project, none of them in this repository:
 | `SMSIR_TEMPLATE_ID` | Needed for SMS. The number of the approved "verify" template in sms.ir. |
 | `ADMIN_MOBILE` | The mobile numbers of the clinic's admins, separated by commas (`09121234567,09351234567`). Each one is always an admin: signing in with it, now or after SMS is on, opens the admin panel. Needed for SMS. Not secret. |
 | `SMSIR_CODE_PARAM` | The name of the template's code parameter, if it is not `CODE`. |
+| `SMSIR_TEMPLATE_CLAIMED` … `SMSIR_TEMPLATE_SURVEY` | The sms.ir template number of each of the clinic's other messages (see "Text messages" above). Each is optional: a message without one is not sent. |
+| `SWEEP_EVERY_SECONDS` | How often the server looks for what time has made due (60 if unset). Only the tests change it. |
 
 **Never put the sms.ir key in the repository**; it belongs only in the host's environment variables.
 
@@ -431,11 +477,16 @@ npm start
 | `src/components/LocationPicker.tsx` | "Where in the mouth": area buttons and a small tooth map, used by the problem and diagnosis forms |
 | `src/components/Countdown.tsx` | The 30-minute countdown ring |
 | `src/lib/core.ts` | The clinic's rules, run by the server and by the browser-only demo alike: login, people, queue and recording the call, cases with their problems and diagnosis, appointments and the call room, working hours, referrals, treatment plans, the chart records derived from them, files, payments, price list, clinic details, activity list, messages, notices, access rules |
+| `src/lib/sms-templates.ts` | The text of each SMS template, its parameters and the setting that holds its sms.ir number |
+| `src/components/survey.tsx`, `src/app/(app)/survey`, `src/app/admin/surveys` | The survey after a consultation: the patient's form, and the admin's results |
+| `src/components/Tour.tsx`, `patient-tour.ts` | The guided walkthrough at a patient's first visit, and its steps |
+| `src/app/admin/sms` | The admin's SMS page: templates, whether each is set, and the messages sent |
+| `src/app/api/sweep` | Asks the server to do what time has made due (the 30-minute apology) and send waiting messages; for a host's scheduled job |
 | `src/lib/shared.ts` | The few rules the pages use on their own (error type, limits, names, derived statuses), kept apart so pages do not download core.ts |
 | `src/lib/api.ts` | What the pages call: each action goes to the server when there is one, or runs in the browser in the demo (loading core.ts only then) |
 | `src/lib/actions.ts` | The list of functions that may be called from outside |
 | `src/lib/remote.ts` | How a page reaches the server: actions, the five-second check for changes, files in pieces; the small script at the top of every page that sends its first two questions early |
-| `src/app/api/*` | The server's five addresses: `mode` (what kind of deployment this is), `rpc` (actions), `pulse` (has anything changed), `upload` and `file` |
+| `src/app/api/*` | The server's addresses: `mode` (what kind of deployment this is), `rpc` (actions), `pulse` (has anything changed), `upload`, `file` and `sweep` |
 | `src/server/rpc.ts` | Runs an action as the signed-in person and saves its changes; the limits on login codes |
 | `src/server/session.ts`, `sms.ts` | The session cookie; sending login codes through sms.ir |
 | `src/server/store*.ts` | Where the server keeps things: PostgreSQL, MySQL/MariaDB, or a folder for local work and the tests |

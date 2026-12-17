@@ -78,7 +78,7 @@ export type Layer = "reported" | "existing" | "proposed" | "completed";
 export const LAYERS: { id: Layer; label: string; hint: string; color: string }[] = [
   { id: "reported", label: "مشکل به گفتهٔ بیمار", hint: "آنچه اکانت منیجر از زبان بیمار ثبت کرده است", color: "#C98A1B" },
   { id: "existing", label: "تشخیص پزشک", hint: "یافته‌هایی که پزشک پس از مشاوره ثبت کرده است", color: "#1E1B2E" },
-  { id: "proposed", label: "درمان پیشنهادی", hint: "مواردی که در طرح درمان پیشنهاد شده است", color: "#7A238C" },
+  { id: "proposed", label: "درمان پیشنهادی", hint: "مواردی که در طرح درمان پیشنهاد شده است", color: "#75598A" },
   { id: "completed", label: "درمان انجام‌شده", hint: "درمان‌های پیشنهادی که انجام شده‌اند", color: "#2E8B57" },
 ];
 

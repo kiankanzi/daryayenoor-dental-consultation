@@ -48,11 +48,11 @@ export default function Shell({ nav, subtitle, badges = {}, locked, children }: 
       setNotices(null);
     }
   }
-  const bell = (dark: boolean) => (
-    <button type="button" onClick={toggleNotices} aria-expanded={!!notices} aria-label={news > 0 ? `اعلان‌ها، ${toFa(news)} اعلان تازه` : "اعلان‌ها"} data-bell className={`relative grid h-10 w-10 shrink-0 place-items-center rounded-full transition-colors ${dark ? "text-white/70 hover:bg-white/10 hover:text-white" : "text-muted hover:bg-brand-50 hover:text-brand-700"}`}>
-      <Bell size={19} />
+  const bell = () => (
+    <button type="button" onClick={toggleNotices} aria-expanded={!!notices} aria-label={news > 0 ? `اعلان‌ها، ${toFa(news)} اعلان تازه` : "اعلان‌ها"} data-bell data-tour="bell" className="relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-muted transition-colors duration-150 hover:bg-brand-50 hover:text-brand-700">
+      <Bell size={20} />
       {news > 0 && (
-        <span className={`pop absolute -left-0.5 -top-0.5 min-w-[1.15rem] rounded-full bg-gold-400 px-1 text-center text-[10px] font-extrabold leading-[1.15rem] text-brand-900 ring-2 ${dark ? "ring-brand-900" : "ring-white"}`} data-bell-count>
+        <span className="pop absolute left-1 top-1 min-w-[1.15rem] rounded-full bg-brand-600 px-1 text-center text-[10px] font-bold leading-[1.15rem] text-white ring-2 ring-white" data-bell-count>
           {toFa(news)}
         </span>
       )}
@@ -72,35 +72,31 @@ export default function Shell({ nav, subtitle, badges = {}, locked, children }: 
 
   return (
     <div className="min-h-screen">
-      {/* wide screens: a deep plum menu down the side */}
-      <aside className="fixed inset-y-0 start-0 z-20 hidden w-[17rem] flex-col bg-brand-900 px-4 py-6 text-white lg:flex">
+      {/* wide screens: a light menu down the side */}
+      <aside className="fixed inset-y-0 start-0 z-20 hidden w-[17rem] flex-col border-e border-line bg-white px-4 py-6 lg:flex">
         <div className="flex items-center gap-3 px-1.5">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-canvas shadow-[inset_0_0_0_1px_rgb(224_193_137/0.5)]">
-            <Logo size={34} title={null} />
-          </span>
+          <Logo size={44} title={null} />
           <div className="min-w-0">
             <p className="font-extrabold leading-6">{CLINIC_SHORT}</p>
-            <p className="truncate text-xs text-gold-400/90">{subtitle}</p>
+            <p className="truncate text-xs text-muted">{subtitle}</p>
           </div>
-          <span className="mr-auto">{bell(true)}</span>
+          <span className="mr-auto">{bell()}</span>
         </div>
-        <nav className="mt-9 space-y-0.5" aria-label="بخش‌های برنامه">
+        <nav className="mt-8 space-y-1" aria-label="بخش‌های برنامه">
           {nav.map(([href, label, Icon]) =>
             isLocked(href) ? (
-              <button key={href} type="button" aria-disabled="true" onClick={() => toast(locked!.notice, "ok")} data-locked className="flex w-full cursor-not-allowed items-center gap-3 rounded-xl px-3 py-2.5 font-semibold text-white/35">
+              <button key={href} type="button" aria-disabled="true" onClick={() => toast(locked!.notice, "ok")} data-locked data-tour={`nav-${href}`} className="flex min-h-11 w-full cursor-not-allowed items-center gap-3 rounded-2xl px-3.5 py-2.5 font-semibold text-faint/70">
                 <Icon size={20} />
                 {label}
                 <Lock size={14} className="mr-auto" aria-hidden="true" />
                 <span className="sr-only">، هنوز در دسترس نیست</span>
               </button>
             ) : (
-              <Link key={href} href={href} aria-current={active === href ? "page" : undefined} className={`relative flex items-center gap-3 rounded-xl px-3 py-2.5 font-semibold transition-colors duration-150 ${active === href ? "bg-white/[0.08] text-white" : "text-white/65 hover:bg-white/[0.05] hover:text-white"}`}>
-                {/* the page you are on: a gold facet at the edge */}
-                <span aria-hidden="true" className={`absolute -start-4 top-1/2 h-3 w-2 -translate-y-1/2 bg-gold-400 transition-opacity duration-200 [clip-path:polygon(100%_0,0_50%,100%_100%)] ${active === href ? "opacity-100" : "opacity-0"}`} />
+              <Link key={href} href={href} aria-current={active === href ? "page" : undefined} data-tour={`nav-${href}`} className={`flex min-h-11 items-center gap-3 rounded-2xl px-3.5 py-2.5 font-semibold transition-colors duration-150 ${active === href ? "bg-brand-50 text-brand-700" : "text-muted hover:bg-canvas hover:text-ink"}`}>
                 <Icon size={20} />
                 {label}
                 {badges[href] > 0 && (
-                  <span className="mr-auto rounded-full bg-gold-400 px-2 py-0.5 text-xs font-extrabold text-brand-900" data-badge>
+                  <span className="mr-auto rounded-full bg-brand-600 px-2 py-0.5 text-xs font-bold text-white" data-badge>
                     {toFa(badges[href])}
                     <span className="sr-only"> مورد تازه</span>
                   </span>
@@ -110,17 +106,17 @@ export default function Shell({ nav, subtitle, badges = {}, locked, children }: 
           )}
         </nav>
         {locked && (
-          <p className="mt-5 flex gap-2.5 rounded-xl bg-white/[0.06] px-3 py-3 text-xs leading-6 text-white/80" data-locked-notice>
-            <Lock size={15} className="mt-0.5 shrink-0 text-gold-400" aria-hidden="true" />
+          <p className="mt-5 flex gap-2.5 rounded-2xl bg-note px-3.5 py-3 text-xs leading-6 text-note-ink" data-locked-notice>
+            <Lock size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
             {locked.notice}
           </p>
         )}
-        <div className="mt-auto border-t border-white/10 pt-4">
+        <div className="mt-auto border-t border-line pt-4">
           <div className="flex items-center gap-3 px-1.5">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gold-400 font-extrabold text-brand-900">{user.firstName?.[0]}</span>
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-brand-100 font-extrabold text-brand-700">{user.firstName?.[0]}</span>
             <p className="min-w-0 truncate text-sm font-semibold">{displayName(user)}</p>
           </div>
-          <button type="button" onClick={signOut} className="mt-3 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-white/65 transition-colors hover:bg-white/[0.05] hover:text-white">
+          <button type="button" onClick={signOut} className="mt-3 flex min-h-11 w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-sm font-semibold text-muted transition-colors hover:bg-canvas hover:text-ink">
             <LogOut size={18} className="-scale-x-100" />
             خروج
           </button>
@@ -128,14 +124,14 @@ export default function Shell({ nav, subtitle, badges = {}, locked, children }: 
       </aside>
 
       {/* phones: a light bar along the top */}
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-canvas/90 px-4 py-2.5 backdrop-blur-md lg:hidden">
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-white/90 px-4 py-2 backdrop-blur-md lg:hidden">
         <Logo size={40} title={null} />
         <div className="min-w-0">
           <p className="font-extrabold leading-6">{CLINIC_SHORT}</p>
           <p className="truncate text-xs text-muted">{subtitle}</p>
         </div>
-        <span className="mr-auto">{bell(false)}</span>
-        <button type="button" onClick={signOut} aria-label="خروج" className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-brand-50">
+        <span className="mr-auto">{bell()}</span>
+        <button type="button" onClick={signOut} aria-label="خروج" className="grid h-11 w-11 place-items-center rounded-2xl text-muted hover:bg-brand-50">
           <LogOut size={18} className="-scale-x-100" />
         </button>
       </header>
@@ -143,28 +139,28 @@ export default function Shell({ nav, subtitle, badges = {}, locked, children }: 
       {notices && <NoticePanel notices={notices} onClose={() => setNotices(null)} />}
       <InstallPrompt />
 
-      <main key={path} id="content" className="page-in mx-auto max-w-5xl space-y-6 px-4 pb-28 pt-6 sm:px-8 lg:ms-[17rem] lg:pb-14 lg:pt-11 xl:px-12">
+      <main key={path} id="content" className="page-in mx-auto max-w-5xl space-y-6 px-4 pb-32 pt-6 sm:px-8 lg:ms-[17rem] lg:pb-14 lg:pt-11 xl:px-12">
         {children}
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid h-[4.25rem] border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden" style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }} aria-label="بخش‌های برنامه">
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid h-[4.5rem] border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden" style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }} aria-label="بخش‌های برنامه">
         {nav.map(([href, label, Icon]) =>
           isLocked(href) ? (
-            <button key={href} type="button" aria-disabled="true" onClick={() => toast(locked!.notice, "ok")} data-locked className="relative flex cursor-not-allowed flex-col items-center justify-center gap-1 text-[11px] font-semibold text-faint/50">
-              <span className="relative">
+            <button key={href} type="button" aria-disabled="true" onClick={() => toast(locked!.notice, "ok")} data-locked data-tour={`nav-${href}`} className="relative flex cursor-not-allowed flex-col items-center justify-center gap-1 text-[11px] font-semibold text-faint/60">
+              <span className="relative grid h-7 w-14 place-items-center">
                 <Icon size={21} />
-                <Lock size={11} className="absolute -left-2 -top-1 text-faint" aria-hidden="true" />
+                <Lock size={11} className="absolute left-2.5 -top-0.5 text-faint" aria-hidden="true" />
               </span>
               {label}
               <span className="sr-only">، هنوز در دسترس نیست</span>
             </button>
           ) : (
-          <Link key={href} href={href} aria-current={active === href ? "page" : undefined} className={`relative flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors ${active === href ? "text-brand-700" : "text-muted"}`}>
-            <span className={`absolute top-0 h-[3px] w-7 rounded-b-full bg-gold-400 transition-opacity duration-200 ${active === href ? "opacity-100" : "opacity-0"}`} />
-            <span className="relative">
+          <Link key={href} href={href} aria-current={active === href ? "page" : undefined} data-tour={`nav-${href}`} className={`relative flex flex-col items-center justify-center gap-1 text-[11px] transition-colors ${active === href ? "font-bold text-brand-700" : "font-semibold text-muted"}`}>
+            {/* the page you are on: a soft pill behind its icon */}
+            <span className={`relative grid h-7 w-14 place-items-center rounded-full transition-colors duration-200 ${active === href ? "bg-brand-100" : ""}`}>
               <Icon size={21} />
               {badges[href] > 0 && (
-                <span className="absolute -left-2.5 -top-1.5 min-w-[1.15rem] rounded-full bg-brand-600 px-1 text-center text-[10px] font-bold leading-[1.15rem] text-white ring-2 ring-white" data-badge>
+                <span className="absolute left-1.5 -top-1.5 min-w-[1.15rem] rounded-full bg-brand-600 px-1 text-center text-[10px] font-bold leading-[1.15rem] text-white ring-2 ring-white" data-badge>
                   {toFa(badges[href])}
                   <span className="sr-only"> مورد تازه</span>
                 </span>

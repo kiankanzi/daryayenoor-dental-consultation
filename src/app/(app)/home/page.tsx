@@ -2,19 +2,22 @@
 
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { CalendarClock, Check, ChevronLeft, ClipboardList, History, Images, MessageCircle, Phone, Video, Wallet } from "lucide-react";
+import { CalendarClock, Check, ChevronLeft, ClipboardList, History, Images, MessageCircle, Phone, Star, Video, Wallet } from "lucide-react";
 import ActivityList from "@/components/admin/ActivityList";
 import { useNow } from "@/components/appointments";
 import CountdownRing, { useCountdown } from "@/components/Countdown";
 import { usePolling, useUnread } from "@/components/chat/useUnread";
 import { useSession } from "@/components/SessionProvider";
 import { ToothIcon } from "@/components/ui";
-import { CONSULTANT_PROMISE_MINUTES, appointmentPhase, displayName, getPerson, getToothMarks, listAppointments, listCases, listDoctors, listFiles, listPayments, listPlans, listTimeline, upcoming, type Activity, type Appointment, type Case, type Payment, type TreatmentPlan, type User } from "@/lib/api";
+import { CONSULTANT_PROMISE_MINUTES, appointmentPhase, displayName, getPerson, getToothMarks, listAppointments, listCases, listDoctors, listFiles, listPayments, listPlans, listSurveys, listTimeline, markTourSeen, upcoming, type Activity, type Appointment, type Case, type Payment, type SurveyView, type TreatmentPlan, type User } from "@/lib/api";
 import { CALL_OPENS_MINUTES_BEFORE, LOCKED_NOTICE } from "@/lib/case-meta";
 import { formatDateTime, formatToman, toFa } from "@/lib/format";
 import { markEntries, marksAt, type ToothMark } from "@/lib/tooth-states";
 import { Loading } from "@/components/Loading";
 import dynamic from "next/dynamic";
+import { TOUR_AGAIN, patientTour } from "@/components/patient-tour";
+
+const Tour = dynamic(() => import("@/components/Tour"), { ssr: false });
 
 // The chart is the heaviest part of this page to draw. It arrives just after the cards above it, in
 // a space kept at about its size so nothing below it moves.
@@ -32,20 +35,41 @@ interface Data {
   plans: TreatmentPlan[];
   payments: Payment[];
   timeline: Activity[];
+  surveys: SurveyView[];
   files: number;
   marks: ToothMark[];
 }
 
 export default function HomePage() {
-  const { user } = useSession();
+  const { user, setUser } = useSession();
   const [data, setData] = useState<Data | null>(null);
+  // the walkthrough: at the first visit, or when asked for again from the account page
+  const [touring, setTouring] = useState(false);
+  useEffect(() => {
+    if (!data || !user) return;
+    let again = false;
+    try {
+      again = sessionStorage.getItem(TOUR_AGAIN) === "1";
+    } catch {
+      // storage may be off; the first visit still counts from the server
+    }
+    if (!user.tourSeenAt || again) setTouring(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!data, user?.id]);
+  const endTour = useCallback(() => {
+    setTouring(false);
+    try {
+      sessionStorage.removeItem(TOUR_AGAIN);
+    } catch {}
+    if (user && !user.tourSeenAt) markTourSeen().then(setUser).catch(() => {});
+  }, [user, setUser]);
   const unread = useUnread();
   const now = useNow();
 
   const load = useCallback(() => {
     if (!user) return;
-    Promise.all([listCases(user.id), listAppointments(user.id), listDoctors(), listFiles(user.id), getToothMarks(user.id), listPlans(user.id), listPayments(user.id), listTimeline(user.id), user.consultantId ? getPerson(user.consultantId) : null])
-      .then(([cases, appointments, doctors, files, marks, plans, payments, timeline, consultant]) => setData({ cases, appointments, doctors, plans, payments, timeline, consultant, files: files.length, marks }))
+    Promise.all([listCases(user.id), listAppointments(user.id), listDoctors(), listFiles(user.id), getToothMarks(user.id), listPlans(user.id), listPayments(user.id), listTimeline(user.id), user.consultantId ? getPerson(user.consultantId) : null, listSurveys()])
+      .then(([cases, appointments, doctors, files, marks, plans, payments, timeline, consultant, surveys]) => setData({ cases, appointments, doctors, plans, payments, timeline, consultant, files: files.length, marks, surveys }))
       .catch(() => {});
   }, [user]);
   // the account manager works on the file while the patient is looking: the page keeps up
@@ -82,6 +106,26 @@ export default function HomePage() {
 
       {next && <NextAppointment a={next} doctor={doctors.find((d) => d.id === next.doctorId)} now={now} />}
 
+      {data.surveys
+        .filter((s) => !s.answeredAt)
+        .slice(0, 1)
+        .map((s) => (
+          <Link key={s.id} href={`/survey?id=${s.id}`} className="card flex items-center gap-4 border-gold-200 bg-gold-50/60 p-5 transition-[box-shadow,border-color] duration-200 hover:shadow-(--shadow-lift) sm:p-6" data-survey-invite>
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white text-gold-700 shadow-(--shadow-soft)">
+              <Star size={22} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold">نظر شما دربارهٔ مشاورهٔ «{s.caseTitle}»</span>
+              <span className="block text-sm leading-7 text-muted">مشاوره به پایان رسید. با چند پرسش کوتاه به ما بگویید چطور بود.</span>
+            </span>
+            {/* .btn sets its own display, so the wide-screen button is wrapped to be hidden on phones */}
+            <span className="hidden shrink-0 sm:block">
+              <span className="btn btn-primary">شرکت در نظرسنجی</span>
+            </span>
+            <ChevronLeft size={20} className="shrink-0 text-muted sm:hidden" />
+          </Link>
+        ))}
+
       {locked || !consultant ? (
         <WaitingCard user={user} consultant={consultant} unread={unread} />
       ) : (
@@ -116,7 +160,7 @@ export default function HomePage() {
         </div>
       )}
 
-      <section className="card p-5 sm:p-8" style={{ "--i": 2 } as CSSProperties} data-home-chart>
+      <section className="card scroll-mt-24 p-5 sm:p-8" style={{ "--i": 2 } as CSSProperties} data-home-chart data-tour="chart">
         {locked ? (
           <>
             <h2 className="mb-5 text-lg font-extrabold">نمودار دندان شما چگونه ساخته می‌شود</h2>
@@ -172,6 +216,7 @@ export default function HomePage() {
           <ActivityList items={timeline.slice(0, 4)} own />
         </section>
       )}
+      {touring && <Tour steps={patientTour(locked)} onClose={endTour} />}
     </>
   );
 }
@@ -213,7 +258,7 @@ function NextAppointment({ a, doctor, now }: { a: Appointment; doctor: User | un
 
 function AssignedCard({ consultant, hasCase, unread }: { consultant: User; hasCase: boolean; unread: number }) {
   return (
-    <section className="card flex flex-col bg-linear-to-bl from-brand-50 to-white p-6">
+    <section className="card flex flex-col bg-linear-to-bl from-brand-50 to-white p-6" data-tour="manager">
       <div className="flex items-center gap-4">
         <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white text-xl font-bold text-brand-700 shadow-sm ring-1 ring-brand-100">{consultant.firstName?.[0]}</span>
         <div>
@@ -235,7 +280,7 @@ function AssignedCard({ consultant, hasCase, unread }: { consultant: User; hasCa
 function WaitingCard({ user, consultant, unread }: { user: User; consultant: User | null; unread: number }) {
   const left = useCountdown(user.queuedAt);
   return (
-    <section className="card flex flex-col items-center gap-6 bg-linear-to-bl from-brand-50 to-white p-6 sm:flex-row sm:p-8" style={{ "--i": 1 } as CSSProperties} data-waiting>
+    <section className="card flex flex-col items-center gap-6 bg-linear-to-bl from-brand-50 to-white p-6 sm:flex-row sm:p-8" style={{ "--i": 1 } as CSSProperties} data-waiting data-tour="manager">
       <CountdownRing left={left} />
       <div className="text-center sm:text-right">
         <p className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-semibold text-brand-700 ring-1 ring-brand-100">
@@ -266,7 +311,7 @@ function ProcessCard({ current }: { current: number }) {
   }, []);
   const n = PROCESS.length;
   return (
-    <section className="card p-6 sm:p-8" style={{ "--i": 2 } as CSSProperties}>
+    <section className="card p-6 sm:p-8" style={{ "--i": 2 } as CSSProperties} data-tour="process">
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="text-lg font-extrabold">مسیر مشاوره</h2>
         <p className="text-sm text-muted">{current >= n ? "همهٔ مراحل انجام شد" : `مرحلهٔ ${toFa(current + 1)} از ${toFa(n)}`}</p>

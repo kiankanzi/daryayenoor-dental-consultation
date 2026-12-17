@@ -91,36 +91,33 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-canvas lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      {/* the clinic: a deep plum panel on wide screens */}
-      <aside className="relative hidden overflow-hidden bg-brand-900 px-14 py-12 text-white lg:flex lg:flex-col">
-        <ArchDrawing className="pointer-events-none absolute -left-40 top-1/2 h-[96%] w-auto max-w-none -translate-y-1/2 opacity-25" />
+      {/* the clinic: a soft mauve panel on wide screens */}
+      <aside className="relative hidden overflow-hidden bg-linear-to-b from-brand-100 via-brand-50 to-white px-14 py-12 lg:flex lg:flex-col">
+        <ArchDrawing className="pointer-events-none absolute -left-40 top-1/2 h-[96%] w-auto max-w-none -translate-y-1/2 opacity-40" />
         <div className="relative flex items-center gap-4">
-          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-canvas shadow-[inset_0_0_0_1px_rgb(224_193_137/0.5)]">
+          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-white shadow-(--shadow-soft)">
             <Logo size={40} />
           </span>
           <div>
             <p className="text-lg font-extrabold leading-7">{CLINIC_NAME}</p>
-            <a href={`https://${CLINIC_SITE}`} target="_blank" rel="noreferrer" dir="ltr" className="text-sm text-gold-400/90 underline-offset-4 hover:text-gold-400 hover:underline">
+            <a href={`https://${CLINIC_SITE}`} target="_blank" rel="noreferrer" dir="ltr" className="text-sm text-brand-700 underline-offset-4 hover:underline">
               {CLINIC_SITE}
             </a>
           </div>
         </div>
         <div className="relative my-auto max-w-md py-10">
-          <p className="eyebrow !text-gold-400">مشاورهٔ آنلاین دندانپزشکی</p>
-          <h1 className="mt-4 text-[2.4rem] font-extrabold leading-[1.45]">مشاوره با دندانپزشک، بدون آمدن به کلینیک</h1>
-          <ol className="mt-10 space-y-6">
+          <p className="eyebrow">مشاورهٔ آنلاین دندانپزشکی</p>
+          <h1 className="mt-4 text-[2.3rem] font-extrabold leading-[1.45]">مشاوره با دندانپزشک، بدون آمدن به کلینیک</h1>
+          <ol className="mt-10 space-y-5">
             {STEPS.map((step, i) => (
               <li key={i} className="flex gap-4">
-                <span className="relative grid h-9 w-9 shrink-0 place-items-center text-sm font-extrabold text-brand-900">
-                  <span aria-hidden="true" className="absolute inset-0 bg-gold-400 [clip-path:polygon(50%_0,100%_50%,50%_100%,0_50%)]" />
-                  <span className="relative">{toFa(i + 1)}</span>
-                </span>
-                <span className="leading-8 text-white/80">{step}</span>
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-sm font-extrabold text-brand-700 shadow-(--shadow-soft)">{toFa(i + 1)}</span>
+                <span className="leading-8 text-muted">{step}</span>
               </li>
             ))}
           </ol>
         </div>
-        <ClinicContact className="relative text-white/70" dark />
+        <ClinicContact className="relative" />
       </aside>
 
       {/* the form */}
@@ -257,10 +254,7 @@ export default function LoginPage() {
           <ol className="mt-8 space-y-4 lg:hidden">
             {STEPS.map((step, i) => (
               <li key={i} className="flex gap-3 text-sm">
-                <span className="relative grid h-7 w-7 shrink-0 place-items-center text-xs font-extrabold text-brand-900">
-                  <span aria-hidden="true" className="absolute inset-0 bg-gold-400 [clip-path:polygon(50%_0,100%_50%,50%_100%,0_50%)]" />
-                  <span className="relative">{toFa(i + 1)}</span>
-                </span>
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand-100 text-xs font-extrabold text-brand-700">{toFa(i + 1)}</span>
                 <span className="leading-7 text-muted">{step}</span>
               </li>
             ))}
@@ -273,7 +267,7 @@ export default function LoginPage() {
 }
 
 /** The clinic's contact details, once an admin has entered them. */
-function ClinicContact({ className, dark }: { className: string; dark?: boolean }) {
+function ClinicContact({ className }: { className: string }) {
   const [info, setInfo] = useState<ClinicInfo | null>(null);
   useEffect(() => {
     getClinicInfo().then(setInfo);
@@ -283,9 +277,9 @@ function ClinicContact({ className, dark }: { className: string; dark?: boolean 
     <dl className={`space-y-1 text-sm leading-7 text-muted ${className}`} data-clinic-contact>
       {info.phone && (
         <div className="flex gap-2">
-          <dt className={`shrink-0 font-semibold ${dark ? "text-white" : "text-ink"}`}>تلفن:</dt>
+          <dt className={`shrink-0 font-semibold text-ink`}>تلفن:</dt>
           <dd dir="ltr">
-            <a href={`tel:${info.phone.replace(/[^0-9+]/g, "")}`} className={dark ? "hover:text-gold-400" : "hover:text-brand-700"}>
+            <a href={`tel:${info.phone.replace(/[^0-9+]/g, "")}`} className="hover:text-brand-700">
               {toFa(info.phone)}
             </a>
           </dd>
@@ -293,19 +287,19 @@ function ClinicContact({ className, dark }: { className: string; dark?: boolean 
       )}
       {info.hours && (
         <div className="flex gap-2">
-          <dt className={`shrink-0 font-semibold ${dark ? "text-white" : "text-ink"}`}>ساعات پاسخ‌گویی:</dt>
+          <dt className={`shrink-0 font-semibold text-ink`}>ساعات پاسخ‌گویی:</dt>
           <dd>{info.hours}</dd>
         </div>
       )}
       {info.address && (
         <div className="flex gap-2">
-          <dt className={`shrink-0 font-semibold ${dark ? "text-white" : "text-ink"}`}>نشانی:</dt>
+          <dt className={`shrink-0 font-semibold text-ink`}>نشانی:</dt>
           <dd>{info.address}</dd>
         </div>
       )}
       {info.licence && (
         <div className="flex gap-2">
-          <dt className={`shrink-0 font-semibold ${dark ? "text-white" : "text-ink"}`}>شمارهٔ پروانه:</dt>
+          <dt className={`shrink-0 font-semibold text-ink`}>شمارهٔ پروانه:</dt>
           <dd>{toFa(info.licence)}</dd>
         </div>
       )}

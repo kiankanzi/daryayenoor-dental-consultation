@@ -71,6 +71,24 @@ const P = '09125014873', C = '09351962084', D1 = '09126408137', D2 = '0938275194
     await shot('03-welcome', 700);
     await page.click('text=رفتن به صفحهٔ من'); await page.waitForURL(/\/home/);
 
+    // the first visit starts with a walkthrough of the panel, which takes the patient to the chart
+    await page.waitForSelector('[data-tour-step="0"]');
+    check('the first visit opens the walkthrough', true);
+    await page.click('[data-tour-next]'); await page.waitForSelector('[data-tour-step="1"]');
+    await page.click('[data-tour-next]'); await page.waitForSelector('[data-tour-step="2"]');
+    await page.waitForTimeout(1000);
+    const chartBox = await page.evaluate(() => { const el = document.querySelector('[data-tour="chart"] svg.chart') || document.querySelector('[data-tour="chart"]'); const r = el.getBoundingClientRect(); return { top: r.top, height: innerHeight }; });
+    check('the walkthrough scrolls to the chart and explains it', chartBox.top >= 0 && chartBox.top < chartBox.height / 2 && (await page.textContent('#tour-title')).includes('نمودار'));
+    await shot('03b-tour-chart', 300);
+    while (await page.locator('[data-tour-skip]').count()) await page.click('[data-tour-next]');
+    check('the walkthrough ends with the start button', (await page.textContent('[data-tour-next]')).includes('شروع'));
+    await page.click('[data-tour-next]');
+    await page.waitForSelector('[data-tour-step]', { state: 'detached' });
+    await page.reload(); await page.waitForSelector('[data-waiting]'); await page.waitForTimeout(1500);
+    check('the walkthrough is shown only once', (await page.locator('[data-tour-step]').count()) === 0);
+    // any later first visit in this flow is passed by
+    await data.dismissTours(page);
+
     // home while waiting: countdown, the demo on the chart, everything else greyed out
     await page.waitForSelector('[data-waiting] [role=timer]');
     await page.waitForSelector('[data-chart-demo]');

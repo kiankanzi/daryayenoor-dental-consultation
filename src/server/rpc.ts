@@ -1,10 +1,12 @@
+import { after } from "next/server";
 import { requestScope } from "./scope";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { ACTIONS, type ActionName } from "@/lib/actions";
 import * as core from "@/lib/core";
 import { normalizeMobile } from "@/lib/format";
 import { clientIp, endSession, sessionUserId, startSession } from "./session";
-import { isOwner, ownerMobiles, sendLoginCode, smsConfigured, smsIncomplete } from "./sms";
+import { isOwner, ownerMobiles, sendLoginCode, sendMessage, smsConfigured, smsIncomplete, templateFor } from "./sms";
+import { SMS_TEMPLATES } from "@/lib/sms-templates";
 import { getStore, type Store } from "./store";
 
 // Runs one of the clinic's functions (core.ts) for a request.
@@ -158,6 +160,8 @@ export async function run(actorId: string | null, name: keyof typeof core, args:
         if (scope) scope.doc = saved;
       }
       for (const work of call.afterSave) await work().catch((e) => console.error("[rpc] clean-up after a change failed:", e));
+      // text messages the change queued go out once the answer has been sent
+      if (name !== "takeSms" && name !== "settleSms" && call.db?.sms?.some((m) => m.status === "waiting")) deliverSoon();
     }
     if (failure) {
       await release();
@@ -165,6 +169,62 @@ export async function run(actorId: string | null, name: keyof typeof core, args:
     }
     return { result, actorId: call.changed ? (call.db?.sessionUserId ?? null) : actorId, version };
   }
+}
+
+/* ---- work that does not hold up the answer ---- */
+
+/** Run work once the answer has gone out, or straight away where there is no answer to wait for. */
+function later(work: () => Promise<unknown>) {
+  const guarded = () => work().catch((e) => console.error("[rpc] work after the answer failed:", e));
+  try {
+    after(guarded);
+  } catch {
+    void guarded();
+  }
+}
+
+/**
+ * Send the text messages that are waiting, once this request has answered. Nothing is sent while
+ * codes are shown on the screen: the messages stay listed, unsent, for the admin to read.
+ */
+function deliverSoon() {
+  const scope = requestScope();
+  if (!smsConfigured() || scope?.delivery) return;
+  if (scope) scope.delivery = true;
+  later(deliver);
+}
+
+/** A message is not sent long after what it tells of (after the SMS settings were missing for a while). */
+const SMS_STALE_MS = 60 * 60_000;
+
+async function deliver() {
+  const taken = (await run(null, "takeSms", [])).result as core.SmsEntry[];
+  if (taken.length === 0) return;
+  const results: { id: string; status: "sent" | "failed" | "skipped"; note?: string }[] = [];
+  for (const m of taken) {
+    if (Date.now() - new Date(m.at).getTime() > SMS_STALE_MS) {
+      results.push({ id: m.id, status: "skipped", note: "دیر شده بود و فرستاده نشد" });
+      continue;
+    }
+    const sent = await sendMessage(m.kind, m.mobile, m.params);
+    results.push(sent === true ? { id: m.id, status: "sent" } : { id: m.id, status: templateFor(m.kind) ? "failed" : "skipped", note: sent });
+  }
+  await run(null, "settleSms", [results]);
+}
+
+// Things that happen because time passes (a patient waiting longer than promised) are looked for
+// now and then, when requests come in: at most once a minute in each server process.
+const swept = globalThis as unknown as { __clinicSweptAt?: number };
+
+/** Look for what time has made due, after this request has answered, unless that was done a moment ago. */
+export function sweepSoon() {
+  const every = Number(process.env.SWEEP_EVERY_SECONDS ?? 60) * 1000;
+  if (Date.now() - (swept.__clinicSweptAt ?? 0) < every) return;
+  swept.__clinicSweptAt = Date.now();
+  later(async () => {
+    const done = await run(null, "sweepDue", []);
+    if (done.result && smsConfigured()) await deliver();
+  });
 }
 
 /* ---- what kind of deployment this is, right now ---- */
@@ -266,6 +326,7 @@ export async function handle(name: unknown, rawArgs: unknown): Promise<Reply> {
       if (mobile && isOwner(mobile)) await run(null, "ensureOwner", [mobile]);
       if (mode === "live" && fn === "verifyOtp") await limit(store, `try:ip:${await clientIp()}`, 200);
     }
+    sweepSoon();
     // the sample accounts and wiping the data exist only while codes are shown on the screen
     if (fn === "listDemoAccounts" && mode !== "test") return { status: 200, body: { result: [], v: await store.version() } };
     if (fn === "resetDemo" && mode !== "test") throw new core.ApiError("پاک کردن داده‌ها فقط در حالت آزمایشی ممکن است.");
@@ -285,6 +346,9 @@ export async function handle(name: unknown, rawArgs: unknown): Promise<Reply> {
 
     const done = await run(actorId, fn, args);
     let result = done.result;
+
+    // only the server knows its SMS settings (the clinic's rules have checked this is an admin)
+    if (fn === "getSmsSetup") result = { live: smsConfigured(), templates: Object.fromEntries(Object.keys(SMS_TEMPLATES).map((k) => [k, templateFor(k as core.SmsKind) > 0])) };
 
     if (fn === "requestOtp" && mode === "live") {
       const sent = result as Awaited<ReturnType<typeof core.requestOtp>>;

@@ -6,6 +6,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 interface Scope {
   session?: Promise<string | null>;
   doc?: unknown;
+  /** text messages were queued by this request and their sending is already arranged */
+  delivery?: boolean;
 }
 
 const requests = new AsyncLocalStorage<Scope>();

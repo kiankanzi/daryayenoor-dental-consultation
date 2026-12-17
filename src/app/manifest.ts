@@ -15,8 +15,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: `${BASE}/`,
     scope: `${BASE}/`,
     display: "standalone",
-    background_color: "#FBF8F3",
-    theme_color: "#FBF8F3",
+    background_color: "#F8F7F9",
+    theme_color: "#FFFFFF",
     icons: [
       { src: `${BASE}/logo.svg`, sizes: "any", type: "image/svg+xml", purpose: "any" },
       { src: `${BASE}/icon-192.png`, sizes: "192x192", type: "image/png", purpose: "any" },
