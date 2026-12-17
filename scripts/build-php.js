@@ -18,10 +18,20 @@ console.log("1/3  the PHP server's fixed lists, from the TypeScript code");
 run(process.execPath, ["scripts/export-php-data.js"]);
 
 console.log("2/3  the pages, as plain files");
-// with output: "export", Next.js writes the finished pages into its build folder (.next-static)
+// With output: "export", distDir (.next-static) only names where the finished pages go: Next.js still
+// works in .next, where the Node server's own build lives. That build is set aside and put back.
 const pages = path.join(root, ".next-static");
+const nodeBuild = path.join(root, ".next");
+const keep = path.join(root, ".next-node-kept");
 fs.rmSync(pages, { recursive: true, force: true });
-run(process.execPath, [path.join(root, "node_modules", "next", "dist", "bin", "next"), "build"], { STATIC_EXPORT: "1" });
+fs.rmSync(keep, { recursive: true, force: true });
+if (fs.existsSync(nodeBuild)) fs.renameSync(nodeBuild, keep);
+try {
+  run(process.execPath, [path.join(root, "node_modules", "next", "dist", "bin", "next"), "build"], { STATIC_EXPORT: "1" });
+} finally {
+  fs.rmSync(nodeBuild, { recursive: true, force: true });
+  if (fs.existsSync(keep)) fs.renameSync(keep, nodeBuild);
+}
 
 console.log("3/3  the package");
 const dist = path.join(root, "dist");

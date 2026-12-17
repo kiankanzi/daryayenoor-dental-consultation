@@ -50,6 +50,7 @@ next-env.d.ts
 
 # the PHP host's build: the static pages' build folder, and the package made from it
 /.next-static/
+/.next-node-kept/
 /dist/
 # made by the build from the TypeScript code; and the PHP server's settings, which hold keys
 /php/api/_lib/data.json

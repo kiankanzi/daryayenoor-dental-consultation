@@ -11,7 +11,8 @@ const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const staticExport = process.env.STATIC_EXPORT === "1";
 
 const nextConfig: NextConfig = {
-  // its own folder, so that it never replaces the build of the Node server
+  // where the finished pages go; Next.js still works in .next, so scripts/build-php.js keeps the
+  // Node server's build out of its way
   ...(staticExport ? { output: "export" as const, distDir: ".next-static" } : {}),
   pageExtensions: staticExport ? ["tsx", "ts"] : ["tsx", "ts", "node.ts"],
   trailingSlash: true,
