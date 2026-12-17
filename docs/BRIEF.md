@@ -24,7 +24,7 @@ in page addresses). A case has one **main doctor** («پزشک اصلی»); ever
 | Platform | Responsive web app (phone + desktop), installable to the home screen |
 | Language / locale | Persian, RTL, Jalali (Shamsi) dates, prices in toman |
 | Login | Phone number + one-time code by SMS (sms.ir) |
-| Hosting | Beta on Vercel with a PostgreSQL database (Next.js for pages and server). The launch host supports PHP and MySQL only, so the server will be rebuilt in PHP with MySQL and Next.js kept for the pages, exported as plain files; see [HOSTING.md](HOSTING.md). Code on GitHub |
+| Hosting | Beta on Vercel with a PostgreSQL database (Next.js for pages and server). The launch host supports PHP and MySQL only, so the server also exists in PHP with MySQL, and the Next.js pages are exported as plain files for it (`npm run build:php`); see [HOSTING.md](HOSTING.md). Code on GitHub |
 | Calls | In-app video and voice calling, plus in-app chat |
 | Payments | No online payment; staff record payments manually, patient sees history |
 | Account manager assignment | New patients enter a queue with a 30-minute countdown; an account manager claims them; admin can reassign |
@@ -228,8 +228,10 @@ apps, languages other than Persian.
 
 ## 11. Build status
 
-The app (see the README) is a Next.js app with its own server and a PostgreSQL database. It covers the
-whole brief except calls between two devices, SMS reminders and patient self-service.
+The app (see the README) is a Next.js app with its own server and a PostgreSQL database, tested on
+Vercel. For the launch host the same server is written in PHP with MySQL, and the pages are exported as
+plain files; every test passes against both. It covers the whole brief except calls between two
+devices, SMS reminders and patient self-service.
 
 | Part of the brief | Status |
 |---|---|
@@ -247,6 +249,7 @@ whole brief except calls between two devices, SMS reminders and patient self-ser
 | Survey | Built: one per closed consultation, by SMS and in the app; stars for the experience, the doctor and the account manager, recommend yes/no, comment. Admins see the answers and averages. |
 | First-visit walkthrough | Built: a guided walk through the patient's panel at the first visit, scrolling to the tooth chart; once per account, replayable from the account page. |
 | Speed and accessibility | Sign-in scores 95–97 on Lighthouse mobile (median of three runs) and 100 on desktop; every page passes the WCAG 2.2 AA automated checks. Details in the README. |
+| Launch host (PHP and MySQL) | Built: the server in PHP 8.1+ with MySQL, the same rules and tables as the Node.js one, and an upload package (`npm run build:php`) with its `.htaccess` and settings file. All six test flows pass against it (PHP 8.3, MySQL 8.0). Not yet tried on the real host. |
 | Data | One shared database (PostgreSQL, MySQL or MariaDB) once it is connected on the host: every person on their own device, changes seen within seconds, sessions, access checked on the server. Stored as one document for the beta; to be split into tables before real volume. |
 
 ## 12. Still needed later
@@ -254,6 +257,6 @@ whole brief except calls between two devices, SMS reminders and patient self-ser
 1. The logo was redrawn as SVG from the 80×60 px image. If the clinic has the original vector
    file, the drawing can be checked against it.
 2. The clinic's medical licence number, address and phone for the login screen.
-3. A PostgreSQL database connected to the Vercel project (Storage → Neon). For the final launch, an Iranian hosting account; what it needs is in [HOSTING.md](HOSTING.md).
+3. For the final launch, an Iranian PHP and MySQL hosting account; what it needs, and how to put the app on it, is in [HOSTING.md](HOSTING.md).
 4. A production sms.ir key and approved OTP template before real patients use it, set on the host together with the owner's mobile number. Turning SMS on erases everything entered while testing and starts the clinic empty, with the owner as its admin (README, "Deploying").
 5. A media service for the calls (sound, picture and recording).

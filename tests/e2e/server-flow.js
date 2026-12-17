@@ -343,7 +343,10 @@ const piece = (base, cookie, id, part) => fetch(`${base}/api/file/?${new URLSear
   const lastCode = (mobile) => inbox.filter((m) => m.mobile === mobile).pop().parameters[0].value;
   const modeOf = async (base) => (await fetch(`${base}/api/mode/`)).json();
   const apps = [];
-  const start = async (settings) => { const a = await startApp({ DATA_DIR: folder, ...settings }, work); apps.push(a); return a; };
+  // a clinic of its own, from nothing: a folder, or (the PHP server has no other) a second database
+  const store = data.MODE === 'php' ? { DATABASE_URL: process.env.E2E_MYSQL_URL_2 } : { DATA_DIR: folder };
+  if (store.DATABASE_URL) await data.emptyDatabase(store.DATABASE_URL);
+  const start = async (settings) => { const a = await startApp({ ...store, ...settings }, work); apps.push(a); return a; };
 
   try {
     // while codes are shown on the screen, someone signs in as the admin and adds an admin of their own…
@@ -456,11 +459,11 @@ const piece = (base, cookie, id, part) => fetch(`${base}/api/file/?${new URLSear
     const p4me = (await data.rpc(S, 'completeProfile', [{ firstName: 'نرگس', lastName: 'نمونه', birthYear: 1368, gender: 'female' }], p4)).result;
     await until(() => sentTo(MANAGER, 201).length === 2);
     await settled();
-    const stateFile = path.join(folder, 'state.json');
-    const stored = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
-    const doc = JSON.parse(stored.data);
-    doc.users.find((u) => u.id === p4me.id).queuedAt = new Date(Date.now() - 31 * 60000).toISOString();
-    fs.writeFileSync(stateFile, JSON.stringify({ version: stored.version + 1, data: JSON.stringify(doc) }));
+    await data.editStore(store, (json) => {
+      const doc = JSON.parse(json);
+      doc.users.find((u) => u.id === p4me.id).queuedAt = new Date(Date.now() - 31 * 60000).toISOString();
+      return [JSON.stringify(doc)];
+    });
     ok('the waiting patient has not been written to yet', sentTo(P4, 204).length === 0);
     await fetch(`${S}/api/sweep/`);
     ok('after 30 minutes without an account manager the patient gets an apology', await until(() => sentTo(P4, 204).length === 1));

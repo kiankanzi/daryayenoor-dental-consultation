@@ -9,7 +9,9 @@ The product brief is in [`docs/BRIEF.md`](docs/BRIEF.md).
 ## What is built so far
 
 This is one Next.js app: the pages, and behind them the server (`src/app/api`) that keeps the clinic's
-data and checks every action. It runs in two ways:
+data and checks every action. The same server also exists in PHP (`php/`) for the launch host, which
+runs only PHP and MySQL; see [Deploying on a PHP and MySQL host](#deploying-on-a-php-and-mysql-host-the-launch).
+It runs in two ways:
 
 - **With a database** (the deployed clinic). The data lives in PostgreSQL or MySQL/MariaDB, so the patient, the account
   manager and the doctor each use their own device and see each other's changes within a few seconds.
@@ -366,6 +368,28 @@ way: `npm run build`, `npm start`, and the variables above.
 Vercel is for testing. What the host for the final launch needs, and the questions to ask a provider,
 are in [docs/HOSTING.md](docs/HOSTING.md).
 
+## Deploying on a PHP and MySQL host (the launch)
+
+The launch host runs PHP and MySQL only, so the server also exists in PHP (`php/`), with the same
+rules, the same addresses and the same database tables. The pages are the same, exported as plain
+files.
+
+```bash
+npm run build:php
+```
+
+This makes `dist/public_html` (and `dist/daryayenoor-site.zip`): the pages, the PHP server under `api/`,
+and the `.htaccess` file. Upload it to the site's folder, put the settings file
+(`dist/clinic-config.example.php`, filled in, saved as `clinic-config.php`) one folder above it, and add
+a cron job for `/api/sweep/`. The settings are the ones in the table above, plus the database as cPanel
+shows it (`DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`) and `TRUST_PROXY` behind a CDN. The steps, one
+by one, are in [docs/HOSTING.md](docs/HOSTING.md), "Putting it on the host".
+
+**A change to the rules is made twice:** in `src/lib/core.ts` and in `php/api/_lib/actions.php` (or
+`rules.php`). The fixed lists (teeth, treatments, message templates, limits) are written only in
+TypeScript; `npm run build:php` copies them for PHP (`scripts/export-php-data.js`). Run the tests
+against both servers before a release.
+
 ## How the server works
 
 - **Actions together.** What a page asks at the same moment travels as one request (up to 16 calls,
@@ -396,7 +420,8 @@ are in [docs/HOSTING.md](docs/HOSTING.md).
 ## Tests
 
 End-to-end tests drive the built app in a real browser at desktop and phone size, as every role. Each
-flow runs twice: against the browser-only demo, and against the server with its data in a folder.
+flow runs twice by default: against the browser-only demo, and against the server with its data in a
+folder. They also run against each database, and against the PHP server (below).
 
 ```bash
 npm run build
@@ -415,7 +440,9 @@ npm run test:e2e
 ```
 
 To run them against PostgreSQL, MySQL or MariaDB as well, give each an empty database of its own (the
-tests wipe it):
+tests wipe it). The PHP server needs PHP 8.1 or newer on the machine (with `pdo_mysql`), the package
+from `npm run build:php`, and two empty MySQL databases: it runs under PHP's own web server, standing in
+for Apache.
 
 ```bash
 E2E_DATABASE_URL=postgres://user:password@localhost:5432/clinic_e2e npm run test:e2e -- --mode=postgres
@@ -423,6 +450,10 @@ E2E_DATABASE_URL=postgres://user:password@localhost:5432/clinic_e2e npm run test
 
 ```bash
 E2E_MYSQL_URL=mysql://user:password@localhost:3306/clinic_e2e npm run test:e2e -- --mode=mysql
+```
+
+```bash
+E2E_MYSQL_URL=mysql://user:password@127.0.0.1:3306/clinic_php E2E_MYSQL_URL_2=mysql://user:password@127.0.0.1:3306/clinic_php2 npm run test:e2e -- --mode=php
 ```
 
 | Flow | What it covers |
@@ -457,12 +488,20 @@ Open http://localhost:3000.
 
 ## Build
 
+The Node.js server (Vercel, or any Node.js host):
+
 ```bash
 npm run build
 ```
 
 ```bash
 npm start
+```
+
+The package for a PHP and MySQL host (see above):
+
+```bash
+npm run build:php
 ```
 
 ## Code map
@@ -486,7 +525,7 @@ npm start
 | `src/lib/api.ts` | What the pages call: each action goes to the server when there is one, or runs in the browser in the demo (loading core.ts only then) |
 | `src/lib/actions.ts` | The list of functions that may be called from outside |
 | `src/lib/remote.ts` | How a page reaches the server: actions, the five-second check for changes, files in pieces; the small script at the top of every page that sends its first two questions early |
-| `src/app/api/*` | The server's addresses: `mode` (what kind of deployment this is), `rpc` (actions), `pulse` (has anything changed), `upload`, `file` and `sweep` |
+| `src/app/api/*/route.node.ts` | The Node.js server's addresses (named `.node.ts` so that the PHP build, which exports plain files, leaves them out): `mode` (what kind of deployment this is), `rpc` (actions), `pulse` (has anything changed), `upload`, `file` and `sweep` |
 | `src/server/rpc.ts` | Runs an action as the signed-in person and saves its changes; the limits on login codes |
 | `src/server/session.ts`, `sms.ts` | The session cookie; sending login codes through sms.ir |
 | `src/server/store*.ts` | Where the server keeps things: PostgreSQL, MySQL/MariaDB, or a folder for local work and the tests |
@@ -510,7 +549,13 @@ npm start
 | `src/components/consultant/*` | Patient file used by account manager and admin, case form, problems editor, doctors picker, booking form |
 | `src/components/records.tsx` | Case (with its problems and diagnosis), file and payment lists shared by all roles |
 | `src/components/Shell.tsx`, `SessionProvider.tsx` | Signed-in frame with the menu and the notice bell; session and role routing |
-| `tests/e2e/*` | End-to-end flows, their runner (`run.js`), starting the app (`app.js`) and reaching its data (`data.js`) |
+| `tests/e2e/*` | End-to-end flows, their runner (`run.js`), starting the app (`app.js`, Node.js or PHP), reaching its data (`data.js`), and the stand-in for Apache in front of the PHP server (`php-router.php`) |
+| `php/api/*/index.php` | The PHP server's addresses, the same as the Node.js server's |
+| `php/api/_lib/actions.php`, `rules.php` | The clinic's rules in PHP: `core.ts`, function by function |
+| `php/api/_lib/base.php` | Helpers that behave like their JavaScript counterparts: JSON, text lengths, dates on the clinic's clock, the Jalali calendar, Persian digits |
+| `php/api/_lib/server.php`, `store.php`, `session.php`, `sms.php`, `settings.php` | Running an action and saving it, the MySQL tables, the session cookie, sms.ir, reading the settings |
+| `php/config.example.php`, `php/*.htaccess` | The settings file to fill in on the host; the Apache rules for the package |
+| `scripts/export-php-data.js`, `scripts/build-php.js` | Copying the fixed lists for PHP; building the package (`npm run build:php`) |
 | `src/components/ui.tsx`, `Segmented.tsx` | Shared interface pieces |
 | `src/components/Brand.tsx`, `public/logo.svg`, `public/arch.svg` | The logo, clinic name, and the arch drawing on the sign-in screen (`scripts/make-arch-svg.js` redraws it from the chart's geometry) |
 | `src/components/InstallPrompt.tsx` | The add-to-home-screen sheet on phones |

@@ -5,12 +5,20 @@ import type { NextConfig } from "next";
 // NEXT_PUBLIC_BASE_PATH serves the app under a sub-path ("/clinic") when it is not at a site's root.
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
+// The build for a PHP host (`npm run build:php`) makes the pages as plain files (a static export)
+// and leaves the Node server out: its addresses (src/app/api/*/route.node.ts) are answered there by
+// the PHP server in php/api. Every other build, Vercel's included, has both.
+const staticExport = process.env.STATIC_EXPORT === "1";
+
 const nextConfig: NextConfig = {
+  // its own folder, so that it never replaces the build of the Node server
+  ...(staticExport ? { output: "export" as const, distDir: ".next-static" } : {}),
+  pageExtensions: staticExport ? ["tsx", "ts"] : ["tsx", "ts", "node.ts"],
   trailingSlash: true,
   basePath,
   images: { unoptimized: true },
   // the MySQL driver is loaded from node_modules as it is, not bundled
-  serverExternalPackages: ["mysql2"],
+  ...(staticExport ? {} : { serverExternalPackages: ["mysql2"] }),
   turbopack: {
     rules: {
       "*.css": {

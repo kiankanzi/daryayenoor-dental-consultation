@@ -3,6 +3,7 @@
 //   folder    on the server, in a folder (DATA_DIR)
 //   postgres  on the server, in PostgreSQL (DATABASE_URL)
 //   mysql     on the server, in MySQL or MariaDB (DATABASE_URL)
+//   php       on the PHP server, in MySQL (DATABASE_URL): the same tables as the Node server's
 const fs = require('fs');
 const path = require('path');
 
@@ -11,11 +12,13 @@ const KEY = 'daryayenoor-demo-v3';
 const ADMIN = '09124873561';
 const SERVER = MODE !== 'demo';
 
+const TABLES = ['app_file_chunks', 'app_uploads', 'app_rate', 'app_sessions', 'app_state'];
+
 /** Read the clinic's document straight from the database, change it, and save it as a new version. */
-async function editDatabase(change) {
-  if (MODE === 'mysql') {
+async function editDatabase(url, change) {
+  if (/^(mysql2?|mariadb):/.test(url)) {
     const mysql = require('mysql2/promise');
-    const db = await mysql.createConnection(process.env.DATABASE_URL);
+    const db = await mysql.createConnection(url);
     try {
       const [rows] = await db.query('SELECT data FROM app_state WHERE id = 1');
       const [data, r] = change(rows[0].data);
@@ -24,13 +27,34 @@ async function editDatabase(change) {
     } finally { await db.end(); }
   }
   const { Client } = require('pg');
-  const db = new Client({ connectionString: process.env.DATABASE_URL });
+  const db = new Client({ connectionString: url });
   await db.connect();
   try {
     const { rows } = await db.query('select data from app_state where id = 1');
     const [data, r] = change(rows[0].data);
     await db.query('update app_state set data = $1, version = version + 1 where id = 1', [data]);
     return r;
+  } finally { await db.end(); }
+}
+
+/** Change the clinic's document wherever `store` keeps it: a folder (DATA_DIR) or a database (DATABASE_URL). */
+async function editStore(store, change) {
+  if (store.DATA_DIR) {
+    const file = path.join(store.DATA_DIR, 'state.json');
+    const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const [data, r] = change(state.data);
+    fs.writeFileSync(file, JSON.stringify({ version: state.version + 1, data }));
+    return r;
+  }
+  return editDatabase(store.DATABASE_URL, change);
+}
+
+/** A MySQL database back to nothing, for a test that starts a clinic from its very first request. */
+async function emptyDatabase(url) {
+  const mysql = require('mysql2/promise');
+  const db = await mysql.createConnection(url);
+  try {
+    for (const t of TABLES) await db.query(`DROP TABLE IF EXISTS ${t}`);
   } finally { await db.end(); }
 }
 
@@ -67,14 +91,7 @@ async function fresh(base) {
 async function patch(page, source, arg) {
   const apply = (json) => { const d = JSON.parse(json); const r = new Function('d', 'a', source)(d, arg); return [JSON.stringify(d), r]; };
   if (MODE === 'demo') return page.evaluate(([k, f, a]) => { const d = JSON.parse(localStorage.getItem(k)); const r = new Function('d', 'a', f)(d, a); localStorage.setItem(k, JSON.stringify(d)); window.dispatchEvent(new Event('storage')); return r; }, [KEY, source, arg]);
-  if (MODE === 'folder') {
-    const file = path.join(process.env.DATA_DIR, 'state.json');
-    const state = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const [data, r] = apply(state.data);
-    fs.writeFileSync(file, JSON.stringify({ version: state.version + 1, data }));
-    return r;
-  }
-  return editDatabase(apply);
+  return editStore({ DATA_DIR: process.env.DATA_DIR, DATABASE_URL: process.env.DATABASE_URL }, apply);
 }
 
 /** The session ends somewhere else: another tab signs out, or the clinic's server forgets it. */
@@ -92,4 +109,4 @@ async function dismissTours(page) {
   });
 }
 
-module.exports = { MODE, SERVER, ADMIN, rpc, signIn, fresh, patch, endSessionElsewhere, dismissTours };
+module.exports = { MODE, SERVER, ADMIN, rpc, signIn, fresh, patch, editStore, emptyDatabase, endSessionElsewhere, dismissTours };

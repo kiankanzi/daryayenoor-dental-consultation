@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "test:e2e": "node tests/e2e/run.js",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:php": "node scripts/build-php.js"
   },
   "dependencies": {
     "jalaali-js": "^2.0.1",

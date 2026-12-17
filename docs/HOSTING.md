@@ -4,24 +4,23 @@ Vercel is where we test. When the product is ready, it moves to a host of its ow
 that host needs. It changes as the product changes: any change that affects hosting updates this file
 in the same commit.
 
-> **Decided (December 2026): the launch host runs PHP and MySQL only, not Node.js.** The server part
-> will be rebuilt in PHP with MySQL. Next.js stays for the pages only, exported as plain files that any
-> host can serve. Until that rebuild, the server described below is the Node.js one we test on Vercel,
-> and the sections about running Node.js on the host no longer apply to the launch. This file will be
-> rewritten for the PHP server as it is built.
+> **Decided (December 2026): the launch host runs PHP and MySQL only, not Node.js.** The server is now
+> written twice, with the same rules and the same tables: in Node.js for Vercel, where we test, and in
+> PHP for the launch host. The pages are the same Next.js pages, exported as plain files. Every test runs
+> against both (see the README, "Tests").
 
 ## Where things stand
 
 | | Today (Vercel, for testing) | At launch (the real host) |
 |---|---|---|
-| App | Vercel builds every push to `main` | Your chosen provider |
-| Database | Neon PostgreSQL, connected in the Vercel project | PostgreSQL, MySQL or MariaDB at the same provider |
+| App | Vercel builds every push to `main` (Node.js server) | `npm run build:php` makes a package; it is uploaded to the host (PHP server) |
+| Database | Neon PostgreSQL, connected in the Vercel project | MySQL 8.0 or newer (or MariaDB 10.11 or newer) on the same host |
 | Login codes | On the screen (test mode) | By SMS through sms.ir |
 | Calls | Call room and timing only | Sound, picture and 7-day recording through our own media server |
 | Files | In the database | In the database; later in object storage |
 
 Nothing needs to move from Vercel at launch. The real host starts with its own empty database, and
-turning SMS on there starts the clinic clean with the owner as its only admin. Vercel can stay as the
+turning SMS on there starts the clinic clean with the owners as its only admins. Vercel can stay as the
 test copy with its own database.
 
 Do not put real patients' data on Vercel. Vercel and Neon are US companies bound by US sanctions, so an
@@ -37,25 +36,31 @@ account used from Iran can be closed without warning.
   consultations need a permit and whether records must be stored in Iran. I cannot advise on that.
 - **Payment in rials, support in Persian, no sanctions risk.**
 
-## What to look for
+## What the host must offer
+
+A shared cPanel (or DirectAdmin, or Plesk) plan is enough for the app and its data. Ask for:
 
 | Need | Why |
 |---|---|
-| Runs a Node.js app (Node 22; at least 20.9) as a long-running program or a Docker container | The app is Next.js with its own server. Shared PHP hosting (cPanel) will not do. |
-| A database in the same data centre: PostgreSQL 14 or newer, MySQL 8.0 or newer, or MariaDB 10.11 or newer | All the clinic's data and, for now, its files. The app works with any of them; tested on PostgreSQL 16, MySQL 8.0 and MariaDB 10.11. Ask for a version that still receives security updates. |
-| Automatic daily database backups, restore to any moment, kept at least 30 days | Medical records. A backup only counts once a restore has been tried. |
-| The app reaches the database over a private network | The database should not be open to the internet. |
-| S3-compatible object storage | For call recordings, and later for patients' files. |
-| A cloud server (VPS) with a public IP where UDP ports can be opened | For video calls. See [Calls](#calls-the-part-that-decides-the-host). |
-| HTTPS on your own subdomain, with automatic certificates | For example `consult.daryayenoorclinic.com`. |
-| Settings (environment variables) kept in the panel, not in files | The sms.ir key lives there. |
-| Automatic deployment from GitHub, or from a container registry | So that a change reaches the site without anyone logging in to a server. |
-| Logs and an alert when the site is down | To see what went wrong and when. |
-| Clear prices for traffic, domestic and international | Video calls use most of the traffic. |
+| PHP 8.1 or newer (8.3 is tested), with the extensions `pdo_mysql`, `curl`, `mbstring` and `json`; `intl` is welcome | `pdo_mysql` reaches the database, `curl` sends the text messages. With `intl`, lists of names are sorted the Persian way; without it they are sorted by character code, which is nearly the same. All five are on by default on most hosts (cPanel: *Select PHP Version*). |
+| Apache or LiteSpeed that reads `.htaccess` files | The package's `.htaccess` sends visitors to https, keeps the server's code and settings from being downloaded, and sets caching. nginx-only hosts need the same rules written for nginx; I can supply them. |
+| MySQL 8.0 or newer, or MariaDB 10.11 or newer, InnoDB tables | All the clinic's data and its files. The PHP server is tested on MySQL 8.0; the same tables were tested on MariaDB 10.11 with the Node.js server. |
+| `max_allowed_packet` of 16 MB or more (phpMyAdmin → Variables) | The clinic's data is saved as one document, which must stay under it. |
+| PHP's `post_max_size` 8 MB or more and `memory_limit` 128 MB or more (the usual defaults) | Files go up in 2 MB pieces. |
+| Disk space for the files | Files are kept in the database, so they count against the account's quota. See the sizes below. |
+| 20 or more "entry processes" (requests at the same moment) | Every open page asks the server every five seconds whether anything changed. |
+| Daily automatic backups of files and databases, kept 30 days or more, with restore to a chosen day | Medical records. Usually JetBackup. A backup only counts once a restore has been tried. |
+| AutoSSL (Let's Encrypt) for the subdomain | HTTPS. |
+| Cron jobs | One, every minute; see [Putting it on the host](#putting-it-on-the-host). |
+| Outgoing HTTPS to `api.sms.ir` | Text messages. Some hosts block outgoing connections until asked. |
 | Two-step login to the panel, and separate access for each person | Whoever controls the panel controls the records. |
-| An uptime promise (SLA) of 99.9% or better, and support that answers | |
+| Clear prices for traffic, an uptime promise (SLA) of 99.9% or better, and support that answers | |
 
-## Calls: the part that decides the host
+The server's own clock must be right (NTP, which hosts keep): login codes, appointments and the call
+room's opening window depend on it. Its time zone does not matter: the app keeps Iran time (UTC+3:30)
+by itself.
+
+## Calls: a small cloud server beside the plan
 
 Video calls between patient and doctor need a media server, and for Iran it has to be one we run
 ourselves: foreign call services are unavailable to Iranian accounts or can be cut off. That server needs
@@ -67,117 +72,104 @@ more than the app does:
   IP address or a small second server;
 - a fast port (100 Mbit/s or more) and traffic priced for video.
 
-So choose a provider that offers both: a platform for the app with managed PostgreSQL, and cloud
-servers for the media server, in the same data centre. A provider that offers only one of the two
-means two providers and traffic between them.
+A shared PHP plan cannot run it or open UDP ports, so calls will need a small cloud server (VPS) beside
+the plan, or an Iranian meeting service with an API (Skyroom, for example), whichever fits when calls
+are built. A provider that sells both shared hosting and cloud servers keeps it to one bill. Choosing a
+PHP plan now does not block either.
 
 ## Size to start with (one clinic)
 
-My estimates, to be checked against real use on Vercel:
+My estimates, to be checked against real use:
 
 | Part | Start with | What makes it grow |
 |---|---|---|
-| App | 1 vCPU, 1–2 GB RAM. One copy; two copies allow updates without a pause. | Number of people using it at once |
-| Database | 1–2 vCPU, 2 GB RAM, 20 GB disk that can grow | Files: a patient may keep up to 100 MB. 500 patients averaging 20 MB is about 10 GB. |
+| App (PHP) | A shared plan's usual share: 1 vCPU, 1 GB RAM, 20 entry processes | Number of people using it at once |
+| Database | 20 GB of disk that can grow | Files: a patient may keep up to 100 MB. 500 patients averaging 20 MB is about 10 GB. |
 | Backups | Database size × days kept | |
 | Media server (once calls are built) | 2–4 vCPU, 4 GB RAM | Calls at the same moment; recording uses most of the CPU |
 | Recordings | About 100 MB per 15-minute call, kept 7 days: 20 calls a day is about 15 GB | Calls per day |
 | Traffic | Roughly half a gigabyte per 15-minute video call through the server; pages and messages are small | Calls per day |
 
-## Three ways to set it up
+## Putting it on the host
 
-1. **The provider's app platform (PaaS) and a managed database, plus one cloud server for calls.** The
-   provider keeps the system updated and takes the backups. Less to maintain.
-2. **Everything on cloud servers we manage.** Cheaper. Updates, security patches and backups are ours.
-3. **A cPanel host with Node.js and MySQL, plus one cloud server for calls.** Familiar and inexpensive.
-   Works for the app and its data; see the next section for what the plan must include.
+**1. Build the package** (on a computer with Node.js 22; not on the host):
 
-## A cPanel host with MySQL
+```bash
+npm ci
+npm run build:php
+```
 
-This section assumed a cPanel plan that runs Node.js. The chosen host does not, so the server is being
-rebuilt in PHP (see the note at the top). The MySQL requirements below still hold.
+This makes `dist/public_html` (and the same as `dist/daryayenoor-site.zip`):
 
-**What the cPanel plan must include.** Many cPanel plans are for PHP sites only. This one needs:
-
-| Need | Why |
+| In the package | What it is |
 |---|---|
-| *Setup Node.js App* in cPanel, with Node.js 22 (at least 20.9) | Plans sold as "Node.js hosting" have it. Without it the app cannot run. |
-| SSH access (Terminal) | To start the app, read its logs and run the database setup. |
-| At least 1 GB of memory for the account, better 2 GB | The app uses a few hundred MB. Building it needs more, so it is built on GitHub and the finished build is uploaded. |
-| MySQL 8.0 or newer, or MariaDB 10.11 or newer, InnoDB tables | Tested on both. |
-| `max_allowed_packet` of 16 MB or more (phpMyAdmin → Variables) | The database refuses anything larger in one piece. The clinic's data is saved as one document, which must stay under it. |
-| Disk space for the files | Files are kept in the database, so they count against the account's quota. See the sizes above. |
-| 20 or more "entry processes" (requests at the same moment) | Every open page asks the server every five seconds whether anything changed. |
-| Daily automatic backups of files and databases, kept 30 days | Usually JetBackup. Try one restore before launch. |
-| AutoSSL (Let's Encrypt) for the subdomain | HTTPS. |
-| Cron jobs | One, every minute: call `https://<the app's address>/api/sweep/` (for example `curl -s https://consult.example.com/api/sweep/ > /dev/null`). It sends the apology to a patient nobody has taken on within 30 minutes, even when nobody has the app open. Without it the server still does this, but only while someone uses the app. |
+| `index.html`, `login/`, `doctor/`, `_next/`… | The pages, as plain files |
+| `api/` | The PHP server. `api/_lib` holds its code and is never served. |
+| `.htaccess` | https, security headers, caching, the 404 page |
+| `clinic-config.example.php` (beside `public_html`, not in it) | The settings file to fill in |
 
-**What cPanel cannot do: calls.** A shared cPanel account cannot run the media server or open UDP ports.
-Calls will need a small cloud server (VPS) beside it, or an Iranian meeting service with an API (Skyroom,
-for example), whichever fits when calls are built. Choosing cPanel now does not block either.
+To serve the app under a sub-path (`daryayenoorclinic.com/consult`) instead of a subdomain, build with
+`NEXT_PUBLIC_BASE_PATH=/consult npm run build:php` and upload into that folder.
+
+**2. Create the database.** In cPanel → *MySQL Databases*: a database (say `account_clinic`), a user
+with a long password, and the user added to the database with *All Privileges*. The app creates its
+tables itself on the first visit.
+
+**3. Upload.** Upload the zip to the subdomain's folder (cPanel → *File Manager*) and extract it there,
+then move the contents of `public_html` from the zip into the subdomain's folder itself. Replacing a
+version later is the same: delete the old files except the settings file, upload, extract.
+
+**4. The settings file.** Fill in `clinic-config.example.php` and save it as `clinic-config.php` **one
+folder above** the site's folder (for a site in `/home/account/public_html`, that is
+`/home/account/clinic-config.php`). It is then never reachable from the web. If the host keeps a
+subdomain's folder elsewhere, set the environment variable `CLINIC_CONFIG` to the file's full path, or
+put the file in `api/_lib/config.php` (that folder is closed to visitors too).
+
+| Setting | |
+|---|---|
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | As cPanel shows them (`localhost`, `3306`, `account_clinic`…). If only a socket is open, `DB_SOCKET` (for example `/var/lib/mysql/mysql.sock`). Or one line, `DATABASE_URL` = `mysql://user:password@localhost:3306/name`. |
+| `ADMIN_MOBILE` | The admins' mobile numbers, separated by commas. Each is always an admin. |
+| `SMSIR_API_KEY`, `SMSIR_TEMPLATE_ID` | SMS login. Setting these with `ADMIN_MOBILE` erases the test data and starts the clinic clean. Until then codes are shown on the screen, so put real patients on the site only after this. |
+| `SMSIR_CODE_PARAM` | Only if the login template's parameter is not `CODE`. |
+| `SMSIR_TEMPLATE_CLAIMED`, `…_UNLOCKED`, `…_BOOKED_PATIENT`, `…_BOOKED_DOCTOR`, `…_RESULT`, `…_LATE`, `…_QUEUE`, `…_NEW_PATIENT`, `…_REFERRAL`, `…_SURVEY` | The sms.ir template numbers of the clinic's other messages; the texts to register are in the README, "Text messages", and on the admin's SMS page. A message without its number is not sent. |
+| `TRUST_PROXY` | `1` only behind a CDN or proxy (ArvanCloud, Cloudflare) that sets `X-Forwarded-For`. The limits on login codes count per visitor's address; without it, behind a CDN every request seems to come from the CDN. Never set it without one: a visitor could then fake their address. |
+| `SWEEP_EVERY_SECONDS` | How often a request checks for what time has made due (default 60). Leave it. |
+
+**5. The cron job.** cPanel → *Cron Jobs*, every minute:
+
+```bash
+curl -s https://consult.daryayenoorclinic.com/api/sweep/ > /dev/null
+```
+
+It sends the apology to a patient nobody has taken on within 30 minutes, and any text message still
+waiting, even when nobody has the app open. Without it the server still does this, but only while
+someone uses the app.
+
+**6. Check.** `https://<the address>/api/mode/` answers `{"server":true,…}`. The login page asks for a
+mobile number. `https://<the address>/api/_lib/settings.php` and `/clinic-config.php` must **not**
+open (403 or 404).
 
 **What only the real host can show.** Three things depend on the host's own setup and can only be
 checked there:
 
-- that the app sees each visitor's own address (the limits on login codes count per address; if every
-  request seems to come from the same address, the limit would apply to everyone together);
+- that the server sees each visitor's own address (see `TRUST_PROXY`);
 - that the host's firewall (ModSecurity) does not refuse requests with Persian text or file pieces. If
   it does, the host can switch off the offending rule for the app's subdomain;
-- how quickly the app wakes up after a quiet period. cPanel stops idle apps; the first visit afterwards
-  takes a few seconds. Nothing is lost: everything is in the database.
+- that the answers are not held back: the server answers first and sends text messages just after,
+  which works on PHP-FPM and LiteSpeed. Elsewhere it still works, a little slower.
 
 So **buy the host early** and put a test copy on a test subdomain (`test.daryayenoorclinic.com`, say)
 while we keep testing features on Vercel. Problems with the host then surface months before launch,
 not on launch day.
 
-## For whoever sets up the server
+## How the two servers relate
 
-**Build and start.** `npm ci`, `npm run build`, `npm start`. The app listens on the port in `PORT`
-(3000 if unset). I will add a Dockerfile once the provider is chosen, built by GitHub Actions, so the
-host does not need to download anything from abroad (Docker Hub refuses Iranian addresses, and npm can
-be slow).
-
-**Settings.**
-
-| Variable | |
-|---|---|
-| `DATABASE_URL` | The database's address. PostgreSQL: `postgres://user:password@host:5432/name`; if the provider's database uses its own certificate, put its CA file on the server and add `?sslmode=verify-full&sslrootcert=/path/to/ca.crt`, or connect over the private network. MySQL or MariaDB: `mysql://user:password@localhost:3306/name` (on cPanel the user and database names start with the account name, such as `account_clinic`; if only a socket is open, add `?socketPath=/var/lib/mysql/mysql.sock`). A MySQL or MariaDB database on another machine must be reached over an encrypted connection; I will set that up with the provider's details. A password with symbols such as `@`, `:` or `/` must be written URL-encoded (`@` becomes `%40`). |
-| `SMSIR_TEMPLATE_CLAIMED`, `…_UNLOCKED`, `…_BOOKED_PATIENT`, `…_BOOKED_DOCTOR`, `…_RESULT`, `…_LATE`, `…_QUEUE`, `…_NEW_PATIENT`, `…_REFERRAL`, `…_SURVEY` | The sms.ir template numbers of the clinic's other text messages; the texts to register are in the README, "Text messages", and on the admin's SMS page. A message without its number is not sent. |
-| `SMSIR_API_KEY`, `SMSIR_TEMPLATE_ID`, `ADMIN_MOBILE` | SMS login; see the README, "Deploying". Setting all three erases test data and starts the clinic clean. `ADMIN_MOBILE` holds the admins' mobile numbers, separated by commas; each is always an admin. |
-| `SMSIR_CODE_PARAM` | Only if the sms.ir template's parameter is not `CODE`. |
-| `NEXT_PUBLIC_BASE_PATH` | Only if the app is served under a sub-path (`/consult`) instead of a subdomain. Must be set before the build. |
-
-**In front of the app (nginx names; other proxies have the same settings).** Each of these breaks
-something real when it is missing:
-
-| Setting | If it is missing |
-|---|---|
-| `proxy_set_header Host $host;` | Every change is refused as coming from another site. |
-| `proxy_set_header X-Forwarded-Proto $scheme;` | The login cookie is not marked as HTTPS-only. |
-| `proxy_set_header X-Forwarded-For $remote_addr;` (replace, do not append) | With `$proxy_add_x_forwarded_for` a visitor can fake their address and get round the limits on login codes. Behind a CDN, first restore the visitor's address from the CDN's header (nginx `real_ip` with the CDN's address ranges). |
-| `client_max_body_size 5m;` | Files go up in 2 MB pieces. nginx's default of 1 MB breaks every file larger than 1 MB. |
-| A CDN, if any, never caches `/api/` | The app's replies already forbid caching, but a CDN rule that caches everything could show one person's data to another. |
-
-**Serving the pages fast.** Turn on gzip or Brotli compression and HTTP/2. Files under `/_next/static/`
-and the font have names that change whenever they change, so they can be cached for a year
-(`Cache-Control: public, max-age=31536000, immutable`); the pages themselves (`.html`) and `/api/` must
-not be cached. Every page asks two things as soon as it starts loading: `/api/mode/` and, through
-`/api/rpc/`, who is signed in. The PHP server must answer both the same way the current one does.
-
-**For the PHP rebuild.** Text messages are queued with each change (`sms` in the clinic's data) and
-sent just after it is saved; the PHP server needs the same: queue them in the same transaction as the
-change, send them after answering (or from the cron job), and record each one as sent, failed or
-skipped. The cron job above is then also what sends any message still waiting.
-
-**Outgoing connections.** Only HTTPS to `api.sms.ir`.
-
-**Clock.** The app keeps clinic time as Iran time (UTC+3:30) by itself, so the server's time zone does
-not matter. Its clock must be correct (NTP): login codes, appointments and the call room's opening window
-depend on it.
-
-**More than one copy.** Several copies of the app can run against the same database (tested with two,
-on PostgreSQL and on MariaDB). Keeping the data in a folder (`DATA_DIR`) is for a developer's machine only: one copy, no
-backups.
+They are the same server twice. The rules (`src/lib/core.ts`) were ported line by line to PHP
+(`php/api/_lib/actions.php` and `rules.php`), and both keep the clinic's data in the same MySQL tables
+(`app_state`, `app_sessions`, `app_rate`, `app_uploads`, `app_file_chunks`), so a database can move
+from one to the other. The fixed lists (teeth, treatments, message templates) are written once, in
+TypeScript, and copied for PHP by the build (`api/_lib/data.json`). A change to the rules has to be made
+in both; the tests, run against both, catch one that is not.
 
 ## Before launch
 
@@ -189,11 +181,11 @@ backups.
 
 ## What I will prepare once you choose a provider
 
-- A Dockerfile, or the provider's own configuration file (on cPanel: the start file for *Setup Node.js
-  App*), and a GitHub Actions workflow that builds the app and deploys it.
-- The proxy configuration, if we manage the server ourselves.
+- A GitHub Actions workflow that builds the package on every change, so it can be downloaded and
+  uploaded without a computer with Node.js.
+- The nginx rules, if the host does not read `.htaccess` files.
 - The media server and the relay for calls, when calls are built.
-- Moving files to object storage, when the data is split into tables.
+- Moving files to object storage, if the database grows too large for the plan.
 
 ## Questions to ask a provider
 
@@ -201,23 +193,23 @@ backups.
 
 ۱. سرورها در کدام شهر و مرکز داده هستند؟ در زمان قطعی یا اختلال اینترنت بین‌الملل، سرویس از داخل ایران در دسترس می‌ماند؟
 
-۲. آیا می‌توان یک برنامهٔ Next.js را با Node.js نسخهٔ ۲۲ به‌صورت دائمی یا در قالب Docker اجرا کرد؟
+۲. نسخهٔ PHP چیست (۸٫۱ یا بالاتر)؟ افزونه‌های pdo_mysql، curl، mbstring و intl فعال هستند؟
 
-۳. آیا PostgreSQL مدیریت‌شده (نسخهٔ ۱۴ یا بالاتر) دارید؟ پشتیبان‌گیری خودکار روزانه و بازگردانی به یک لحظهٔ مشخص دارد؟ پشتیبان‌ها چند روز نگه داشته می‌شوند؟
+۳. وب‌سرور Apache یا LiteSpeed است و فایل‌های ‎.htaccess‎ را می‌خواند؟
 
-۴. آیا برنامه از راه شبکهٔ خصوصی به پایگاه داده وصل می‌شود؟
+۴. نسخهٔ MySQL یا MariaDB چیست و مقدار max_allowed_packet چقدر است؟
 
-۵. آیا فضای ذخیره‌سازی سازگار با S3 (Object Storage) دارید؟
+۵. حافظهٔ (RAM) هر حساب و تعداد پردازش هم‌زمان (Entry Processes) چقدر است؟
 
-۶. آیا سرور ابری با IP عمومی دارید که بتوان روی آن پورت ۳۴۷۸ و بازهٔ پورت‌های UDP (مثلاً ۵۰۰۰۰ تا ۶۰۰۰۰) را برای تماس تصویری باز کرد؟
+۶. از فایل‌ها و پایگاه داده هر چند وقت یک‌بار پشتیبان گرفته می‌شود، پشتیبان‌ها چند روز نگه داشته می‌شوند و بازگردانی به یک روز مشخص ممکن است؟
 
-۷. ترافیک داخلی و بین‌الملل چگونه حساب می‌شود و هر گیگابایت چقدر هزینه دارد؟
+۷. Cron Job با فاصلهٔ هر یک دقیقه ممکن است؟
 
-۸. گواهی HTTPS برای زیردامنهٔ خودمان خودکار صادر و تمدید می‌شود؟
+۸. برنامه می‌تواند به api.sms.ir درخواست HTTPS بفرستد؟
 
-۹. آیا استقرار خودکار از GitHub یا از یک Container Registry ممکن است؟
+۹. گواهی HTTPS برای زیردامنهٔ خودمان خودکار صادر و تمدید می‌شود؟
 
-۱۰. آیا لاگ برنامه و هشدار قطعی سرویس در دسترس است؟
+۱۰. اگر فایروال (ModSecurity) درخواستی از برنامهٔ ما را رد کند، می‌توانید آن قانون را برای زیردامنهٔ ما غیرفعال کنید؟
 
 ۱۱. تعهد دسترس‌پذیری (SLA) چند درصد است و پشتیبانی فنی در چه ساعت‌هایی پاسخ می‌دهد؟
 
@@ -225,20 +217,12 @@ backups.
 
 </div>
 
-For a cPanel host, also:
+For calls, later (a cloud server beside the plan):
 
 <div dir="rtl">
 
-۱. آیا بخش Setup Node.js App در cPanel فعال است و Node.js نسخهٔ ۲۲ را دارد؟
+۱. آیا سرور ابری با IP عمومی دارید که بتوان روی آن پورت ۳۴۷۸ و بازهٔ پورت‌های UDP (مثلاً ۵۰۰۰۰ تا ۶۰۰۰۰) را برای تماس تصویری باز کرد؟
 
-۲. دسترسی SSH دارید؟
-
-۳. حافظهٔ (RAM) هر حساب و تعداد پردازش هم‌زمان (Entry Processes) چقدر است؟
-
-۴. نسخهٔ MySQL یا MariaDB چیست و مقدار max_allowed_packet چقدر است؟
-
-۵. از فایل‌ها و پایگاه داده هر چند وقت یک‌بار پشتیبان گرفته می‌شود و پشتیبان‌ها چند روز نگه داشته می‌شوند؟
-
-۶. اگر فایروال (ModSecurity) درخواستی از برنامهٔ ما را رد کند، می‌توانید آن قانون را برای زیردامنهٔ ما غیرفعال کنید؟
+۲. ترافیک داخلی و بین‌الملل چگونه حساب می‌شود و هر گیگابایت چقدر هزینه دارد؟
 
 </div>

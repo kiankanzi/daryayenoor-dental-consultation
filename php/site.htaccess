@@ -1,0 +1,40 @@
+# The clinic's site on an Apache (cPanel) host: the pages are plain files made by `npm run build:php`,
+# the API is PHP under /api/. Copied to the top of the package as .htaccess.
+
+Options -Indexes
+DirectoryIndex index.html index.php
+AddType application/manifest+json .webmanifest
+AddDefaultCharset utf-8
+
+# Pages that do not exist
+ErrorDocument 404 __BASE__/404.html
+
+# Send everyone to https. Turn this off only if the host already does it (some cPanel hosts have a switch for it).
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
+
+# Files whose name starts with a dot (this one included) are never served
+<FilesMatch "^\.">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+</FilesMatch>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Permissions-Policy "camera=(self), microphone=(self), geolocation=()"
+  # the pages themselves are checked again on every visit, so a new version shows at once
+  <FilesMatch "\.(html|txt|webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css application/javascript text/javascript application/json application/manifest+json image/svg+xml
+</IfModule>

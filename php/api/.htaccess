@@ -1,0 +1,6 @@
+# The API: each address is a folder with an index.php. Nothing here is cached.
+Options -Indexes
+DirectoryIndex index.php
+<IfModule mod_headers.c>
+  Header always set Cache-Control "no-store"
+</IfModule>

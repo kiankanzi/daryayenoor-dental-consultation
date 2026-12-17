@@ -1,0 +1,4 @@
+# Files under _next/static change their names whenever they change, so they can be kept for a year.
+<IfModule mod_headers.c>
+  Header set Cache-Control "public, max-age=31536000, immutable"
+</IfModule>
