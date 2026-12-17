@@ -456,6 +456,10 @@ E2E_MYSQL_URL=mysql://user:password@localhost:3306/clinic_e2e npm run test:e2e -
 E2E_MYSQL_URL=mysql://user:password@127.0.0.1:3306/clinic_php E2E_MYSQL_URL_2=mysql://user:password@127.0.0.1:3306/clinic_php2 npm run test:e2e -- --mode=php
 ```
 
+On MySQL 8, the tests' own database connection (which wipes and edits the data) will not sign in over
+plain TCP until the user has signed in once since the server started: sign in once with the `mysql`
+client first. The app itself is not affected.
+
 | Flow | What it covers |
 |---|---|
 | `doctor-flow` | sign-up with a preferred doctor, the countdown, the locked panel and the demo, writing while waiting, recording the call, the problem form and one doctor, 15-minute booking, the diagnosis form, the display-only chart and its timeline, a plain-text referral with automatic access, adding a consulting doctor, the treatment plan, working hours, recording a call, what the patient then sees, who is kept out of what |
