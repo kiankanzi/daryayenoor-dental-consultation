@@ -48,7 +48,7 @@ export default function SurveysPage() {
         </section>
       ) : (
         <>
-          <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4" style={{ "--i": 1 } as CSSProperties} data-survey-summary>
+          <section className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line lg:grid-cols-4" style={{ "--i": 1 } as CSSProperties} data-survey-summary>
             <Tile label="پاسخ داده‌شده" value={`${toFa(answered.length)} از ${toFa(surveys.length)}`} />
             <Tile label="میانگین تجربهٔ کلی" value={answered.length ? `${one(avg(answered.map((s) => s.overall ?? 0)))} از ۵` : "—"} />
             <Tile label="پیشنهاد به دیگران" value={answered.length ? `${toFa(Math.round((answered.filter((s) => s.recommend).length / answered.length) * 100))}٪` : "—"} />
@@ -63,7 +63,7 @@ export default function SurveysPage() {
           )}
 
           <section className="card p-5 sm:p-7" style={{ "--i": 3 } as CSSProperties}>
-            <h2 className="text-lg font-extrabold">پاسخ‌ها</h2>
+            <h2 className="text-lg font-semibold">پاسخ‌ها</h2>
             {answered.length === 0 ? (
               <EmptyState compact icon={MessageSquareQuote} title="هنوز پاسخی نیامده" text="نظرسنجی‌ها باز شده‌اند و بیماران هنوز پاسخ نداده‌اند." />
             ) : (
@@ -71,11 +71,11 @@ export default function SurveysPage() {
                 {answered.map((s) => (
                   <li key={s.id} className="py-4" data-survey-row>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <Link href={`/admin/patient?id=${s.patientId}`} className="font-bold hover:text-brand-600">
+                      <Link href={`/admin/patient?id=${s.patientId}`} className="font-medium underline-offset-4 hover:underline">
                         {s.patientName}
                       </Link>
                       <span className="text-sm text-muted">مشاورهٔ «{s.caseTitle}»</span>
-                      <span className="mr-auto text-xs text-muted">{formatAgo(s.answeredAt!)}</span>
+                      <span className="ms-auto text-[0.8125rem] text-faint">{formatAgo(s.answeredAt!)}</span>
                     </div>
                     <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
                       <span className="inline-flex items-center gap-2">
@@ -94,9 +94,12 @@ export default function SurveysPage() {
                           <Stars value={s.consultant} size={14} label="اکانت منیجر" />
                         </span>
                       )}
-                      <span className={s.recommend ? "text-emerald-700" : "text-danger"}>{s.recommend ? "پیشنهاد می‌کند" : "پیشنهاد نمی‌کند"}</span>
+                      <span className="inline-flex items-center gap-1.5 text-muted">
+                        <span className={`h-1.5 w-1.5 rounded-full ${s.recommend ? "bg-emerald-600" : "bg-danger"}`} aria-hidden="true" />
+                        {s.recommend ? "پیشنهاد می‌کند" : "پیشنهاد نمی‌کند"}
+                      </span>
                     </div>
-                    {s.comment && <p className="mt-2 whitespace-pre-line rounded-xl bg-canvas px-4 py-2.5 text-sm leading-7">{s.comment}</p>}
+                    {s.comment && <p className="mt-3 whitespace-pre-line border-s-2 border-line-strong ps-4 text-sm leading-7">{s.comment}</p>}
                   </li>
                 ))}
               </ul>
@@ -110,9 +113,9 @@ export default function SurveysPage() {
 
 function Tile({ label, value }: { label: string; value: string }) {
   return (
-    <div className="card p-4 sm:p-5">
-      <p className="text-xl font-extrabold tabular-nums sm:text-2xl">{value}</p>
-      <p className="mt-0.5 text-xs text-muted sm:text-sm">{label}</p>
+    <div className="bg-white p-4 sm:p-5">
+      <p className="nums text-xl font-semibold leading-9 sm:text-2xl">{value}</p>
+      <p className="mt-0.5 text-[0.8125rem] leading-6 text-muted sm:text-sm">{label}</p>
     </div>
   );
 }
@@ -120,16 +123,16 @@ function Tile({ label, value }: { label: string; value: string }) {
 function People({ title, rows }: { title: string; rows: { key: string; name: string; average: number; count: number }[] }) {
   return (
     <section className="card p-5 sm:p-6">
-      <h2 className="font-extrabold">{title}</h2>
+      <h2 className="font-semibold">{title}</h2>
       {rows.length === 0 ? (
         <p className="mt-2 text-sm text-muted">هنوز امتیازی نیست.</p>
       ) : (
         <ul className="mt-3 space-y-2.5">
           {rows.map((r) => (
             <li key={r.key} className="flex items-center gap-3 text-sm">
-              <span className="min-w-0 flex-1 truncate font-semibold">{r.name}</span>
+              <span className="min-w-0 flex-1 truncate font-medium">{r.name}</span>
               <Stars value={r.average} size={14} label={r.name} />
-              <span className="w-24 text-left text-muted tabular-nums">
+              <span className="w-24 text-end text-muted tabular-nums">
                 {one(r.average)} ({toFa(r.count)} نظر)
               </span>
             </li>

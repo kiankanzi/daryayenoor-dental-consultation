@@ -13,10 +13,10 @@ const WORDS = ["", "خیلی بد", "بد", "معمولی", "خوب", "عالی"
 /** One to five stars as a group of choices: arrow keys move between them, as with any radio group. */
 export function StarChoice({ name, legend, hint, value, onChange }: { name: string; legend: string; hint?: string; value: number; onChange: (n: number) => void }) {
   return (
-    <fieldset className="rounded-2xl border border-line p-4 sm:p-5" data-stars={name}>
+    <fieldset className="border-b border-line pb-5" data-stars={name}>
       <legend className="sr-only">{legend}</legend>
       <div className="flex flex-wrap items-baseline gap-x-2" aria-hidden="true">
-        <span className="font-bold">{legend}</span>
+        <span className="font-medium">{legend}</span>
         {hint && <span className="text-sm text-muted">{hint}</span>}
       </div>
       {/* the first star on the right, as Persian is read */}
@@ -27,7 +27,7 @@ export function StarChoice({ name, legend, hint, value, onChange }: { name: stri
             <Star size={28} strokeWidth={1.6} className={n <= value ? "fill-gold-400 text-gold-500" : "text-line-strong"} aria-hidden="true" />
           </label>
         ))}
-        <span className="mr-2 min-w-16 text-sm font-semibold text-muted" aria-live="polite">
+        <span className="ms-2 min-w-16 text-sm font-medium text-muted" aria-live="polite">
           {value ? WORDS[value] : ""}
         </span>
       </div>
@@ -71,13 +71,13 @@ export function SurveyForm({ survey, onDone }: { survey: SurveyView; onDone: (s:
   }
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-4" data-survey-form>
+    <form onSubmit={submit} noValidate className="space-y-5" data-survey-form>
       <StarChoice name="overall" legend="تجربهٔ کلی شما" value={overall} onChange={setOverall} />
       {survey.doctorId && <StarChoice name="doctor" legend="پزشک" hint={survey.doctorName} value={doctor} onChange={setDoctor} />}
       {survey.consultantId && <StarChoice name="consultant" legend="اکانت منیجر" hint={survey.consultantName} value={consultant} onChange={setConsultant} />}
-      <fieldset className="rounded-2xl border border-line p-4 sm:p-5">
+      <fieldset className="border-b border-line pb-5">
         <legend className="sr-only">ما را به دوستان و آشنایان خود پیشنهاد می‌کنید؟</legend>
-        <p className="font-bold" aria-hidden="true">
+        <p className="font-medium" aria-hidden="true">
           ما را به دوستان و آشنایان خود پیشنهاد می‌کنید؟
         </p>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:max-w-sm">
@@ -92,9 +92,9 @@ export function SurveyForm({ survey, onDone }: { survey: SurveyView; onDone: (s:
           ))}
         </div>
       </fieldset>
-      <label className="block rounded-2xl border border-line p-4 sm:p-5">
-        <span className="font-bold">اگر چیزی می‌خواهید بگویید</span>
-        <span className="mr-1 text-sm text-muted">(اختیاری)</span>
+      <label className="block">
+        <span className="font-medium">اگر چیزی می‌خواهید بگویید</span>
+        <span className="ms-1 text-sm text-muted">(اختیاری)</span>
         <textarea className="field mt-3 min-h-28" value={comment} maxLength={MAX_SURVEY_COMMENT} onChange={(e) => setComment(e.target.value)} placeholder="چه چیزی خوب بود و چه چیزی را بهتر کنیم؟" />
       </label>
       {error && (
@@ -138,7 +138,7 @@ export function SurveyAnswer({ survey }: { survey: SurveyView }) {
       )}
       <div className="flex items-center justify-between gap-3 rounded-xl bg-canvas px-4 py-3">
         <dt className="text-muted">پیشنهاد به دیگران</dt>
-        <dd className="font-semibold">{survey.recommend ? "بله" : "نه"}</dd>
+        <dd className="font-medium">{survey.recommend ? "بله" : "نه"}</dd>
       </div>
       {survey.comment && (
         <div className="rounded-xl bg-canvas px-4 py-3 sm:col-span-2">

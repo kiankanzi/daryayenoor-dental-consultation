@@ -43,7 +43,7 @@ export default function ChartPanel({ marks, person, heading, withSample, emptyTe
   const sampleShown = useMemo(() => currentState(SAMPLE_MARKS), []);
   const toggle = (what: "legend" | "history") => setBelow((v) => (v === what ? null : what));
   const tab = (what: "legend" | "history", label: string, Icon: typeof History) => (
-    <button type="button" onClick={() => toggle(what)} aria-expanded={below === what} className={`flex items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold transition-colors ${below === what ? "bg-brand-50 text-brand-700" : "text-muted hover:text-ink"}`}>
+    <button type="button" onClick={() => toggle(what)} aria-expanded={below === what} className={`flex items-center gap-2 rounded-lg px-2.5 py-1 text-sm transition-colors ${below === what ? "bg-raised font-medium text-ink" : "text-muted hover:text-ink"}`}>
       <Icon size={17} />
       {label}
     </button>
@@ -53,17 +53,18 @@ export default function ChartPanel({ marks, person, heading, withSample, emptyTe
     <div data-chart-panel>
       <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3">
         {heading}
-        <div className="mr-auto flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="ms-auto flex flex-wrap items-center gap-x-3 gap-y-2">
           {!sample && <Segmented label="نوع دندان‌ها" options={dentitionOptions(ageOf(person))} value={dentition} onChange={setDentition} />}
           <Segmented label="نمای نمودار" options={VIEWS} value={view} onChange={setView} />
         </div>
       </div>
 
       <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-3">
-        <p key={sample ? "s" : at ?? "now"} className={`fade rounded-full px-3.5 py-1.5 text-sm font-semibold ${sample ? "bg-note text-note-ink" : at ? "bg-amber-50 text-amber-800" : "bg-brand-50 text-brand-700"}`} data-chart-status>
+        <p key={sample ? "s" : at ?? "now"} className={`fade flex items-center gap-2 text-sm ${sample ? "text-note-ink" : at ? "font-medium text-ink" : "text-muted"}`} data-chart-status>
+          {(sample || at) && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />}
           {sample ? "نمونهٔ ساختگی؛ به پروندهٔ شما مربوط نیست" : marks.length === 0 ? emptyText : at ? `وضعیت در ${formatDateTime(at)}` : "آخرین وضعیت ثبت‌شده"}
         </p>
-        <div className="mr-auto flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="ms-auto flex flex-wrap items-center gap-x-4 gap-y-2">
           {withSample && <Switch checked={sample} onChange={setSample} label="نمایش نمونه" />}
           {!sample && marks.length > 0 && tab("history", "فهرست سوابق", ListChecks)}
           {tab("legend", "راهنما", BookOpen)}
@@ -71,15 +72,15 @@ export default function ChartPanel({ marks, person, heading, withSample, emptyTe
       </div>
 
       {!sample && moments.length > 1 && (
-        <div className="mb-6 rounded-2xl bg-brand-50/70 px-4 pb-3 pt-3.5" data-timeline>
+        <div className="mb-6 rounded-xl border border-line px-4 pb-3 pt-3.5" data-timeline>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <History size={16} className="shrink-0 text-brand-600" />
-            <label htmlFor="chart-timeline" className="font-semibold">
+            <History size={16} className="shrink-0 text-faint" />
+            <label htmlFor="chart-timeline" className="font-medium">
               تاریخچهٔ نمودار
             </label>
-            <span className="text-muted">نشانگر را بکشید تا نمودار در آن تاریخ را ببینید.</span>
+            <span className="text-faint">نشانگر را بکشید تا نمودار در آن تاریخ را ببینید.</span>
             {at && (
-              <button type="button" onClick={() => setChosen(null)} className="mr-auto font-semibold text-brand-600 hover:underline">
+              <button type="button" onClick={() => setChosen(null)} className="ms-auto font-medium text-ink underline-offset-4 hover:underline">
                 بازگشت به اکنون
               </button>
             )}
@@ -98,7 +99,7 @@ export default function ChartPanel({ marks, person, heading, withSample, emptyTe
             }}
             aria-valuetext={at ? formatDateTime(at) : "اکنون"}
           />
-          <div className="flex justify-between text-xs text-muted">
+          <div className="flex justify-between text-[0.8125rem] text-faint">
             <span>{formatJalali(moments[0])}</span>
             <span>اکنون</span>
           </div>
@@ -115,7 +116,7 @@ export default function ChartPanel({ marks, person, heading, withSample, emptyTe
       )}
       {below === "history" && !sample && (
         <div className="mt-8 border-t border-line pt-6">
-          <h3 className="mb-4 text-sm font-bold">همهٔ سوابق نمودار، از تازه‌ترین</h3>
+          <h3 className="mb-4 text-sm font-semibold">همهٔ سوابق نمودار، از تازه‌ترین</h3>
           <ChartHistory marks={marks} />
         </div>
       )}

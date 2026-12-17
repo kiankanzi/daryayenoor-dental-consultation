@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight, HeartHandshake } from "lucide-react";
+import { ArrowRight, Check, HeartHandshake } from "lucide-react";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { Loading } from "@/components/Loading";
 import { SurveyAnswer, SurveyForm } from "@/components/survey";
@@ -32,7 +32,7 @@ function Survey() {
 
   return (
     <>
-      <Link href="/cases" className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-brand-600">
+      <Link href="/cases" className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink">
         <ArrowRight size={16} />
         تاریخچه
       </Link>
@@ -48,7 +48,8 @@ function Survey() {
           <PageHeader title={`نظرسنجی مشاورهٔ «${survey.caseTitle}»`} text={survey.answeredAt ? `پاسخ شما در ${formatJalali(survey.answeredAt)} ثبت شد.` : "چند پرسش کوتاه؛ کمتر از یک دقیقه وقت می‌گیرد و به بهتر شدن خدمات کلینیک کمک می‌کند."} />
           <section className="card p-5 sm:p-7" data-survey={survey.id}>
             {thanks && (
-              <p role="status" className="mb-5 rounded-2xl bg-emerald-50 px-4 py-3 font-semibold text-emerald-800">
+              <p role="status" className="mb-5 flex items-center gap-2 font-medium">
+                <Check size={18} className="shrink-0 text-emerald-600" aria-hidden="true" />
                 سپاسگزاریم؛ نظر شما ثبت شد.
               </p>
             )}

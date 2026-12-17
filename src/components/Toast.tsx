@@ -53,7 +53,7 @@ export function Toaster() {
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex flex-col items-center gap-2 px-4 lg:bottom-8" aria-live="assertive">
       {items.map((i) => (
-        <p key={i.id} role={i.tone === "error" ? "alert" : "status"} className="rise pointer-events-auto flex max-w-md items-start gap-2.5 rounded-2xl bg-ink px-4 py-3 text-sm leading-7 text-white shadow-(--shadow-lift)">
+        <p key={i.id} role={i.tone === "error" ? "alert" : "status"} className="rise pointer-events-auto flex max-w-md items-start gap-2.5 rounded-xl bg-ink px-4 py-3 text-sm leading-7 text-white shadow-(--shadow-lift)">
           {i.tone === "error" ? <CircleAlert size={18} className="mt-1 shrink-0 text-amber-300" /> : <CircleCheck size={18} className="mt-1 shrink-0 text-emerald-300" />}
           {i.message}
         </p>

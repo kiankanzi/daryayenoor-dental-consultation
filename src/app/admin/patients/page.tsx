@@ -66,7 +66,7 @@ export default function AdminPatientsPage() {
 
       {adding && (
         <section className="card p-5 sm:p-7">
-          <h2 className="mb-3 text-lg font-extrabold">بیمار جدید</h2>
+          <h2 className="mb-3 text-lg font-semibold">بیمار جدید</h2>
           <PersonForm
             role="patient"
             submitLabel="افزودن بیمار"
@@ -77,12 +77,12 @@ export default function AdminPatientsPage() {
               load();
             }}
           />
-          <p className="mt-2 text-xs leading-6 text-muted">بیمار با همین شماره وارد می‌شود، تاریخ تولد و جنسیت خود را تکمیل می‌کند و سپس در صف انتظار اکانت منیجر قرار می‌گیرد.</p>
+          <p className="mt-2 text-[0.8125rem] leading-6 text-faint">بیمار با همین شماره وارد می‌شود، تاریخ تولد و جنسیت خود را تکمیل می‌کند و سپس در صف انتظار اکانت منیجر قرار می‌گیرد.</p>
         </section>
       )}
 
       {error && (
-        <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-danger">
+        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-danger">
           {error}
         </p>
       )}
@@ -95,7 +95,7 @@ export default function AdminPatientsPage() {
         <section className="card p-4 sm:p-6" style={{ "--i": 1 } as CSSProperties}>
           <label className="relative block">
             <span className="sr-only">جست‌وجوی بیمار</span>
-            <Search size={18} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-faint" />
+            <Search size={18} className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-faint" />
             <input className="field !pr-11" placeholder="جست‌وجو با نام، موبایل یا کد ملی" value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>
           {shown && shown.length === 0 ? (
@@ -105,19 +105,19 @@ export default function AdminPatientsPage() {
               {shown?.map(({ patient: p, cases, appointments, plans }) => (
                 <li key={p.id} className="py-4" data-patient={p.id}>
                   <div className={`flex flex-wrap items-center gap-x-4 gap-y-3 ${p.disabledAt ? "opacity-55" : ""}`}>
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-100 font-bold text-brand-700">{p.firstName?.[0] ?? "؟"}</span>
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised font-medium text-muted">{p.firstName?.[0] ?? "؟"}</span>
                     <div className="min-w-0">
-                      <p className="flex flex-wrap items-center gap-2 font-bold">
+                      <p className="flex flex-wrap items-center gap-2 font-medium">
                         {displayName(p) || "بدون نام"}
-                        {p.disabledAt && <span className="rounded-full bg-line px-2 py-0.5 text-[11px] font-semibold text-muted">غیرفعال</span>}
+                        {p.disabledAt && <span className="tag">غیرفعال</span>}
                       </p>
                       <p className="text-sm text-muted">
                         <span dir="ltr">{formatMobile(p.mobile)}</span>، عضویت از {formatJalali(p.createdAt)}
                       </p>
                     </div>
-                    <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 text-sm sm:mr-auto sm:w-auto sm:flex-nowrap">
+                    <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 text-sm sm:ms-auto sm:w-auto sm:flex-nowrap">
                       {!p.profileCompletedAt ? (
-                        <span className="whitespace-nowrap rounded-full bg-note px-2.5 py-1 text-xs font-semibold text-note-ink">ثبت‌نام کامل نشده</span>
+                        <span className="tag">ثبت‌نام کامل نشده</span>
                       ) : (
                         <>
                           {cases[0] ? (
@@ -126,7 +126,7 @@ export default function AdminPatientsPage() {
                               <StatusPill status={caseStatus(cases[0], appointments, plans)} />
                             </>
                           ) : (
-                            <span className="whitespace-nowrap rounded-full bg-note px-2.5 py-1 text-xs font-semibold text-note-ink">{p.consultantId ? "بدون مشاوره" : "در صف انتظار"}</span>
+                            <span className="tag">{p.consultantId ? "بدون مشاوره" : "در صف انتظار"}</span>
                           )}
                           <select aria-label={`اکانت منیجر ${displayName(p)}`} className="field !w-auto min-w-44 flex-1 !py-2 text-sm sm:flex-none" value={p.consultantId ?? ""} onChange={(e) => {
                             const to = consultants.find((c) => c.id === e.target.value);
@@ -147,14 +147,14 @@ export default function AdminPatientsPage() {
                           </select>
                         </>
                       )}
-                      <div className="mr-auto flex shrink-0 items-center">
-                      <button type="button" aria-label={`ویرایش ${displayName(p)}`} onClick={() => setEditing(editing === p.id ? null : p.id)} className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-brand-50 hover:text-brand-600">
+                      <div className="ms-auto flex shrink-0 items-center">
+                      <button type="button" aria-label={`ویرایش ${displayName(p)}`} onClick={() => setEditing(editing === p.id ? null : p.id)} className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-raised hover:text-ink">
                         <Pencil size={15} />
                       </button>
-                      <button type="button" aria-label={p.disabledAt ? `فعال کردن ${displayName(p)}` : `غیرفعال کردن ${displayName(p)}`} onClick={() => toggle(p)} className={`grid h-9 w-9 place-items-center rounded-full hover:bg-brand-50 ${p.disabledAt ? "text-emerald-700" : "text-muted hover:text-danger"}`}>
+                      <button type="button" aria-label={p.disabledAt ? `فعال کردن ${displayName(p)}` : `غیرفعال کردن ${displayName(p)}`} onClick={() => toggle(p)} className={`grid h-9 w-9 place-items-center rounded-full hover:bg-raised ${p.disabledAt ? "text-emerald-700" : "text-muted hover:text-danger"}`}>
                         {p.disabledAt ? <RotateCcw size={15} /> : <Ban size={15} />}
                       </button>
-                      <Link href={`/admin/patient?id=${p.id}`} className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 font-semibold text-brand-600 hover:bg-brand-50 sm:px-3">
+                      <Link href={`/admin/patient?id=${p.id}`} className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 font-medium text-ink hover:bg-raised sm:px-3">
                         مشاوره
                         <ChevronLeft size={16} />
                       </Link>

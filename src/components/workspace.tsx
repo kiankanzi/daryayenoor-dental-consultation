@@ -20,9 +20,9 @@ export function PatientHeader({ patient, messagesHref, preferred }: { patient: U
   const age = patient.birthYear ? ageFromBirthYear(patient.birthYear) : null;
   return (
     <section className="card flex flex-wrap items-center gap-x-5 gap-y-4 p-5 sm:p-6">
-      <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-brand-100 text-xl font-bold text-brand-700">{patient.firstName?.[0]}</span>
+      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-raised text-lg font-medium text-muted">{patient.firstName?.[0]}</span>
       <div className="min-w-0">
-        <h1 className="text-xl font-extrabold sm:text-2xl">{displayName(patient)}</h1>
+        <h1 className="text-[1.375rem] font-semibold sm:text-[1.625rem]">{displayName(patient)}</h1>
         <p className="text-sm text-muted">
           {!patient.profileCompletedAt && "هنوز ثبت‌نام خود را کامل نکرده است"}
           {patient.gender && (patient.gender === "female" ? "زن" : "مرد")}
@@ -33,7 +33,7 @@ export function PatientHeader({ patient, messagesHref, preferred }: { patient: U
           <p className="mt-0.5 text-sm text-muted" data-preferred>
             {preferred ? (
               <>
-                پزشک دلخواه بیمار: <span className="font-semibold text-ink">{displayName(preferred)}</span>
+                پزشک دلخواه بیمار: <span className="font-medium text-ink">{displayName(preferred)}</span>
               </>
             ) : (
               "بیمار پزشک خاصی را انتخاب نکرده است"
@@ -42,14 +42,14 @@ export function PatientHeader({ patient, messagesHref, preferred }: { patient: U
           </p>
         )}
       </div>
-      <div className="mr-auto flex flex-wrap items-center gap-2">
+      <div className="ms-auto flex flex-wrap items-center gap-2">
         {messagesHref && (
-          <Link href={messagesHref} className="btn border border-line bg-white !py-2.5 text-sm hover:border-brand-300 hover:text-brand-600">
+          <Link href={messagesHref} className="btn btn-line !min-h-10 text-sm">
             <MessageCircle size={16} />
             پیام‌ها
           </Link>
         )}
-        <a href={`tel:${patient.mobile}`} dir="ltr" className="btn border border-line bg-white !py-2.5 text-sm hover:border-brand-300 hover:text-brand-600">
+        <a href={`tel:${patient.mobile}`} dir="ltr" className="btn btn-line nums !min-h-10 text-sm">
           <Phone size={16} />
           {formatMobile(patient.mobile)}
         </a>
@@ -64,8 +64,8 @@ export function PatientHeader({ patient, messagesHref, preferred }: { patient: U
 export function ChartTab({ patient, marks }: { patient: User; marks: ToothMark[] }) {
   return (
     <>
-      <ChartPanel marks={marks} person={patient} heading={<h2 className="text-lg font-extrabold">نمودار دندان</h2>} />
-      <p className="mt-6 rounded-xl bg-brand-50 px-4 py-2.5 text-sm leading-7 text-brand-700">نمودار فقط نمایش می‌دهد و از روی فرم‌ها ساخته می‌شود: مشکلاتی که اکانت منیجر ثبت کرده، تشخیص پزشک و درمان‌های طرح درمان. برای تغییر آن، همان فرم را ویرایش کنید.</p>
+      <ChartPanel marks={marks} person={patient} heading={<h2 className="text-lg font-semibold">نمودار دندان</h2>} />
+      <p className="mt-6 text-sm leading-7 text-faint">نمودار فقط نمایش می‌دهد و از روی فرم‌ها ساخته می‌شود: مشکلاتی که اکانت منیجر ثبت کرده، تشخیص پزشک و درمان‌های طرح درمان. برای تغییر آن، همان فرم را ویرایش کنید.</p>
     </>
   );
 }
@@ -121,29 +121,29 @@ export function FilesTab({ patient, files, cases, onChange }: { patient: User; f
 
   return (
     <>
-      <h2 className="text-lg font-extrabold">تصاویر و مدارک</h2>
-      <div className="mt-4 rounded-2xl border-[1.5px] border-dashed border-brand-200 bg-brand-50/50 p-5">
+      <h2 className="text-lg font-semibold">تصاویر و مدارک</h2>
+      <div className="mt-4 rounded-xl border border-dashed border-line-strong bg-canvas p-5">
         {pending.length > 0 ? (
           <>
-            <p className="mb-3 font-bold">جزئیات {pending.length > 1 ? `${toFa(pending.length)} فایل` : "فایل"}</p>
+            <p className="mb-3 font-semibold">جزئیات {pending.length > 1 ? `${toFa(pending.length)} فایل` : "فایل"}</p>
             <FileDetailsForm files={pending} cases={cases} initial={{ kind: kindFor(pending), caseId: newest?.id }} person={patient} busy={busy} submitLabel={busy ? "در حال بارگذاری…" : pending.length > 1 ? `بارگذاری ${toFa(pending.length)} فایل` : "بارگذاری فایل"} onSubmit={upload} onCancel={() => setPending([])} />
           </>
         ) : editing ? (
           <>
-            <p className="mb-3 font-bold">ویرایش جزئیات «{editing.title ?? editing.name}»</p>
+            <p className="mb-3 font-semibold">ویرایش جزئیات «{editing.title ?? editing.name}»</p>
             <FileDetailsForm key={editing.id} files={[]} cases={cases} initial={detailsOf(editing)} person={patient} busy={busy} submitLabel={busy ? "در حال ذخیره…" : "ذخیرهٔ جزئیات"} onSubmit={save} onCancel={() => setEditing(null)} />
           </>
         ) : (
           <div className="flex flex-wrap items-center gap-3">
             <input ref={input} id="file-input" type="file" multiple className="peer sr-only" onChange={(e) => choose(e.target.files)} />
-            <label htmlFor="file-input" className="btn btn-primary cursor-pointer !py-2.5 text-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-600">
+            <label htmlFor="file-input" className="btn btn-line cursor-pointer !min-h-10 text-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-600">
               <Upload size={18} />
               انتخاب فایل
             </label>
             <p className="text-sm text-muted">پس از انتخاب، مشاورهٔ مرتبط، نوع، تاریخ و توضیح فایل را مشخص می‌کنید.</p>
           </div>
         )}
-        <p className="mt-3 text-xs text-muted">هر نوع فایل تا حجم {toFa(MAX_FILE_BYTES / 1024 / 1024)} مگابایت. می‌توانید چند فایل را با هم انتخاب کنید.</p>
+        <p className="mt-3 text-sm text-faint">هر نوع فایل تا حجم {toFa(MAX_FILE_BYTES / 1024 / 1024)} مگابایت. می‌توانید چند فایل را با هم انتخاب کنید.</p>
         {errors.map((e) => (
           <p key={e} role="alert" className="mt-2 text-sm text-danger">
             {e}

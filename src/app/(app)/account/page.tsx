@@ -34,12 +34,12 @@ export default function AccountPage() {
       <PageHeader title="حساب کاربری" />
       <section className="card p-6 sm:p-8" style={{ "--i": 1 } as CSSProperties}>
         <div className="flex items-center gap-4">
-          <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-brand-100 text-2xl font-bold text-brand-700">{user.firstName?.[0]}</span>
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-raised text-xl font-medium text-muted">{user.firstName?.[0]}</span>
           <div>
-            <p className="text-xl font-extrabold">
+            <p className="text-xl font-semibold">
               {user.firstName} {user.lastName}
             </p>
-            <p dir="ltr" className="text-right text-muted">
+            <p dir="ltr" className="nums text-end text-muted">
               {formatMobile(user.mobile)}
             </p>
           </div>
@@ -53,7 +53,7 @@ export default function AccountPage() {
       </section>
 
       <section className="card" style={{ "--i": 2 } as CSSProperties}>
-        <h2 className="px-6 pt-6 text-lg font-extrabold sm:px-8 sm:pt-8">پرداخت‌ها</h2>
+        <h2 className="px-6 pt-6 text-lg font-semibold sm:px-8 sm:pt-8">پرداخت‌ها</h2>
         {payments.length === 0 ? (
           <EmptyState icon={Wallet} title="پرداختی ثبت نشده است" text="هزینهٔ مشاوره و پرداخت‌هایی که کلینیک ثبت می‌کند، اینجا نمایش داده می‌شود." />
         ) : (
@@ -90,8 +90,8 @@ export default function AccountPage() {
 function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div>
-      <dt className="text-sm text-muted">{label}</dt>
-      <dd className="mt-0.5 font-semibold">{value}</dd>
+      <dt className="text-sm text-faint">{label}</dt>
+      <dd className="mt-0.5 font-medium">{value}</dd>
     </div>
   );
 }

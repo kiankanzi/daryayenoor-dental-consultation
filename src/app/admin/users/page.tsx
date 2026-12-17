@@ -43,7 +43,7 @@ export default function UsersPage() {
     <>
       <PageHeader title="کارکنان" text="پزشکان، اکانت منیجرها و مدیران کلینیک. هر کس با شماره موبایل خود و کد پیامکی وارد می‌شود." />
       {error && (
-        <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-danger">
+        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-danger">
           {error}
         </p>
       )}
@@ -52,10 +52,10 @@ export default function UsersPage() {
         return (
           <section key={role} className="card p-5 sm:p-7" style={{ "--i": i + 1 } as CSSProperties} data-role={role}>
             <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-lg font-extrabold">{title}</h2>
+              <h2 className="text-lg font-semibold">{title}</h2>
               <button
                 type="button"
-                className="btn btn-quiet mr-auto !py-2 text-sm"
+                className="btn btn-quiet ms-auto !py-2 text-sm"
                 onClick={() => {
                   setAdding(adding === role ? null : role);
                   setEditing(null);
@@ -77,44 +77,44 @@ export default function UsersPage() {
                     load();
                   }}
                 />
-                <p className="mt-2 text-xs leading-6 text-muted">{hint}</p>
+                <p className="mt-2 text-[0.8125rem] leading-6 text-faint">{hint}</p>
               </div>
             )}
             <ul className="mt-2 divide-y divide-line">
               {people.map((u) => (
                 <li key={u.id} className="py-4">
                   <div className={`flex flex-wrap items-center gap-x-4 gap-y-2 ${u.disabledAt ? "opacity-55" : ""}`}>
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-100 font-bold text-brand-700">{u.firstName?.[0]}</span>
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised font-medium text-muted">{u.firstName?.[0]}</span>
                     <div className="min-w-0">
-                      <p className="flex flex-wrap items-center gap-2 font-bold">
+                      <p className="flex flex-wrap items-center gap-2 font-medium">
                         {displayName(u)}
-                        {u.id === user.id && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-700">شما</span>}
-                        {u.disabledAt && <span className="rounded-full bg-line px-2 py-0.5 text-[11px] font-semibold text-muted">غیرفعال</span>}
+                        {u.id === user.id && <span className="tag">شما</span>}
+                        {u.disabledAt && <span className="tag">غیرفعال</span>}
                       </p>
                       <p className="text-sm text-muted">
                         {u.specialty && <>{u.specialty}، </>}
                         <span dir="ltr">{formatMobile(u.mobile)}</span>
                       </p>
                       {role === "doctor" && (
-                        <p className="text-xs text-muted">
+                        <p className="text-[0.8125rem] text-faint">
                           هزینهٔ مشاوره: {formatToman(u.fee ?? 0)}، {u.hours?.length ? `روزهای کاری: ${[6, 0, 1, 2, 3, 4, 5].filter((d) => u.hours!.some((h) => h.day === d)).map((d) => WEEKDAYS[d]).join("، ")}` : "ساعات کاری تعیین نشده است"}
                         </p>
                       )}
                     </div>
-                    <div className="mr-auto flex items-center gap-1">
+                    <div className="ms-auto flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => {
                           setEditing(editing === u.id ? null : u.id);
                           setAdding(null);
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-muted hover:bg-brand-50 hover:text-brand-600"
+                        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted hover:bg-raised hover:text-ink"
                       >
                         <Pencil size={14} />
                         ویرایش
                       </button>
                       {u.id !== user.id && (
-                        <button type="button" onClick={() => toggle(u)} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold hover:bg-brand-50 ${u.disabledAt ? "text-emerald-700" : "text-muted hover:text-danger"}`}>
+                        <button type="button" onClick={() => toggle(u)} className={`inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium hover:bg-raised ${u.disabledAt ? "text-emerald-700" : "text-muted hover:text-danger"}`}>
                           {u.disabledAt ? <RotateCcw size={14} /> : <Ban size={14} />}
                           {u.disabledAt ? "فعال کردن" : "غیرفعال کردن"}
                         </button>

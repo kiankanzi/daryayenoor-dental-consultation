@@ -3,7 +3,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, MessageSquareText } from "lucide-react";
+import { Check, ChevronLeft, MessageSquareText } from "lucide-react";
 import { useSession } from "@/components/SessionProvider";
 import { PageHeader } from "@/components/ui";
 import { useMode } from "@/components/useMode";
@@ -46,22 +46,22 @@ export default function SettingsPage() {
       <PageHeader title="تنظیمات" text="اطلاعات کلینیک که بیماران در صفحهٔ ورود می‌بینند." />
 
       <section className="card p-5 sm:p-7" style={{ "--i": 1 } as CSSProperties}>
-        <h2 className="text-lg font-extrabold">اطلاعات تماس کلینیک</h2>
+        <h2 className="text-lg font-semibold">اطلاعات تماس کلینیک</h2>
         <p className="mt-1 text-sm text-muted">هر موردی که خالی بماند در صفحهٔ ورود نمایش داده نمی‌شود.</p>
         <form onSubmit={save} noValidate className="mt-4 grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm font-semibold">
+          <label className="block text-sm font-medium">
             تلفن کلینیک
-            <input className="field mt-2 text-left" dir="ltr" name="phone" inputMode="tel" value={info.phone} onChange={set("phone")} placeholder="۰۲۱-۱۲۳۴۵۶۷۸" />
+            <input className="field mt-2 text-end" dir="ltr" name="phone" inputMode="tel" value={info.phone} onChange={set("phone")} placeholder="۰۲۱-۱۲۳۴۵۶۷۸" />
           </label>
-          <label className="block text-sm font-semibold">
+          <label className="block text-sm font-medium">
             شمارهٔ پروانهٔ کلینیک
             <input className="field mt-2" name="licence" value={info.licence} onChange={set("licence")} />
           </label>
-          <label className="block text-sm font-semibold sm:col-span-2">
+          <label className="block text-sm font-medium sm:col-span-2">
             نشانی
             <textarea className="field mt-2 min-h-20" name="address" value={info.address} onChange={set("address")} />
           </label>
-          <label className="block text-sm font-semibold sm:col-span-2">
+          <label className="block text-sm font-medium sm:col-span-2">
             ساعات پاسخ‌گویی
             <input className="field mt-2" name="hours" value={info.hours} onChange={set("hours")} placeholder="مثلاً: شنبه تا چهارشنبه، ۹ تا ۲۰" />
           </label>
@@ -74,20 +74,18 @@ export default function SettingsPage() {
             <button type="submit" className="btn btn-primary" disabled={busy}>
               {busy && <Spinner />}{busy ? "در حال ذخیره…" : "ذخیره"}
             </button>
-            {saved && <span className="text-sm font-semibold text-emerald-700">ذخیره شد.</span>}
+            {saved && <span className="inline-flex items-center gap-1.5 text-sm text-ink"><Check size={16} className="text-emerald-600" />ذخیره شد.</span>}
           </div>
         </form>
       </section>
 
-      <Link href="/admin/sms" className="card flex items-center gap-4 p-5 transition-[box-shadow,border-color] duration-200 hover:border-brand-200 hover:shadow-(--shadow-lift) sm:p-6" style={{ "--i": 2 } as CSSProperties}>
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600">
-          <MessageSquareText size={22} />
-        </span>
+      <Link href="/admin/sms" className="card flex items-center gap-4 p-5 transition-colors hover:border-line-strong sm:p-6" style={{ "--i": 2 } as CSSProperties}>
+        <MessageSquareText size={22} className="shrink-0 text-faint" />
         <span className="min-w-0">
-          <span className="block font-bold">پیامک‌ها</span>
+          <span className="block font-medium">پیامک‌ها</span>
           <span className="block text-sm leading-7 text-muted">متن قالب‌های پیامک برای sms.ir، وضعیت تنظیم هر کدام، و پیامک‌های فرستاده‌شده.</span>
         </span>
-        <ChevronLeft size={18} className="mr-auto shrink-0 text-muted" />
+        <ChevronLeft size={18} className="ms-auto shrink-0 text-muted" />
       </Link>
 
       {/* the SMS settings are half done on the server: say what is missing */}

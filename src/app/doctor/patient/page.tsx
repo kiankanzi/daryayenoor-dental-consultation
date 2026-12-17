@@ -9,7 +9,7 @@ import DiagnosisForm from "@/components/doctor/DiagnosisForm";
 import { PlanEditor, PlanView } from "@/components/plan";
 import { CaseCard, DiagnosisView } from "@/components/records";
 import { ReferralForm, ReferralList } from "@/components/referrals";
-import Segmented from "@/components/Segmented";
+import Tabs from "@/components/Tabs";
 import { useSession } from "@/components/SessionProvider";
 import { EmptyState } from "@/components/ui";
 import { ChartTab, FilesTab, PatientHeader } from "@/components/workspace";
@@ -80,14 +80,15 @@ function Workspace() {
 
   return (
     <>
-      <Link href="/doctor/patients" className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-brand-600">
+      <Link href="/doctor/patients" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink">
         <ArrowRight size={16} />
         بیماران
       </Link>
       <PatientHeader patient={patient} messagesHref={`/doctor/messages?p=${patient.id}`} preferred={data.doctors.find((d) => d.id === patient.preferredDoctorId)} />
-      <Segmented label="بخش‌های پروندهٔ بیمار" options={TABS} value={tab} onChange={setTab} className="sm:inline-grid sm:min-w-[36rem]" />
+      <Tabs label="بخش‌های پروندهٔ بیمار" options={TABS} value={tab} onChange={setTab} />
 
-      <section key={tab} className="card fade p-5 sm:p-7" style={{ "--i": 2 } as CSSProperties}>
+      {/* the consultations are cards of their own; every other section sits on one card */}
+      <section key={tab} className={tab === "cases" ? "fade" : "card fade p-5 sm:p-7"} style={{ "--i": 2 } as CSSProperties}>
         {tab === "cases" && (
           <CasesTab
             data={data}
@@ -105,7 +106,7 @@ function Workspace() {
             {mine.length > 1 && (
               <div className="mb-5 flex flex-wrap gap-2">
                 {mine.map((c) => (
-                  <button key={c.id} type="button" aria-pressed={c.id === chosen?.id} onClick={() => setPlanCase(c.id)} className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors ${c.id === chosen?.id ? "border-brand-600 bg-brand-600 text-white" : "border-line text-muted hover:border-brand-300"}`}>
+                  <button key={c.id} type="button" aria-pressed={c.id === chosen?.id} onClick={() => setPlanCase(c.id)} className="chip">
                     {c.title}
                   </button>
                 ))}
@@ -134,7 +135,7 @@ function CasesTab({ data, me, onChange, onOpen }: { data: Data; me: User; onChan
 
   return (
     <>
-      <h2 className="text-lg font-extrabold">مشاوره‌ها</h2>
+      <h2 className="text-lg font-semibold">مشاوره‌ها</h2>
       <div className="mt-4 space-y-4">
         {cases.map((c) => {
           const onTeam = c.doctorIds.includes(me.id);
@@ -164,7 +165,7 @@ function CasesTab({ data, me, onChange, onOpen }: { data: Data; me: User; onChan
                 )}
               </CaseCard>
               {referring === c.id && (
-                <div className="fade mx-2 rounded-b-2xl border border-t-0 border-line bg-canvas p-5">
+                <div className="fade mx-2 rounded-b-xl border border-t-0 border-line bg-white p-5">
                   <ReferralForm
                     c={c}
                     doctors={doctors}
@@ -179,7 +180,7 @@ function CasesTab({ data, me, onChange, onOpen }: { data: Data; me: User; onChan
               )}
               {ofCase.length > 0 && (
                 <div className="mx-2 mt-3">
-                  <p className="mb-2 text-sm font-semibold text-muted">ارجاع‌های این مشاوره</p>
+                  <p className="mb-2 text-sm font-medium text-muted">ارجاع‌های این مشاوره</p>
                   <ReferralList referrals={ofCase} doctors={doctors} viewerId={me.id} onChange={onChange} />
                 </div>
               )}
@@ -190,14 +191,18 @@ function CasesTab({ data, me, onChange, onOpen }: { data: Data; me: User; onChan
 
       {myAppointments.length > 0 && (
         <div className="mt-8">
-          <h2 className="text-lg font-extrabold">نوبت‌های شما با این بیمار</h2>
-          <AppointmentList appointments={myAppointments} cases={cases} onChange={onChange} />
+          <h2 className="text-lg font-semibold">نوبت‌های شما با این بیمار</h2>
+          <div className="card mt-3 px-5 sm:px-6">
+            <AppointmentList appointments={myAppointments} cases={cases} onChange={onChange} />
+          </div>
         </div>
       )}
       {others.length > 0 && (
         <div className="mt-8">
-          <h2 className="text-lg font-extrabold">نوبت‌های بیمار با همکاران</h2>
-          <AppointmentList appointments={others} doctors={doctors} cases={cases} />
+          <h2 className="text-lg font-semibold">نوبت‌های بیمار با همکاران</h2>
+          <div className="card mt-3 px-5 sm:px-6">
+            <AppointmentList appointments={others} doctors={doctors} cases={cases} />
+          </div>
         </div>
       )}
     </>
@@ -212,7 +217,7 @@ function PlanTab({ c, data, me, onChange }: { c: Case; data: Data; me: User; onC
   if (!plan) return <EmptyState icon={ClipboardList} title="طرح درمانی نوشته نشده است" text={`طرح درمان این مشاوره را پزشک اصلی، ${lead}، می‌نویسد. نظر خود را در پاسخ ارجاع بنویسید.`} />;
   return (
     <>
-      <p className="mb-5 rounded-xl bg-brand-50 px-4 py-2.5 text-sm text-brand-700">طرح درمان این مشاوره را پزشک اصلی، {lead}، می‌نویسد.</p>
+      <p className="mb-5 text-sm text-muted">طرح درمان این مشاوره را پزشک اصلی، {lead}، می‌نویسد.</p>
       <PlanView plan={plan} c={c} doctors={data.doctors} />
     </>
   );
@@ -224,14 +229,14 @@ function DiagnosisTab({ c, data, me, onChange }: { c: Case; data: Data; me: User
   if (c.closedAt || c.leadDoctorId !== me.id)
     return (
       <>
-        <h2 className="text-lg font-extrabold">تشخیص: {c.title}</h2>
-        <p className="mb-5 mt-2 rounded-xl bg-brand-50 px-4 py-2.5 text-sm text-brand-700">{c.closedAt ? "این مشاوره بسته شده است و تغییری در آن ثبت نمی‌شود." : `تشخیص این مشاوره را پزشک اصلی، ${lead}، ثبت می‌کند.`}</p>
+        <h2 className="text-lg font-semibold">تشخیص: {c.title}</h2>
+        <p className="mb-5 mt-1 text-sm text-muted">{c.closedAt ? "این مشاوره بسته شده است و تغییری در آن ثبت نمی‌شود." : `تشخیص این مشاوره را پزشک اصلی، ${lead}، ثبت می‌کند.`}</p>
         {c.diagnosis ? <DiagnosisView diagnosis={c.diagnosis} doctors={data.doctors} /> : <EmptyState icon={Stethoscope} title="تشخیصی ثبت نشده است" text="پزشک اصلی پس از مشاوره، تشخیص خود را در فرم ثبت می‌کند." />}
       </>
     );
   return (
     <>
-      <h2 className="mb-5 text-lg font-extrabold">تشخیص: {c.title}</h2>
+      <h2 className="mb-5 text-lg font-semibold">تشخیص: {c.title}</h2>
       <DiagnosisForm c={c} patient={data.patient} onSaved={onChange} />
     </>
   );

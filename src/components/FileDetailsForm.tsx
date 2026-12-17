@@ -19,7 +19,7 @@ function JalaliDateField({ value, onChange }: { value: string; onChange: (iso: s
   };
   return (
     <div>
-      <p className="text-sm font-semibold">
+      <p className="text-sm font-medium">
         تاریخ تهیه <span className="font-normal text-muted">(اختیاری)</span>
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-2" data-taken-on>
@@ -46,7 +46,7 @@ function JalaliDateField({ value, onChange }: { value: string; onChange: (iso: s
                 </option>
               ))}
             </select>
-            <button type="button" className="text-xs font-semibold text-muted underline underline-offset-4 hover:text-danger" onClick={() => onChange("")}>
+            <button type="button" className="text-[0.8125rem] text-muted underline underline-offset-4 hover:text-ink" onClick={() => onChange("")}>
               نامشخص
             </button>
           </>
@@ -102,19 +102,19 @@ export default function FileDetailsForm({ files, cases, initial, person, busy, s
       }}
     >
       {files.length > 0 && (
-        <ul className="space-y-1 rounded-xl bg-brand-50/70 px-3 py-2 text-sm">
+        <ul className="divide-y divide-line border-y border-line text-sm">
           {files.map((f) => (
-            <li key={f.name + f.size} className="flex justify-between gap-3">
-              <span className="truncate font-semibold" dir="auto">
+            <li key={f.name + f.size} className="flex justify-between gap-3 py-2">
+              <span className="truncate font-medium" dir="auto">
                 {f.name}
               </span>
-              <span className="shrink-0 text-muted">{formatFileSize(f.size)}</span>
+              <span className="nums shrink-0 text-faint">{formatFileSize(f.size)}</span>
             </li>
           ))}
         </ul>
       )}
 
-      <label className="block text-sm font-semibold">
+      <label className="block text-sm font-medium">
         مشاورهٔ مرتبط
         <select className="field mt-2" value={d.caseId ?? ""} onChange={(e) => set({ caseId: e.target.value || undefined })} data-field="case">
           <option value="">بدون مشاوره (مربوط به پروندهٔ کلی بیمار)</option>
@@ -136,17 +136,17 @@ export default function FileDetailsForm({ files, cases, initial, person, busy, s
       </label>
 
       <div>
-        <p className="text-sm font-semibold">نوع فایل</p>
+        <p className="text-sm font-medium">نوع فایل</p>
         <div role="radiogroup" aria-label="نوع فایل" className="mt-2 flex flex-wrap gap-2">
           {FILE_KINDS.map(([id, text]) => (
-            <button key={id} type="button" role="radio" aria-checked={id === d.kind} data-kind={id} onClick={() => set({ kind: id, type: undefined })} className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors ${id === d.kind ? "border-brand-600 bg-brand-600 text-white" : "border-line bg-white text-muted hover:border-brand-300 hover:text-ink"}`}>
+            <button key={id} type="button" role="radio" aria-checked={id === d.kind} data-kind={id} onClick={() => set({ kind: id, type: undefined })} className="chip">
               {text}
             </button>
           ))}
         </div>
         <div role="radiogroup" aria-label="نوع دقیق" className="mt-2 flex flex-wrap gap-1.5">
           {FILE_TYPES[d.kind].map(([id, text]) => (
-            <button key={id} type="button" role="radio" aria-checked={id === d.type} data-type={id} onClick={() => set({ type: id === d.type ? undefined : id })} className={`rounded-full border px-3 py-1 text-xs transition-colors ${id === d.type ? "border-brand-500 bg-brand-50 font-semibold text-brand-700" : "border-line bg-white text-muted hover:border-brand-300"}`}>
+            <button key={id} type="button" role="radio" aria-checked={id === d.type} data-type={id} onClick={() => set({ type: id === d.type ? undefined : id })} className="chip text-[0.8125rem]">
               {text}
             </button>
           ))}
@@ -154,7 +154,7 @@ export default function FileDetailsForm({ files, cases, initial, person, busy, s
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block text-sm font-semibold">
+        <label className="block text-sm font-medium">
           عنوان <span className="font-normal text-muted">(اختیاری{files.length > 1 ? "، برای همهٔ این فایل‌ها" : ""})</span>
           <input className="field mt-2" maxLength={MAX_FILE_TITLE} value={d.title ?? ""} onChange={(e) => set({ title: e.target.value })} placeholder={files.length === 1 ? files[0].name : "مثلاً رادیوگرافی پیش از درمان"} data-field="title" />
         </label>
@@ -162,7 +162,7 @@ export default function FileDetailsForm({ files, cases, initial, person, busy, s
       </div>
 
       <div>
-        <label className="flex items-center gap-2 text-sm font-semibold">
+        <label className="flex items-center gap-2 text-sm font-medium">
           <input type="checkbox" checked={withTeeth} onChange={(e) => setWithTeeth(e.target.checked)} className="h-4 w-4 accent-brand-600" />
           مربوط به دندان‌های مشخص
         </label>
@@ -173,7 +173,7 @@ export default function FileDetailsForm({ files, cases, initial, person, busy, s
         )}
       </div>
 
-      <label className="block text-sm font-semibold">
+      <label className="block text-sm font-medium">
         توضیح <span className="font-normal text-muted">(اختیاری)</span>
         <textarea className="field mt-2 min-h-20" maxLength={MAX_FILE_NOTE} value={d.note ?? ""} onChange={(e) => set({ note: e.target.value })} placeholder="هر نکته‌ای که پزشک باید دربارهٔ این فایل بداند." data-field="note" />
       </label>

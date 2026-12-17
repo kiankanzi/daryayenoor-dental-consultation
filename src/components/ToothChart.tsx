@@ -3,9 +3,11 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { X } from "lucide-react";
 import { frontalGum, layoutFrontal, layoutOcclusal, occlusalDetail, occlusalFissures, occlusalGum, occlusalOutline, occlusalSurfaces, type FrontalItem, type OcclusalItem } from "@/lib/chart-geometry";
-import { AREA_LABEL, GROUP_LABEL, SURFACES, fullName, isArea, mixedTeeth, surfaceLabel, teethOf, whereText, type ChartDentition, type Surface, type Tooth } from "@/lib/teeth";
+import { AREA_LABEL, GROUP_LABEL, SURFACES, fullName, isArea, mixedTeeth, surfaceLabel, teethOf, type ChartDentition, type Surface, type Tooth } from "@/lib/teeth";
 import { CATEGORY_LABEL, LAYERS, LAYER_BY_ID, STATE_BY_ID, TOOTH_STATES, markEntries, type Layer, type StateCategory, type ToothMark } from "@/lib/tooth-states";
 import { formatJalali, toFa } from "@/lib/format";
+import { ToothNo, Where } from "@/components/Teeth";
+import { ToothIcon } from "@/components/ui";
 
 const INK = "#3F3A56";
 const SOFT = "#B4B0C6";
@@ -500,7 +502,7 @@ function SurfaceMap({ tooth, marks }: { tooth: Tooth; marks: ToothMark[] }) {
       <p className="mt-1 min-h-10 text-center text-sm text-muted" aria-live="polite">
         {info ? (
           <>
-            <span className="font-semibold text-ink">{info.name}</span> — {info.hint}
+            <span className="font-medium text-ink">{info.name}</span> — {info.hint}
             {active && marked(active).length > 0 && <>، {marked(active).map((m) => STATE_BY_ID[m.state].label).join("، ")}</>}
           </>
         ) : (
@@ -518,10 +520,10 @@ function ToothDetail({ tooth, marks, wide, focus }: { tooth: Tooth; marks: Tooth
   }, [focus]);
   return (
     <div className={`fade ${wide ? "lg:grid lg:grid-cols-[1fr_260px_1fr] lg:items-start lg:gap-8" : ""}`}>
-      <div ref={top} tabIndex={-1} className="flex items-start gap-4 rounded-2xl pl-10 outline-offset-4 lg:pl-0">
-        <div className="pop grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-brand-600 text-2xl font-bold text-white">{toFa(tooth.fdi)}</div>
+      <div ref={top} tabIndex={-1} className="flex items-start gap-4 rounded-2xl pe-10 outline-offset-4 lg:pe-0">
+        <ToothNo n={tooth.fdi} size="lg" />
         <div>
-          <h3 className="text-lg font-bold leading-7 text-ink">{fullName(tooth)}</h3>
+          <h3 className="text-lg font-semibold text-ink">{fullName(tooth)}</h3>
           <p className="text-sm text-muted">
             {GROUP_LABEL[tooth.group]}، {tooth.dentition === "primary" ? "شیری" : "دائمی"}، معمولاً {toFa(tooth.roots)} ریشه
           </p>
@@ -531,24 +533,22 @@ function ToothDetail({ tooth, marks, wide, focus }: { tooth: Tooth; marks: Tooth
         <SurfaceMap tooth={tooth} marks={marks} />
       </div>
       <div>
-      <h4 className={`text-sm font-semibold text-ink ${wide ? "mt-4 lg:mt-0" : "mt-4"}`}>سوابق این دندان</h4>
+      <h4 className={`text-sm font-medium text-ink ${wide ? "mt-4 lg:mt-0" : "mt-4"}`}>سوابق این دندان</h4>
       {marks.length === 0 ? (
         <p className="mt-1 text-sm leading-7 text-muted">هنوز چیزی ثبت نشده است.</p>
       ) : (
-        <ul className="mt-2 space-y-2">
+        <ul className="mt-2 divide-y divide-line border-y border-line">
           {marks.map((m) => (
-            <li key={m.id} className="rounded-xl border border-line bg-white px-3 py-2 text-sm">
+            <li key={m.id} className="py-3 text-sm">
               <div className="flex items-center gap-2">
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: STATE_BY_ID[m.state].color }} />
-                <span className="font-semibold text-ink">{STATE_BY_ID[m.state].label}</span>
-                <span className="mr-auto shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs" style={{ color: LAYER_BY_ID[m.layer].color, background: LAYER_BY_ID[m.layer].color + "1A" }}>
-                  {LAYER_BY_ID[m.layer].label}
-                </span>
+                <span className="font-medium text-ink">{STATE_BY_ID[m.state].label}</span>
+                <LayerTag layer={m.layer} className="ms-auto shrink-0" />
               </div>
               {m.area && isArea(m.area) && <p className="mt-1 text-muted">ثبت‌شده برای «{AREA_LABEL[m.area]}»</p>}
               {m.surfaces && <p className="mt-1 text-muted">سطوح: {m.surfaces.map((s) => surfaceLabel(tooth, s).name).join("، ")}</p>}
               {m.note && <p className="mt-1 text-ink">{m.note}</p>}
-              <p className="mt-1 text-xs text-muted">
+              <p className="mt-1 text-[0.8125rem] text-faint">
                 {m.by}، {formatJalali(m.date)}
               </p>
             </li>
@@ -727,7 +727,7 @@ export default function ToothChart({ marks, dentition, age, view, picker, still,
             {dentition !== "primary" && <p className="text-center text-xs text-faint lg:hidden">برای دیدن همهٔ دندان‌ها، نمودار را به چپ و راست بکشید.</p>}
           </>
         )}
-        {dentition === "mixed" && !bare && <p className="mt-3 text-center text-xs leading-6 text-muted">در دورهٔ دندانی مخلوط، هر جایگاه دندانی را نشان می‌دهد که برای آن سابقه ثبت شده است؛ اگر سابقه‌ای نباشد، دندان معمول در سن بیمار نمایش داده می‌شود و دندانی که هنوز زمان رویش آن نرسیده، نمایش داده نمی‌شود. برای دیدن همهٔ دندان‌های یک مجموعه، «دائمی» یا «شیری» را انتخاب کنید.</p>}
+        {dentition === "mixed" && !bare && <p className="mt-3 text-center text-[0.8125rem] leading-6 text-faint">در دورهٔ دندانی مخلوط، هر جایگاه دندانی را نشان می‌دهد که برای آن سابقه ثبت شده است؛ اگر سابقه‌ای نباشد، دندان معمول در سن بیمار نمایش داده می‌شود و دندانی که هنوز زمان رویش آن نرسیده، نمایش داده نمی‌شود. برای دیدن همهٔ دندان‌های یک مجموعه، «دائمی» یا «شیری» را انتخاب کنید.</p>}
       </div>
 
       {/* details: a side panel on wide screens that stays in view beside the chart, a sheet that slides up on phones */}
@@ -735,13 +735,13 @@ export default function ToothChart({ marks, dentition, age, view, picker, still,
       <aside
         ref={details}
         aria-label="جزئیات دندان"
-        className={`fixed inset-x-0 bottom-[4.25rem] z-30 max-h-[46vh] overflow-y-auto rounded-t-3xl border border-line bg-white p-5 shadow-(--shadow-lift) transition-transform duration-300 ease-(--ease-out) lg:sticky lg:top-6 lg:scroll-mt-6 lg:z-auto lg:max-h-none lg:self-start lg:translate-y-0 lg:rounded-3xl lg:bg-brand-50 lg:shadow-none lg:border-0 ${current ? "translate-y-0" : "translate-y-[calc(100%+5rem)]"}`}
+        className={`fixed inset-x-0 bottom-[4.25rem] z-30 max-h-[46vh] overflow-y-auto rounded-t-3xl border border-line bg-white p-5 shadow-(--shadow-lift) transition-transform duration-300 ease-(--ease-out) lg:sticky lg:top-6 lg:scroll-mt-6 lg:z-auto lg:max-h-none lg:self-start lg:translate-y-0 lg:rounded-2xl lg:bg-white lg:shadow-none ${current ? "translate-y-0" : "translate-y-[calc(100%+5rem)]"}`}
       >
         {current ? (
           <>
             {/* stays in reach while the sheet is scrolled */}
             <div className="sticky top-0 z-10 flex h-0 justify-end lg:hidden">
-              <button type="button" onClick={() => setSelected(null)} aria-label="بستن" className="-ml-1 -mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-50 text-muted shadow-sm">
+              <button type="button" onClick={() => setSelected(null)} aria-label="بستن" className="-me-1 -mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-raised text-muted">
                 <X size={17} />
               </button>
             </div>
@@ -749,11 +749,8 @@ export default function ToothChart({ marks, dentition, age, view, picker, still,
           </>
         ) : (
           <div className={`hidden h-full flex-col items-center justify-center px-4 text-center lg:flex ${wide ? "py-6" : "min-h-64"}`}>
-            <span className="relative grid h-12 w-12 place-items-center">
-              <span className="pulse-ring absolute inset-0 rounded-full bg-brand-300" />
-              <span className="relative h-4 w-4 rounded-full bg-brand-600" />
-            </span>
-            <p className="mt-4 font-semibold text-ink">یک دندان را انتخاب کنید</p>
+            <ToothIcon size={28} className="text-faint" />
+            <p className="mt-3 font-medium text-ink">یک دندان را انتخاب کنید</p>
             <p className="mt-1 text-sm leading-7 text-muted">نام، سطوح و سوابق آن اینجا نمایش داده می‌شود.</p>
           </div>
         )}
@@ -763,11 +760,22 @@ export default function ToothChart({ marks, dentition, age, view, picker, still,
   );
 }
 
+/** Which layer a record is on, with the same swatch as the legend. */
+function LayerTag({ layer, className = "" }: { layer: Layer; className?: string }) {
+  const l = LAYER_BY_ID[layer];
+  return (
+    <span className={`tag ${className}`}>
+      <span className="h-2.5 w-2.5 rounded-[3px] border-[1.5px]" style={{ borderColor: l.color, borderStyle: layer === "existing" || layer === "completed" ? "solid" : "dashed", background: layer === "existing" ? l.color : "transparent" }} aria-hidden="true" />
+      {l.label}
+    </span>
+  );
+}
+
 export function ChartLegend() {
   const categories: StateCategory[] = ["presence", "disease", "gum", "restoration"];
   return (
     <div className="fade">
-      <h3 className="text-sm font-bold text-ink">لایه‌ها</h3>
+      <h3 className="text-sm font-medium text-ink">لایه‌ها</h3>
       <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted">
         {LAYERS.map((l) => (
           <li key={l.id} className="flex items-center gap-2" title={l.hint}>
@@ -779,7 +787,7 @@ export function ChartLegend() {
       <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {categories.map((c) => (
           <div key={c}>
-            <h3 className="text-sm font-bold text-ink">{CATEGORY_LABEL[c]}</h3>
+            <h3 className="text-sm font-medium text-ink">{CATEGORY_LABEL[c]}</h3>
             <ul className="mt-2 space-y-1.5 text-sm text-muted">
               {TOOTH_STATES.filter((s) => s.category === c).map((s) => (
                 <li key={s.id} className="flex items-center gap-2">
@@ -791,7 +799,7 @@ export function ChartLegend() {
           </div>
         ))}
       </div>
-      <p className="mt-4 text-xs leading-6 text-muted">نمودار وضعیت فعلی دهان را نشان می‌دهد: تشخیص پزشک و درمان انجام‌شده پررنگ، مشکل به گفتهٔ بیمار کم‌رنگ و خط‌چین، و درمان پیشنهادی فقط با خط‌چین دور، به رنگ همان درمان. درمانی که انجام شده، جای مشکلی را که درمان کرده می‌گیرد. وقتی یک ناحیه ثبت شده باشد، دندان‌های آن ناحیه با هالهٔ کم‌رنگ مشخص می‌شوند. وضعیت لثه روی خود لثه کشیده می‌شود: رنگ لثه برای التهاب، قطرهٔ خون برای خونریزی، نقطهٔ زرد برای آبسه، لبهٔ عقب‌رفته برای تحلیل و خط‌چین برای پاکت لثه. شماره‌گذاری دندان‌ها بر اساس استاندارد جهانی FDI است.</p>
+      <p className="mt-5 max-w-3xl text-[0.8125rem] leading-6 text-faint">نمودار وضعیت فعلی دهان را نشان می‌دهد: تشخیص پزشک و درمان انجام‌شده پررنگ، مشکل به گفتهٔ بیمار کم‌رنگ و خط‌چین، و درمان پیشنهادی فقط با خط‌چین دور، به رنگ همان درمان. درمانی که انجام شده، جای مشکلی را که درمان کرده می‌گیرد. وقتی یک ناحیه ثبت شده باشد، دندان‌های آن ناحیه با هالهٔ کم‌رنگ مشخص می‌شوند. وضعیت لثه روی خود لثه کشیده می‌شود: رنگ لثه برای التهاب، قطرهٔ خون برای خونریزی، نقطهٔ زرد برای آبسه، لبهٔ عقب‌رفته برای تحلیل و خط‌چین برای پاکت لثه. شماره‌گذاری دندان‌ها بر اساس استاندارد جهانی FDI است.</p>
     </div>
   );
 }
@@ -805,24 +813,22 @@ export function ChartHistory({ marks }: { marks: ToothMark[] }) {
   const entries = markEntries(marks).sort((a, b) => b.date.localeCompare(a.date));
   if (entries.length === 0) return <p className="fade text-sm text-muted">هنوز چیزی روی نمودار ثبت نشده است.</p>;
   return (
-    <ol className="fade relative space-y-4 border-r-2 border-brand-100 pr-5">
+    <ol className="fade relative space-y-4 border-s-2 border-line ps-5">
       {entries.map((e) => (
         <li key={`${e.source}-${e.layer}`} className={`relative text-sm ${e.until ? "opacity-60" : ""}`}>
-          <span className="absolute -right-[1.7rem] top-1.5 h-3 w-3 rounded-full border-2 border-white" style={{ background: STATE_BY_ID[e.state]?.color ?? PLUM }} aria-hidden="true" />
+          <span className="absolute -start-[1.7rem] top-1.5 h-3 w-3 rounded-full border-2 border-white" style={{ background: STATE_BY_ID[e.state]?.color ?? PLUM }} aria-hidden="true" />
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="font-bold text-ink">{STATE_BY_ID[e.state]?.label ?? e.state}</span>
-            <span className="text-muted">{whereText(e.teeth, e.areas, toFa)}</span>
-            <span className="rounded-full px-2 py-0.5 text-xs" style={{ color: LAYER_BY_ID[e.layer].color, background: LAYER_BY_ID[e.layer].color + "1A" }}>
-              {LAYER_BY_ID[e.layer].label}
-            </span>
+            <span className="font-medium text-ink">{STATE_BY_ID[e.state]?.label ?? e.state}</span>
+            <Where teeth={e.teeth} areas={e.areas} />
+            <LayerTag layer={e.layer} />
             {e.until && (
-              <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs text-muted">
+              <span className="tag">
                 {e.layer === "proposed" ? "انجام شد" : "دیگر برقرار نیست"}، {formatJalali(e.until)}
               </span>
             )}
           </p>
           {e.note && <p className="mt-0.5 leading-7 text-ink">{e.note}</p>}
-          <p className="mt-0.5 text-xs text-muted">
+          <p className="mt-0.5 text-[0.8125rem] text-faint">
             {formatJalali(e.date)}، {e.by}
           </p>
         </li>

@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 import { VIEWS, defaultDentition, dentitionOptions, ageOf, useChartView } from "@/components/chart-options";
 import ToothChart from "@/components/ToothChart";
 import Segmented from "@/components/Segmented";
-import { toFa } from "@/lib/format";
-import { AREAS, areaTeeth, isArea, whereText, type ChartDentition } from "@/lib/teeth";
+import { AREAS, areaTeeth, isArea, type ChartDentition } from "@/lib/teeth";
+import { Where } from "@/components/Teeth";
 import type { ToothMark } from "@/lib/tooth-states";
 
 const GROUPS = [
@@ -36,18 +36,18 @@ export default function LocationPicker({ teeth, areas, onChange, person, hint = 
   // a chosen area is shown on the small chart as a wash over its teeth
   const wash = useMemo<ToothMark[]>(() => areas.filter(isArea).flatMap((a) => areaTeeth(a).map((t) => ({ id: `${a}-${t.fdi}`, source: a, fdi: t.fdi, area: a, state: "complaint", layer: "reported", date: "", by: "" }))), [areas]);
   const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
-  const where = whereText(teeth, areas, toFa);
+  const where = teeth.length > 0 || areas.some(isArea);
 
   return (
-    <div className="rounded-2xl border border-line p-4" data-location>
+    <div className="rounded-xl border border-line bg-white p-4" data-location>
       {withAreas && <div className="mb-4 space-y-2.5 border-b border-line pb-4">
         {GROUPS.map(([group, label]) => (
           <div key={group} className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-            <span className="w-full text-xs font-semibold text-muted sm:w-28">{label}</span>
+            <span className="w-full text-sm text-faint sm:w-28">{label}</span>
             {AREAS.filter((a) => (group === "mouth" ? a.group === "mouth" || a.group === "jaw" : a.group === group)).map((a) => {
               const on = areas.includes(a.id);
               return (
-                <button key={a.id} type="button" aria-pressed={on} data-area={a.id} onClick={() => onChange({ teeth, areas: toggle(areas, a.id) })} className={`rounded-full border-[1.5px] px-3 py-1 text-sm font-semibold transition-colors ${on ? "border-amber-600 bg-amber-500 text-white" : "border-line text-muted hover:border-brand-300 hover:text-ink"}`}>
+                <button key={a.id} type="button" aria-pressed={on} data-area={a.id} onClick={() => onChange({ teeth, areas: toggle(areas, a.id) })} className="chip">
                   {a.label.replace("دندان‌های ", "")}
                 </button>
               );
@@ -64,11 +64,11 @@ export default function LocationPicker({ teeth, areas, onChange, person, hint = 
           <ToothChart marks={wash} dentition={dentition} age={ageOf(person)} view={view} picker={{ selected: teeth, onToggle: (fdi) => onChange({ teeth: toggle(teeth, fdi).sort((a, b) => a - b), areas }) }} />
         </div>
       </div>
-      <p className={`mt-3 rounded-xl px-3 py-2 text-center text-sm ${where ? "bg-amber-50 font-semibold text-amber-800" : "bg-brand-50/70 text-muted"}`} aria-live="polite" data-where>
-        {where || hint}
+      <p className={`mt-3 flex min-h-9 items-center justify-center text-center text-sm ${where ? "text-ink" : "text-faint"}`} aria-live="polite" data-where>
+        {where ? <Where teeth={teeth} areas={areas} /> : hint}
       </p>
       {(teeth.length > 0 || areas.length > 0) && (
-        <button type="button" onClick={() => onChange({ teeth: [], areas: [] })} className="mx-auto mt-2 block text-xs font-semibold text-muted underline underline-offset-4 hover:text-danger">
+        <button type="button" onClick={() => onChange({ teeth: [], areas: [] })} className="mx-auto mt-1 block text-sm text-muted underline underline-offset-4 hover:text-danger">
           پاک کردن انتخاب
         </button>
       )}

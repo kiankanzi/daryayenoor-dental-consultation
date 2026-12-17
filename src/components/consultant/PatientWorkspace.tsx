@@ -11,7 +11,7 @@ import { PlanView } from "@/components/plan";
 import { AppointmentList } from "@/components/appointments";
 import { CaseCard, PaymentList } from "@/components/records";
 import { ReferralList } from "@/components/referrals";
-import Segmented from "@/components/Segmented";
+import Tabs from "@/components/Tabs";
 import { EmptyState } from "@/components/ui";
 import { attempt } from "@/components/Toast";
 import { ChartTab, FilesTab, PatientHeader } from "@/components/workspace";
@@ -114,7 +114,7 @@ function Workspace({ back, messages }: Props) {
   if (!patient) return <Loading />;
   return (
     <>
-      <Link href={back.href} className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-brand-600">
+      <Link href={back.href} className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink">
         <ArrowRight size={16} />
         {back.label}
       </Link>
@@ -123,9 +123,10 @@ function Workspace({ back, messages }: Props) {
 
       {patient.profileCompletedAt && !patient.contactedAt && <ContactGate patient={patient} onChange={load} />}
 
-      <Segmented label="بخش‌های پروندهٔ بیمار" options={TABS} value={tab} onChange={setTab} className="sm:inline-grid sm:min-w-[36rem]" />
+      <Tabs label="بخش‌های پروندهٔ بیمار" options={TABS} value={tab} onChange={setTab} />
 
-      <section key={tab} className="card fade p-5 sm:p-7" style={{ "--i": 2 } as CSSProperties}>
+      {/* the consultations are cards of their own; every other section sits on one card */}
+      <section key={tab} className={tab === "cases" ? "fade" : "card fade p-5 sm:p-7"} style={{ "--i": 2 } as CSSProperties}>
         {tab === "cases" && <CasesTab patient={patient} cases={cases} appointments={appointments} doctors={doctors} referrals={referrals} plans={plans} onChange={load} />}
         {tab === "chart" && <ChartTab patient={patient} marks={marks} />}
         {tab === "plan" &&
@@ -163,12 +164,12 @@ function ContactGate({ patient, onChange }: { patient: User; onChange: () => voi
     setBusy(false);
   }
   return (
-    <section className="card flex flex-wrap items-center gap-x-5 gap-y-4 border-amber-200 bg-amber-50/70 p-5 sm:p-6" data-contact-gate>
-      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white text-amber-700 shadow-sm">
-        <PhoneCall size={22} />
-      </span>
+    <section className="card flex flex-wrap items-center gap-x-6 gap-y-4 p-5 sm:p-6" data-contact-gate>
       <div className="min-w-0 flex-1 basis-64">
-        <h2 className="font-extrabold">هنوز تماس با {displayName(patient)} ثبت نشده است</h2>
+        <h2 className="flex items-center gap-2 font-medium">
+          <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
+          هنوز تماس با {displayName(patient)} ثبت نشده است
+        </h2>
         <p className="mt-1 text-sm leading-7 text-muted">بیمار تا ثبت تماس فقط صفحهٔ خانه، پیام‌ها و حساب خود را می‌بیند و زمان‌سنج انتظار او ادامه دارد. پس از صحبت با بیمار، تماس را ثبت کنید تا پنل او کامل باز شود و بتوانید مشاوره ثبت کنید.</p>
       </div>
       <button type="button" className="btn btn-primary w-full sm:w-auto" disabled={busy} onClick={confirm}>
@@ -188,8 +189,8 @@ function CasesTab({ patient, cases, appointments, doctors, referrals, plans, onC
 
   if (creating)
     return (
-      <>
-        <h2 className="mb-6 text-lg font-extrabold">مشاورهٔ جدید برای {patient.firstName}</h2>
+      <div className="card p-5 sm:p-7">
+        <h2 className="mb-6 text-lg font-semibold">مشاورهٔ جدید برای {patient.firstName}</h2>
         <CaseWizard
           patient={patient}
           doctors={doctors}
@@ -199,7 +200,7 @@ function CasesTab({ patient, cases, appointments, doctors, referrals, plans, onC
             onChange();
           }}
         />
-      </>
+      </div>
     );
 
   async function setClosed(c: Case, closed: boolean) {
@@ -211,14 +212,16 @@ function CasesTab({ patient, cases, appointments, doctors, referrals, plans, onC
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-extrabold">مشاوره‌ها</h2>
-        <button type="button" className="btn btn-primary mr-auto !py-2.5 text-sm" disabled={!patient.contactedAt} title={patient.contactedAt ? undefined : "ابتدا تماس با بیمار را ثبت کنید"} onClick={() => setCreating(true)}>
+        <h2 className="text-lg font-semibold">مشاوره‌ها</h2>
+        <button type="button" className="btn btn-primary ms-auto !py-2.5 text-sm" disabled={!patient.contactedAt} title={patient.contactedAt ? undefined : "ابتدا تماس با بیمار را ثبت کنید"} onClick={() => setCreating(true)}>
           <Plus size={18} />
           مشاورهٔ جدید
         </button>
       </div>
       {cases.length === 0 ? (
-        <EmptyState icon={FolderOpen} title="هنوز مشاوره‌ای ثبت نشده است" text={patient.contactedAt ? "مشکلات بیمار را در یک مشاورهٔ جدید ثبت کنید و پزشک مشاوره را انتخاب کنید." : "پس از ثبت تماس با بیمار می‌توانید اولین مشاوره را ثبت کنید."} />
+        <div className="card mt-4">
+          <EmptyState icon={FolderOpen} title="هنوز مشاوره‌ای ثبت نشده است" text={patient.contactedAt ? "مشکلات بیمار را در یک مشاورهٔ جدید ثبت کنید و پزشک مشاوره را انتخاب کنید." : "پس از ثبت تماس با بیمار می‌توانید اولین مشاوره را ثبت کنید."} />
+        </div>
       ) : (
         <div className="mt-4 space-y-4">
           {cases.map((c) => (
@@ -239,7 +242,7 @@ function CasesTab({ patient, cases, appointments, doctors, referrals, plans, onC
                   <CalendarClock size={16} />
                   رزرو نوبت
                 </button>
-                <button type="button" className="btn !py-2 text-sm text-muted hover:bg-brand-50 hover:text-ink sm:mr-auto" onClick={() => setClosed(c, true)}>
+                <button type="button" className="btn btn-quiet !py-2 text-sm sm:ms-auto" onClick={() => setClosed(c, true)}>
                   <FolderCheck size={16} />
                   بستن مشاوره
                 </button>
@@ -247,7 +250,7 @@ function CasesTab({ patient, cases, appointments, doctors, referrals, plans, onC
                 )}
               </CaseCard>
               {open?.id === c.id && (
-                <div className="fade mx-2 rounded-b-2xl border border-t-0 border-line bg-canvas p-5">
+                <div className="fade mx-2 rounded-b-xl border border-t-0 border-line bg-white p-5">
                   {open.panel === "team" ? (
                     <TeamEditor
                       c={c}
@@ -272,7 +275,7 @@ function CasesTab({ patient, cases, appointments, doctors, referrals, plans, onC
               )}
               {referrals.some((r) => r.caseId === c.id) && (
                 <div className="mx-2 mt-3">
-                  <p className="mb-2 text-sm font-semibold text-muted">ارجاع‌های این مشاوره</p>
+                  <p className="mb-2 text-sm font-medium text-muted">ارجاع‌های این مشاوره</p>
                   <ReferralList referrals={referrals.filter((r) => r.caseId === c.id)} doctors={doctors} />
                 </div>
               )}
@@ -283,8 +286,10 @@ function CasesTab({ patient, cases, appointments, doctors, referrals, plans, onC
 
       {appointments.length > 0 && (
         <div className="mt-8">
-          <h2 className="text-lg font-extrabold">نوبت‌ها</h2>
-          <AppointmentList appointments={[...appointments].reverse()} doctors={doctors} cases={cases} onChange={onChange} />
+          <h2 className="text-lg font-semibold">نوبت‌ها</h2>
+          <div className="card mt-3 px-5 sm:px-6">
+            <AppointmentList appointments={[...appointments].reverse()} doctors={doctors} cases={cases} onChange={onChange} />
+          </div>
         </div>
       )}
     </>
@@ -355,18 +360,18 @@ function PaymentsTab({ patient, payments, onChange }: { patient: User; payments:
 
   return (
     <>
-      <h2 className="text-lg font-extrabold">پرداخت‌ها</h2>
+      <h2 className="text-lg font-semibold">پرداخت‌ها</h2>
       <p className="mt-1 text-sm text-muted">پرداخت در برنامه انجام نمی‌شود؛ مبالغ دریافت‌شده را اینجا ثبت کنید تا بیمار در حساب خود ببیند.</p>
-      <form onSubmit={submit} noValidate className="mt-4 grid gap-3 rounded-2xl border border-line bg-canvas p-4 sm:grid-cols-[1fr_1.4fr_auto_auto] sm:items-end">
-        <label className="block text-sm font-semibold">
+      <form onSubmit={submit} noValidate className="mt-4 grid gap-3 rounded-xl border border-line bg-canvas p-4 sm:grid-cols-[1fr_1.4fr_auto_auto] sm:items-end">
+        <label className="block text-sm font-medium">
           مبلغ (تومان)
-          <input className="field mt-2 text-left tabular-nums" dir="ltr" inputMode="numeric" value={value ? formatAmount(value) : ""} onChange={(e) => setAmount(e.target.value)} placeholder="۳۵۰٬۰۰۰" />
+          <input className="field mt-2 text-end tabular-nums" dir="ltr" inputMode="numeric" value={value ? formatAmount(value) : ""} onChange={(e) => setAmount(e.target.value)} placeholder="۳۵۰٬۰۰۰" />
         </label>
-        <label className="block text-sm font-semibold">
+        <label className="block text-sm font-medium">
           بابت
           <input className="field mt-2" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="مثلاً: هزینهٔ مشاوره" />
         </label>
-        <label className="block text-sm font-semibold">
+        <label className="block text-sm font-medium">
           روش
           <select className="field mt-2" value={method} onChange={(e) => setMethod(e.target.value)}>
             {PAYMENT_METHODS.map((m) => (

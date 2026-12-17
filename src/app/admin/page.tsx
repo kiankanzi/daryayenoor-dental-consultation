@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { CalendarClock, ClipboardList, FolderOpen, Inbox, UsersRound, Wallet } from "lucide-react";
+import { Inbox } from "lucide-react";
 import ActivityList from "@/components/admin/ActivityList";
 import { AppointmentList } from "@/components/appointments";
 import { useSession } from "@/components/SessionProvider";
-import { EmptyState } from "@/components/ui";
+import { EmptyState, Figures } from "@/components/ui";
 import { ApiError, CONSULTANT_PROMISE_MINUTES, DATA_CHANGED, assignConsultant, displayName, getOverview, listActivity, listUsers, type Activity, type Overview, type User } from "@/lib/api";
 import { ageFromBirthYear, formatMobile, formatToman, toFa } from "@/lib/format";
 import { Loading } from "@/components/Loading";
@@ -46,14 +46,15 @@ export default function AdminHomePage() {
   const consultants = users.filter((u) => u.role === "consultant" && !u.disabledAt);
   const doctors = users.filter((u) => u.role === "doctor");
   const patients = users.filter((u) => u.role === "patient");
-  const tiles = [
-    ["/admin/patients", "بیمار", toFa(overview.patients), UsersRound],
-    ["/admin#queue", "در صف انتظار اکانت منیجر", toFa(overview.queue.length), Inbox],
-    ["/admin/patients", "مشاورهٔ باز", toFa(overview.openCases), FolderOpen],
-    ["/admin#upcoming", "نوبت پیش رو", toFa(overview.upcoming.length), CalendarClock],
-    ["/admin/patients", "طرح درمان ارسال‌شده", toFa(overview.submittedPlans), ClipboardList],
-    ["/admin/patients", "پرداخت ثبت‌شده", formatToman(overview.paid), Wallet],
+  const figures = [
+    ["/admin/patients", "بیمار", toFa(overview.patients)],
+    ["/admin#queue", "در صف انتظار اکانت منیجر", toFa(overview.queue.length)],
+    ["/admin/patients", "مشاورهٔ باز", toFa(overview.openCases)],
+    ["/admin#upcoming", "نوبت پیش رو", toFa(overview.upcoming.length)],
+    ["/admin/patients", "طرح درمان ارسال‌شده", toFa(overview.submittedPlans)],
+    ["/admin/patients", "پرداخت ثبت‌شده", formatToman(overview.paid)],
   ] as const;
+  const waiting = overview.queue.length;
 
   async function assign(patientId: string, consultantId: string) {
     if (!consultantId) return;
@@ -69,26 +70,14 @@ export default function AdminHomePage() {
   return (
     <>
       <header>
-        <h1 className="text-2xl font-extrabold sm:text-[1.75rem]">سلام {user.firstName}</h1>
-        <p className="mt-1 text-muted">وضعیت امروز مشاورهٔ آنلاین کلینیک.</p>
+        <p className="eyebrow">مدیریت مشاورهٔ آنلاین</p>
+        <h1 className="mt-1 text-[1.625rem] font-semibold sm:text-[1.875rem]">{waiting ? `${toFa(waiting)} بیمار منتظر تماس اکانت منیجر است` : "همهٔ بیماران اکانت منیجر دارند"}</h1>
       </header>
 
-      <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3" style={{ "--i": 1 } as CSSProperties}>
-        {tiles.map(([href, label, value, Icon]) => (
-          <Link key={label} href={href} className="card flex items-center gap-3 p-4 transition-[transform,box-shadow,border-color] duration-300 ease-(--ease-out) hover:-translate-y-1 hover:border-brand-200 hover:shadow-(--shadow-lift) sm:gap-4 sm:p-5">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600">
-              <Icon size={22} />
-            </span>
-            <span className="min-w-0">
-              <span className={`block font-extrabold tabular-nums ${value.length > 8 ? "text-base leading-8 sm:text-xl" : "text-xl sm:text-2xl"}`}>{value}</span>
-              <span className="block text-xs text-muted sm:text-sm">{label}</span>
-            </span>
-          </Link>
-        ))}
-      </section>
+      <Figures items={figures} />
 
       <section id="queue" className="card scroll-mt-24 p-5 sm:p-7" style={{ "--i": 2 } as CSSProperties}>
-        <h2 className="text-lg font-extrabold">صف انتظار اکانت منیجر</h2>
+        <h2 className="text-lg font-semibold">صف انتظار اکانت منیجر</h2>
         <p className="mt-1 text-sm text-muted">بیمارانی که ثبت‌نام کرده‌اند و هنوز اکانت منیجری آن‌ها را نپذیرفته است. می‌توانید خودتان بیمار را به یک اکانت منیجر واگذار کنید.</p>
         {error && (
           <p role="alert" className="mt-3 text-sm text-danger">
@@ -105,15 +94,15 @@ export default function AdminHomePage() {
               const shown = Math.abs(left);
               return (
                 <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-100 font-bold text-brand-700">{p.firstName?.[0]}</span>
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-raised font-medium text-muted">{p.firstName?.[0]}</span>
                   <div className="min-w-0">
-                    <p className="font-bold">{displayName(p)}</p>
+                    <p className="font-medium">{displayName(p)}</p>
                     <p className="text-sm text-muted">
                       {p.birthYear && <>{toFa(ageFromBirthYear(p.birthYear))} ساله، </>}
                       <span dir="ltr">{formatMobile(p.mobile)}</span>
                     </p>
                   </div>
-                  <p className={`mr-auto text-sm font-semibold tabular-nums ${late ? "text-danger" : "text-brand-700"}`}>
+                  <p className={`ms-auto text-sm tabular-nums ${late ? "font-medium text-danger" : "text-muted"}`}>
                     {late ? "تأخیر: " : "مهلت تماس: "}
                     <span dir="ltr">
                       {toFa(String(Math.floor(shown / 60)).padStart(2, "0"))}:{toFa(String(shown % 60).padStart(2, "0"))}
@@ -136,7 +125,7 @@ export default function AdminHomePage() {
 
       {overview.upcoming.length > 0 && (
         <section id="upcoming" className="card scroll-mt-24 p-5 sm:p-7" style={{ "--i": 3 } as CSSProperties}>
-          <h2 className="text-lg font-extrabold">نوبت‌های پیش رو</h2>
+          <h2 className="text-lg font-semibold">نوبت‌های پیش رو</h2>
           <AppointmentList appointments={overview.upcoming.slice(0, 6)} doctors={doctors} patients={patients} patientHref={(id) => `/admin/patient?id=${id}`} onChange={load} />
           {overview.upcoming.length > 6 && <p className="mt-2 text-sm text-muted">و {toFa(overview.upcoming.length - 6)} نوبت دیگر.</p>}
         </section>
@@ -144,9 +133,9 @@ export default function AdminHomePage() {
 
       <section className="card p-5 sm:p-7" style={{ "--i": 4 } as CSSProperties}>
         <div className="flex items-center gap-3">
-          <h2 className="text-lg font-extrabold">آخرین فعالیت‌ها</h2>
+          <h2 className="text-lg font-semibold">آخرین فعالیت‌ها</h2>
           {activity.length > 0 && (
-            <Link href="/admin/activity" className="mr-auto text-sm font-semibold text-brand-600">
+            <Link href="/admin/activity" className="ms-auto text-sm font-medium text-ink underline underline-offset-4">
               همهٔ فعالیت‌ها
             </Link>
           )}

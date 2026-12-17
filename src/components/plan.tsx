@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Check, RotateCcw, Send, Trash2 } from "lucide-react";
 import { ApiError, addPlanItem, displayName, listTreatments, removePlanItem, setPlanItemStatus, setPlanSummary, submitPlan, type Case, type CatalogItem, type PlanItem, type PlanItemInput, type TreatmentPlan, type User } from "@/lib/api";
 import { amountDigits, formatAmount, formatJalali, formatToman, toFa } from "@/lib/format";
+import { ToothNo } from "@/components/Teeth";
 import { AREAS, AREA_LABEL, PERMANENT_TEETH, PRIMARY_TEETH, SURFACES, fullName, isArea, surfaceLabel, toothByFdi, type Surface } from "@/lib/teeth";
 import { ARCHES, TREATMENT_BY_ID, archOrder, optionText } from "@/lib/treatments";
 import LocationPicker from "@/components/LocationPicker";
@@ -19,11 +20,12 @@ const surfacesText = (fdi: number, surfaces?: Surface[]) => {
   return tooth && surfaces?.length ? surfaces.map((s) => surfaceLabel(tooth, s).name).join("، ") : "";
 };
 
+/** The tooth an item starts on, written as on a chart, and how many more it covers. */
 function ToothTag({ fdi, more }: { fdi: number; more?: number }) {
   return (
-    <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-sm font-bold text-brand-700" title={toothByFdi(fdi) ? fullName(toothByFdi(fdi)!) : undefined}>
-      {toFa(fdi)}
-      {more ? <span className="absolute -left-1.5 -top-1.5 rounded-full bg-brand-600 px-1 text-[10px] leading-4 text-white">+{toFa(more)}</span> : null}
+    <span className="flex w-14 shrink-0 items-center gap-1" title={toothByFdi(fdi) ? fullName(toothByFdi(fdi)!) : undefined}>
+      <ToothNo n={fdi} />
+      {more ? <span className="nums text-[0.8125rem] text-faint">+{toFa(more)}</span> : null}
     </span>
   );
 }
@@ -51,9 +53,9 @@ function itemDetails(i: PlanItem): string[] {
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
-    <section className="mt-6">
-      <h4 className="font-bold">{title}</h4>
-      {hint && <p className="text-xs text-muted">{hint}</p>}
+    <section className="mt-7">
+      <h4 className="font-semibold">{title}</h4>
+      {hint && <p className="text-sm text-faint">{hint}</p>}
       <div className="mt-2">{children}</div>
     </section>
   );
@@ -61,19 +63,19 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 
 function Items({ items, actions }: { items: PlanItem[]; actions?: (i: PlanItem) => ReactNode }) {
   return (
-    <ul className="divide-y divide-line rounded-2xl border border-line">
+    <ul className="divide-y divide-line border-y border-line">
       {items.map((i) => (
-        <li key={i.id} className="rise flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-3 sm:px-4">
-          {i.fdi ? <ToothTag fdi={i.fdi} more={(i.teeth?.length ?? 1) - 1} /> : <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-canvas text-xs text-muted">{i.arches?.length ? "فک" : "کلی"}</span>}
+        <li key={i.id} className="rise flex flex-wrap items-center gap-x-3 gap-y-1 py-3.5">
+          {i.fdi ? <ToothTag fdi={i.fdi} more={(i.teeth?.length ?? 1) - 1} /> : <span className="w-14 shrink-0 text-sm text-faint">{i.arches?.length ? "فک" : "کلی"}</span>}
           <div className="min-w-0 flex-1">
-            <p className="font-semibold">{i.title}</p>
-            <p className="text-xs leading-5 text-muted" data-item-details>
+            <p className="font-medium">{i.title}</p>
+            <p className="text-sm leading-6 text-muted" data-item-details>
               {[...itemDetails(i), i.completedAt ? `انجام‌شده در ${formatJalali(i.completedAt)}` : ""].filter(Boolean).join(" | ")}
             </p>
             {i.note && <p className="mt-0.5 text-sm leading-6">{i.note}</p>}
           </div>
-          <div className="flex w-full items-center gap-2 ps-12 sm:w-auto sm:ps-0">
-            <p className="whitespace-nowrap font-bold tabular-nums">{formatToman(i.price)}</p>
+          <div className="flex w-full items-center gap-2 ps-[4.25rem] sm:w-auto sm:ps-0">
+            <p className="nums whitespace-nowrap font-medium">{formatToman(i.price)}</p>
             {actions && <div className="ms-auto flex items-center gap-1 sm:ms-1">{actions(i)}</div>}
           </div>
         </li>
@@ -97,21 +99,24 @@ export function PlanView({ plan, c, doctors, itemActions }: ViewProps) {
     <article>
       <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
         <div>
-          <h3 className="text-lg font-bold">طرح درمان{c ? `: ${c.title}` : ""}</h3>
-          <p className="text-xs text-muted">
+          <h3 className="text-lg font-semibold">طرح درمان{c ? `: ${c.title}` : ""}</h3>
+          <p className="text-[0.8125rem] text-faint">
             {displayName(doctors.find((d) => d.id === plan.doctorId))}
             {plan.submittedAt ? `، ارسال‌شده در ${formatJalali(plan.submittedAt)}` : ""}
           </p>
         </div>
-        <span className={`mr-auto rounded-full px-2.5 py-1 text-xs font-semibold ${plan.submittedAt ? "bg-emerald-50 text-emerald-700" : "bg-note text-note-ink"}`}>{plan.submittedAt ? "ارسال‌شده برای بیمار" : "پیش‌نویس، هنوز برای بیمار ارسال نشده"}</span>
+        <span className="tag ms-auto">
+          <span className={`h-1.5 w-1.5 rounded-full ${plan.submittedAt ? "bg-emerald-600" : "bg-amber-500"}`} aria-hidden="true" />
+          {plan.submittedAt ? "ارسال‌شده برای بیمار" : "پیش‌نویس، هنوز برای بیمار ارسال نشده"}
+        </span>
       </div>
-      {plan.summary && <p className="mt-3 whitespace-pre-line rounded-2xl bg-brand-50 px-4 py-3 text-sm leading-7">{plan.summary}</p>}
+      {plan.summary && <p className="mt-4 whitespace-pre-line border-s-2 border-line-strong ps-4 leading-8">{plan.summary}</p>}
 
       <Section title="تشخیص پزشک" hint="آنچه پزشک پس از مشاوره در فرم تشخیص ثبت کرده است.">
-        {c?.diagnosis ? <DiagnosisView diagnosis={c.diagnosis} doctors={doctors} /> : <p className="text-sm text-muted">تشخیصی برای این مشاوره ثبت نشده است.</p>}
+        {c?.diagnosis ? <DiagnosisView diagnosis={c.diagnosis} doctors={doctors} /> : <p className="text-[0.9375rem] text-muted">تشخیصی برای این مشاوره ثبت نشده است.</p>}
       </Section>
 
-      <Section title="درمان‌های پیشنهادی">{proposed.length === 0 ? <p className="text-sm text-muted">{completed.length ? "همهٔ درمان‌های پیشنهادی انجام شده است." : "هنوز درمانی پیشنهاد نشده است."}</p> : <Items items={proposed} actions={itemActions} />}</Section>
+      <Section title="درمان‌های پیشنهادی">{proposed.length === 0 ? <p className="text-[0.9375rem] text-muted">{completed.length ? "همهٔ درمان‌های پیشنهادی انجام شده است." : "هنوز درمانی پیشنهاد نشده است."}</p> : <Items items={proposed} actions={itemActions} />}</Section>
 
       {completed.length > 0 && (
         <Section title="درمان‌های انجام‌شده">
@@ -120,16 +125,16 @@ export function PlanView({ plan, c, doctors, itemActions }: ViewProps) {
       )}
 
       {plan.items.length > 0 && (
-        <dl className="mt-5 space-y-1.5 border-t border-line pt-4 text-sm">
+        <dl className="mt-5 space-y-1.5 text-[0.9375rem]">
           {completed.length > 0 && (
             <>
               <Row label="هزینهٔ درمان‌های انجام‌شده" value={formatToman(sum(completed))} />
               <Row label="هزینهٔ درمان‌های باقی‌مانده" value={formatToman(sum(proposed))} />
             </>
           )}
-          <div className="flex items-baseline justify-between gap-3 text-base font-bold">
+          <div className="flex items-baseline justify-between gap-3 pt-1 text-lg font-medium">
             <dt>جمع هزینهٔ تقریبی طرح درمان</dt>
-            <dd className="whitespace-nowrap tabular-nums text-brand-700">{formatToman(sum(plan.items))}</dd>
+            <dd className="nums whitespace-nowrap">{formatToman(sum(plan.items))}</dd>
           </div>
         </dl>
       )}
@@ -201,17 +206,17 @@ export function PlanEditor({ c, plan, doctors, me, onChange, person = null }: Ed
         itemActions={(i) => (
           <>
             {i.status === "proposed" ? (
-              <button type="button" onClick={() => run(() => setPlanItemStatus(c.id, i.id, "completed"))} className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50">
-                <Check size={14} />
+              <button type="button" onClick={() => run(() => setPlanItemStatus(c.id, i.id, "completed"))} className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm text-muted hover:bg-raised hover:text-ink">
+                <Check size={15} className="text-emerald-600" />
                 انجام شد
               </button>
             ) : (
-              <button type="button" onClick={() => run(() => setPlanItemStatus(c.id, i.id, "proposed"))} className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold text-muted hover:bg-brand-50">
+              <button type="button" onClick={() => run(() => setPlanItemStatus(c.id, i.id, "proposed"))} className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm text-muted hover:bg-raised hover:text-ink">
                 <RotateCcw size={14} />
                 بازگشت به پیشنهادی
               </button>
             )}
-            <button type="button" onClick={() => window.confirm(`«${i.title}» از طرح درمان حذف می‌شود. ادامه می‌دهید؟`) && run(() => removePlanItem(c.id, i.id))} aria-label={`حذف ${i.title}`} className="grid h-8 w-8 place-items-center rounded-full text-faint hover:bg-brand-50 hover:text-danger">
+            <button type="button" onClick={() => window.confirm(`«${i.title}» از طرح درمان حذف می‌شود. ادامه می‌دهید؟`) && run(() => removePlanItem(c.id, i.id))} aria-label={`حذف ${i.title}`} className="grid h-8 w-8 place-items-center rounded-lg text-faint hover:bg-raised hover:text-danger">
               <Trash2 size={15} />
             </button>
           </>
@@ -221,7 +226,7 @@ export function PlanEditor({ c, plan, doctors, me, onChange, person = null }: Ed
       {treatments && <ItemForm treatments={treatments} onAdd={add} person={person} />}
 
       <div className="mt-6">
-        <label className="block text-sm font-semibold">
+        <label className="block text-sm font-medium">
           توضیح کلی برای بیمار
           <textarea
             className="field mt-2 min-h-24"
@@ -236,7 +241,7 @@ export function PlanEditor({ c, plan, doctors, me, onChange, person = null }: Ed
         <div className="mt-2 flex items-center gap-3">
           <button
             type="button"
-            className="btn btn-quiet !py-2 text-sm"
+            className="btn btn-line !min-h-10 text-sm"
             disabled={summary.trim() === (plan?.summary ?? "")}
             onClick={() =>
               run(async () => {
@@ -247,7 +252,7 @@ export function PlanEditor({ c, plan, doctors, me, onChange, person = null }: Ed
           >
             ذخیرهٔ توضیح
           </button>
-          {savedSummary && <span className="text-sm text-emerald-700">ذخیره شد.</span>}
+          {savedSummary && <span className="text-sm text-muted">ذخیره شد.</span>}
         </div>
       </div>
 
@@ -257,12 +262,12 @@ export function PlanEditor({ c, plan, doctors, me, onChange, person = null }: Ed
         </p>
       )}
 
-      <div className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl bg-brand-50 p-4">
+      <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line pt-6">
         {plan?.submittedAt ? (
-          <p className="text-sm leading-7 text-brand-700">این طرح برای بیمار ارسال شده است. هر تغییری که بدهید بلافاصله در صفحهٔ بیمار و روی نمودار دندان او دیده می‌شود.</p>
+          <p className="text-[0.9375rem] leading-7 text-muted">این طرح برای بیمار ارسال شده است. هر تغییری که بدهید بلافاصله در صفحهٔ بیمار و روی نمودار دندان او دیده می‌شود.</p>
         ) : (
           <>
-            <p className="min-w-0 flex-1 text-sm leading-7 text-brand-700">تا زمانی که طرح را ارسال نکرده‌اید، بیمار آن را نمی‌بیند. با ارسال، درمان‌ها روی نمودار دندان بیمار هم نشان داده می‌شوند.</p>
+            <p className="min-w-0 flex-1 basis-64 text-[0.9375rem] leading-7 text-muted">تا زمانی که طرح را ارسال نکرده‌اید، بیمار آن را نمی‌بیند. با ارسال، درمان‌ها روی نمودار دندان بیمار هم نشان داده می‌شوند.</p>
             <button
               type="button"
               className="btn btn-primary"
@@ -289,7 +294,7 @@ export function PlanEditor({ c, plan, doctors, me, onChange, person = null }: Ed
 function Chips<T extends string>({ label, options, value, onChange, many }: { label: string; options: readonly (readonly [T, string])[]; value: T[]; onChange: (next: T[]) => void; many?: boolean }) {
   return (
     <div role={many ? "group" : "radiogroup"} aria-label={label}>
-      <p className="text-sm font-semibold">{label}</p>
+      <p className="text-sm font-medium">{label}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {options.map(([id, text]) => {
           const on = value.includes(id);
@@ -302,7 +307,7 @@ function Chips<T extends string>({ label, options, value, onChange, many }: { la
               aria-pressed={many ? on : undefined}
               data-choice={id}
               onClick={() => onChange(many ? (on ? value.filter((x) => x !== id) : [...value, id]) : [id])}
-              className={`rounded-full border px-3 py-1 text-sm transition-colors ${on ? "border-brand-600 bg-brand-600 text-white" : "border-line bg-white text-muted hover:border-brand-300"}`}
+              className="chip"
             >
               {text}
             </button>
@@ -400,9 +405,9 @@ function ItemForm({ treatments, onAdd, person }: { treatments: CatalogItem[]; on
 
   return (
     <form onSubmit={submit} noValidate className="mt-6 rounded-2xl border border-line bg-canvas p-4" data-item-form={treatment}>
-      <p className="font-bold">افزودن درمان</p>
+      <p className="font-semibold">افزودن درمان</p>
       <div className="mt-3 grid gap-4 sm:grid-cols-2">
-        <label className="block text-sm font-semibold">
+        <label className="block text-sm font-medium">
           نوع درمان
           <select className="field mt-2" value={treatment} onChange={(e) => choose(e.target.value)}>
             {treatments.map((x) => (
@@ -413,7 +418,7 @@ function ItemForm({ treatments, onAdd, person }: { treatments: CatalogItem[]; on
           </select>
         </label>
         {treatment === "other" && (
-          <label className="block text-sm font-semibold">
+          <label className="block text-sm font-medium">
             عنوان درمان
             <input className="field mt-2" value={title} onChange={(e) => setTitle(e.target.value)} />
           </label>
@@ -421,7 +426,7 @@ function ItemForm({ treatments, onAdd, person }: { treatments: CatalogItem[]; on
 
         {/* where: one tooth */}
         {t.where === "tooth" && (
-          <label className="block text-sm font-semibold">
+          <label className="block text-sm font-medium">
             دندان{!t.tooth && <span className="font-normal text-muted"> (اختیاری)</span>}
             <select className="field mt-2" value={tooth} onChange={(e) => setTooth(e.target.value)} data-field="tooth">
               <option value="">{t.tooth ? "انتخاب کنید" : "بدون دندان مشخص"}</option>
@@ -434,14 +439,14 @@ function ItemForm({ treatments, onAdd, person }: { treatments: CatalogItem[]; on
         {/* where: a bridge from one tooth to another */}
         {t.where === "span" && (
           <div className="grid grid-cols-2 gap-3 sm:col-span-2" data-span>
-            <label className="block text-sm font-semibold">
+            <label className="block text-sm font-medium">
               از دندان
               <select className="field mt-2" value={spanFrom} onChange={(e) => setSpan(e.target.value, spanTo)} data-field="span-from">
                 <option value="">انتخاب کنید</option>
                 {toothOptions(PERMANENT_TEETH)}
               </select>
             </label>
-            <label className="block text-sm font-semibold">
+            <label className="block text-sm font-medium">
               تا دندان
               <select className="field mt-2" value={spanTo} onChange={(e) => setSpan(spanFrom, e.target.value)} data-field="span-to">
                 <option value="">انتخاب کنید</option>
@@ -451,16 +456,16 @@ function ItemForm({ treatments, onAdd, person }: { treatments: CatalogItem[]; on
             {spanFrom && spanTo && !span && <p className="col-span-2 text-sm text-danger">دو سر بریج باید در یک فک باشند.</p>}
             {span && (
               <div className="col-span-2">
-                <p className="text-sm font-semibold">
+                <p className="text-sm font-medium">
                   واحدهای بریج <span className="font-normal text-muted">(روی هر دندان بزنید تا پایه یا پونتیک شود)</span>
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2" dir="ltr">
                   {span.map((f) => {
                     const replaced = pontics.includes(f);
                     return (
-                      <button key={f} type="button" data-unit={f} aria-pressed={replaced} onClick={() => setPontics((v) => (replaced ? v.filter((x) => x !== f) : [...v, f]))} className={`flex min-w-16 flex-col items-center rounded-xl border px-2.5 py-1.5 text-sm transition-colors ${replaced ? "border-dashed border-amber-600 bg-amber-50 text-amber-800" : "border-brand-600 bg-brand-600 text-white"}`}>
-                        <span className="font-bold">{toFa(f)}</span>
-                        <span className="text-xs">{replaced ? "پونتیک" : "پایه"}</span>
+                      <button key={f} type="button" data-unit={f} aria-pressed={replaced} onClick={() => setPontics((v) => (replaced ? v.filter((x) => x !== f) : [...v, f]))} className={`flex min-w-16 flex-col items-center rounded-lg border bg-white px-2.5 py-1.5 text-sm transition-colors ${replaced ? "border-dashed border-amber-600 text-amber-800" : "border-line-strong text-ink hover:border-faint"}`}>
+                        <span className="font-semibold">{toFa(f)}</span>
+                        <span className="text-[0.8125rem] text-muted">{replaced ? "پونتیک" : "پایه"}</span>
                       </button>
                     );
                   })}
@@ -485,14 +490,14 @@ function ItemForm({ treatments, onAdd, person }: { treatments: CatalogItem[]; on
 
         {t.surfaces && chosen && (
           <div className="sm:col-span-2">
-            <p className="text-sm font-semibold">
+            <p className="text-sm font-medium">
               سطوح <span className="font-normal text-muted">(اختیاری)</span>
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               {SURFACES.map((x) => {
                 const on = surfaces.includes(x);
                 return (
-                  <button key={x} type="button" aria-pressed={on} onClick={() => setSurfaces((v) => (on ? v.filter((y) => y !== x) : [...v, x]))} className={`rounded-full border px-3 py-1 text-sm transition-colors ${on ? "border-brand-600 bg-brand-600 text-white" : "border-line bg-white text-muted hover:border-brand-300"}`}>
+                  <button key={x} type="button" aria-pressed={on} onClick={() => setSurfaces((v) => (on ? v.filter((y) => y !== x) : [...v, x]))} className="chip">
                     {surfaceLabel(chosen, x).name}
                   </button>
                 );
@@ -505,7 +510,7 @@ function ItemForm({ treatments, onAdd, person }: { treatments: CatalogItem[]; on
       {/* where: several teeth, chosen on the chart */}
       {t.where === "teeth" && (
         <div className="mt-4">
-          <p className="mb-2 text-sm font-semibold">
+          <p className="mb-2 text-sm font-medium">
             {t.tooth ? "دندان‌ها" : "دندان‌ها (اختیاری)"} <span className="font-normal text-muted">(روی نمودار بزنید؛ برای هر دندان یک واحد)</span>
           </p>
           <LocationPicker teeth={teeth} areas={[]} onChange={(next) => setTeeth(next.teeth)} person={person} withAreas={false} hint="روی دندان‌هایی بزنید که این درمان برایشان انجام می‌شود." />
@@ -513,11 +518,11 @@ function ItemForm({ treatments, onAdd, person }: { treatments: CatalogItem[]; on
       )}
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <label className="block text-sm font-semibold">
+        <label className="block text-sm font-medium">
           هزینهٔ تقریبی (تومان){t.perUnit && units > 1 && <span className="font-normal text-muted"> برای {toFa(units)} واحد</span>}
-          <input className="field mt-2 text-left tabular-nums" dir="ltr" inputMode="numeric" value={value ? formatAmount(value) : ""} onChange={(e) => setPrice(e.target.value)} placeholder="۲٬۵۰۰٬۰۰۰" data-field="price" />
+          <input className="field mt-2 text-end tabular-nums" dir="ltr" inputMode="numeric" value={value ? formatAmount(value) : ""} onChange={(e) => setPrice(e.target.value)} placeholder="۲٬۵۰۰٬۰۰۰" data-field="price" />
         </label>
-        <label className="block text-sm font-semibold">
+        <label className="block text-sm font-medium">
           یادداشت برای این درمان <span className="font-normal text-muted">(اختیاری)</span>
           <input className="field mt-2" value={note} onChange={(e) => setNote(e.target.value)} />
         </label>

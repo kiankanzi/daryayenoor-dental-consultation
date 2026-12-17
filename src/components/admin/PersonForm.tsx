@@ -38,34 +38,34 @@ export default function PersonForm({ role, person, submitLabel, onSubmit, onCanc
   }
 
   return (
-    <form onSubmit={submit} noValidate className="fade rounded-2xl border border-line bg-canvas p-4">
+    <form onSubmit={submit} noValidate className="fade rounded-xl border border-line bg-canvas p-4">
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="block text-sm font-semibold">
+        <label className="block text-sm font-medium">
           نام
           <input className="field mt-2" name="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} autoFocus />
         </label>
-        <label className="block text-sm font-semibold">
+        <label className="block text-sm font-medium">
           نام خانوادگی
           <input className="field mt-2" name="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} />
         </label>
-        <label className="block text-sm font-semibold">
+        <label className="block text-sm font-medium">
           شماره موبایل
-          <input className="field mt-2 text-left tracking-wider" name="mobile" dir="ltr" type="tel" inputMode="numeric" placeholder="۰۹۱۲۳۴۵۶۷۸۹" value={mobile} onChange={(e) => setMobile(e.target.value)} />
+          <input className="field nums mt-2 text-end" name="mobile" dir="ltr" type="tel" inputMode="numeric" placeholder="۰۹۱۲۳۴۵۶۷۸۹" value={mobile} onChange={(e) => setMobile(e.target.value)} />
         </label>
         {role === "doctor" && (
           <>
-            <label className="block text-sm font-semibold sm:col-span-2">
+            <label className="block text-sm font-medium sm:col-span-2">
               تخصص
               <input className="field mt-2" name="specialty" value={specialty} onChange={(e) => setSpecialty(e.target.value)} placeholder="مثلاً: متخصص ارتودنسی" />
             </label>
-            <label className="block text-sm font-semibold">
+            <label className="block text-sm font-medium">
               هزینهٔ مشاوره (تومان)
-              <input className="field mt-2 text-left tabular-nums" name="fee" dir="ltr" inputMode="numeric" value={feeDigits === "" ? "" : formatAmount(Number(feeDigits))} onChange={(e) => setFee(e.target.value)} placeholder="۳۵۰٬۰۰۰" />
+              <input className="field mt-2 text-end tabular-nums" name="fee" dir="ltr" inputMode="numeric" value={feeDigits === "" ? "" : formatAmount(Number(feeDigits))} onChange={(e) => setFee(e.target.value)} placeholder="۳۵۰٬۰۰۰" />
             </label>
           </>
         )}
       </div>
-      {role === "doctor" && feeDigits !== "" && <p className="mt-2 text-xs text-muted">{formatToman(Number(feeDigits))} برای هر نوبت مشاوره. نوبت‌هایی که قبلاً رزرو شده‌اند با مبلغ قبلی می‌مانند.</p>}
+      {role === "doctor" && feeDigits !== "" && <p className="mt-2 text-[0.8125rem] text-faint">{formatToman(Number(feeDigits))} برای هر نوبت مشاوره. نوبت‌هایی که قبلاً رزرو شده‌اند با مبلغ قبلی می‌مانند.</p>}
       {error && (
         <p role="alert" className="mt-3 text-sm text-danger">
           {error}

@@ -36,15 +36,15 @@ export default function BookingForm({ c, doctors, onBooked, onCancel }: { c: Cas
   return (
     <div className="fade space-y-5">
       <div>
-        <p className="text-sm font-semibold">پزشک</p>
+        <p className="text-sm font-medium">پزشک</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {team.map((d) => (
             <button key={d.id} type="button" aria-pressed={d.id === doctorId} onClick={() => {
               setDoctorId(d.id);
               setSlot(null);
-            }} className={`rounded-xl border-[1.5px] px-4 py-2 text-right text-sm transition-colors ${d.id === doctorId ? "border-brand-600 bg-brand-50" : "border-line hover:border-brand-300"}`}>
-              <span className="block font-bold">{displayName(d)}</span>
-              <span className="block text-xs text-muted">{d.specialty}</span>
+            }} className="option px-4 py-2 text-start text-sm">
+              <span className="block font-medium">{displayName(d)}</span>
+              <span className="block text-[0.8125rem] text-faint">{d.specialty}</span>
             </button>
           ))}
         </div>
@@ -54,7 +54,7 @@ export default function BookingForm({ c, doctors, onBooked, onCancel }: { c: Cas
 
       <div className="flex flex-wrap items-center gap-4">
         <Segmented label="نوع تماس" options={CALL_TYPES} value={type} onChange={setType} />
-        {doctor && <p className="text-sm text-muted">هزینهٔ مشاوره: <span className="font-bold text-ink">{formatToman(doctor.fee ?? 0)}</span></p>}
+        {doctor && <p className="text-sm text-muted">هزینهٔ مشاوره: <span className="font-semibold text-ink">{formatToman(doctor.fee ?? 0)}</span></p>}
       </div>
 
       {error && (

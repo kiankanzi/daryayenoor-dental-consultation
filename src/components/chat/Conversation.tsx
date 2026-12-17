@@ -60,7 +60,7 @@ export default function Conversation({ patientId, peer, backHref }: Props) {
       <section className="card grid place-items-center p-10 text-center text-muted lg:h-full">
         <div>
           <p>این گفت‌وگو در دسترس شما نیست.</p>
-          <Link href={backHref} className="mt-3 inline-block font-semibold text-brand-600 lg:hidden">
+          <Link href={backHref} className="mt-3 inline-block font-medium text-ink underline underline-offset-4 lg:hidden">
             بازگشت
           </Link>
         </div>
@@ -74,16 +74,16 @@ export default function Conversation({ patientId, peer, backHref }: Props) {
   return (
     <section className="card flex min-h-[calc(100dvh-13rem)] flex-col lg:h-full lg:min-h-0 lg:overflow-hidden" data-thread={thread.key}>
       <header className="flex items-center gap-3 border-b border-line px-4 py-3">
-        <Link href={backHref} aria-label="بازگشت" className="-mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted hover:bg-brand-50 lg:hidden">
+        <Link href={backHref} aria-label="بازگشت" className="-ms-1 grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted hover:bg-raised lg:hidden">
           <ArrowRight size={18} />
         </Link>
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-100 font-bold text-brand-700">{thread.title.replace(/^دکتر /, "")[0]}</span>
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-raised font-medium text-muted">{thread.title.replace(/^دکتر /, "")[0]}</span>
         <div className="min-w-0">
-          <h2 className="truncate font-bold leading-6">{thread.title}</h2>
-          <p className="truncate text-xs text-muted">{thread.subtitle}</p>
+          <h2 className="truncate font-medium leading-6">{thread.title}</h2>
+          <p className="truncate text-[0.8125rem] text-faint">{thread.subtitle}</p>
         </div>
         {!thread.participant && (
-          <span className="mr-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-note px-2.5 py-1 text-xs font-semibold text-note-ink">
+          <span className="tag ms-auto shrink-0">
             <Eye size={13} />
             فقط مشاهده
           </span>
@@ -91,7 +91,7 @@ export default function Conversation({ patientId, peer, backHref }: Props) {
       </header>
 
       <div ref={pane} className="flex-1 px-3 py-4 sm:px-5 lg:overflow-y-auto" role="log" aria-label={`پیام‌های گفت‌وگو با ${thread.title}`}>
-        {thread.participant && <p className="mx-auto mb-4 max-w-sm rounded-xl bg-brand-50 px-3 py-2 text-center text-xs leading-6 text-muted">{thread.visibleTo}</p>}
+        {thread.participant && <p className="mx-auto mb-4 max-w-sm text-center text-[0.8125rem] leading-6 text-faint">{thread.visibleTo}</p>}
         {messages.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-muted">{thread.canWrite ? "هنوز پیامی فرستاده نشده است. نخستین پیام را شما بنویسید." : "هنوز پیامی در این گفت‌وگو نیست."}</p>
         ) : (
@@ -106,19 +106,19 @@ export default function Conversation({ patientId, peer, backHref }: Props) {
                 <li key={m.id}>
                   {newDay && (
                     <p className="my-3 text-center">
-                      <span className="rounded-full bg-canvas px-3 py-1 text-xs font-semibold text-muted ring-1 ring-line">{dayLabel(m.at)}</span>
+                      <span className="tag">{dayLabel(m.at)}</span>
                     </p>
                   )}
                   <div className={`flex ${own ? "justify-end" : "justify-start"} ${before && before.senderId !== m.senderId && !newDay ? "mt-3" : ""}`}>
-                    <div className={`fade max-w-[85%] rounded-2xl px-3.5 py-2 sm:max-w-[70%] ${own ? "rounded-ee-md bg-brand-600 text-white" : "rounded-es-md bg-brand-50 text-ink"}`} data-mine={m.mine || undefined}>
-                      {named && <p className={`mb-0.5 text-xs font-bold ${own ? "text-white/90" : "text-brand-700"}`}>{m.sender}</p>}
+                    <div className={`fade max-w-[85%] rounded-2xl px-3.5 py-2 sm:max-w-[70%] ${own ? "rounded-ee-md bg-raised text-ink" : "rounded-es-md border border-line bg-white text-ink"}`} data-mine={m.mine || undefined}>
+                      {named && <p className="mb-0.5 text-[0.8125rem] font-medium text-muted">{m.sender}</p>}
                       {m.fileId && <Attachment file={m.file ?? null} own={own} />}
                       {m.text && (
                         <p dir="auto" className="whitespace-pre-wrap break-words text-[15px] leading-7">
                           {m.text}
                         </p>
                       )}
-                      <p className={`text-left text-[11px] tabular-nums ${own ? "text-white/90" : "text-faint"}`}>{formatTime(m.at)}</p>
+                      <p className="text-end text-xs tabular-nums text-faint">{formatTime(m.at)}</p>
                     </div>
                   </div>
                 </li>
@@ -144,19 +144,19 @@ function Attachment({ file, own }: { file: MediaFile | null; own: boolean }) {
   if (!file) return <p className={`text-sm italic ${own ? "text-white/90" : "text-muted"}`}>این فایل از مدارک بیمار حذف شده است.</p>;
   if (isImage)
     return (
-      <button type="button" onClick={() => openFile(file)} aria-label={`باز کردن ${file.name}`} className="my-1 block overflow-hidden rounded-xl bg-white/20">
+      <button type="button" onClick={() => openFile(file)} aria-label={`باز کردن ${file.name}`} className="my-1 block overflow-hidden rounded-lg bg-line">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {url ? <img src={url} alt="" className="max-h-60 w-auto max-w-full object-cover" /> : <span className="block h-32 w-44" />}
       </button>
     );
   return (
-    <button type="button" onClick={() => openFile(file)} className={`my-1 flex max-w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start ${own ? "bg-white/15 hover:bg-white/25" : "bg-white hover:bg-brand-100"}`}>
-      <FileText size={22} className="shrink-0" />
+    <button type="button" onClick={() => openFile(file)} className={`my-1 flex max-w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start transition-colors ${own ? "bg-white hover:bg-canvas" : "bg-raised hover:bg-line"}`}>
+      <FileText size={22} className="shrink-0 text-muted" />
       <span className="min-w-0">
-        <span className="block truncate text-sm font-semibold" dir="auto">
+        <span className="block truncate text-sm font-medium" dir="auto">
           {file.name}
         </span>
-        <span className={`block text-xs ${own ? "text-white/90" : "text-muted"}`}>{formatFileSize(file.size)}</span>
+        <span className="nums block text-[0.8125rem] text-faint">{formatFileSize(file.size)}</span>
       </span>
     </button>
   );
@@ -208,18 +208,18 @@ function Composer({ patientId, peer, onSent }: { patientId: string; peer: string
   return (
     <form onSubmit={submit} className="sticky bottom-[4.25rem] rounded-b-[inherit] border-t border-line bg-white p-3 lg:static">
       {file && (
-        <p className="mb-2 flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-2 text-sm">
-          <Paperclip size={15} className="shrink-0 text-brand-600" />
-          <span className="min-w-0 truncate font-semibold" dir="auto">
+        <p className="mb-2 flex items-center gap-2 rounded-lg bg-raised px-3 py-2 text-sm">
+          <Paperclip size={15} className="shrink-0 text-muted" />
+          <span className="min-w-0 truncate font-medium" dir="auto">
             {file.name}
           </span>
-          <span className="shrink-0 text-xs text-muted">{formatFileSize(file.size)}</span>
-          <button type="button" onClick={() => setFile(null)} aria-label="برداشتن فایل" className="mr-auto grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted hover:bg-white hover:text-danger">
+          <span className="nums shrink-0 text-[0.8125rem] text-faint">{formatFileSize(file.size)}</span>
+          <button type="button" onClick={() => setFile(null)} aria-label="برداشتن فایل" className="ms-auto grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted hover:bg-white hover:text-ink">
             <X size={15} />
           </button>
         </p>
       )}
-      {file && <p className="mb-2 px-1 text-xs leading-6 text-muted">فایل در بخش مدارک بیمار هم نگه داشته می‌شود و اکانت منیجر و پزشکان بیمار آن را می‌بینند.</p>}
+      {file && <p className="mb-2 px-1 text-[0.8125rem] leading-6 text-faint">فایل در بخش مدارک بیمار هم نگه داشته می‌شود و اکانت منیجر و پزشکان بیمار آن را می‌بینند.</p>}
       {error && (
         <p role="alert" className="mb-2 px-1 text-sm text-danger">
           {error}
@@ -227,7 +227,7 @@ function Composer({ patientId, peer, onSent }: { patientId: string; peer: string
       )}
       <div className="flex items-end gap-2">
         <input ref={picker} type="file" className="hidden" onChange={pick} />
-        <button type="button" onClick={() => picker.current?.click()} aria-label="پیوست فایل" title={`پیوست فایل (تا ${toFa(MAX_FILE_BYTES / 1024 / 1024)} مگابایت)`} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted hover:bg-brand-50 hover:text-brand-600">
+        <button type="button" onClick={() => picker.current?.click()} aria-label="پیوست فایل" title={`پیوست فایل (تا ${toFa(MAX_FILE_BYTES / 1024 / 1024)} مگابایت)`} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-raised hover:text-ink">
           <Paperclip size={20} />
         </button>
         <textarea

@@ -48,9 +48,9 @@ export default function CaseWizard({ patient, doctors, onDone, onCancel }: { pat
       <ol className="mb-7 grid grid-cols-4 gap-2">
         {STEPS.map((label, i) => (
           <li key={label} aria-current={i === step ? "step" : undefined}>
-            <span className={`block h-1.5 rounded-full transition-colors duration-500 ${i <= step ? "bg-brand-600" : "bg-line"}`} />
-            <span className={`mt-2 flex items-center gap-1.5 text-xs sm:text-sm ${i === step ? "font-bold text-ink" : "text-muted"}`}>
-              <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${i < step ? "bg-brand-600 text-white" : i === step ? "bg-brand-100 text-brand-700" : "bg-line text-muted"}`}>{i < step ? <Check size={12} strokeWidth={3} /> : toFa(i + 1)}</span>
+            <span className={`block h-1 rounded-full transition-colors duration-200 ${i <= step ? "bg-ink" : "bg-line"}`} />
+            <span className={`mt-2 flex items-center gap-1.5 text-[0.8125rem] sm:text-sm ${i === step ? "font-medium text-ink" : "text-faint"}`}>
+              <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs ${i < step ? "bg-ink text-white" : i === step ? "text-brand-700 ring-[1.5px] ring-brand-600" : "ring-1 ring-line-strong"}`}>{i < step ? <Check size={12} strokeWidth={3} /> : toFa(i + 1)}</span>
               {label}
             </span>
           </li>
@@ -62,7 +62,7 @@ export default function CaseWizard({ patient, doctors, onDone, onCancel }: { pat
           <p className="text-muted">هر مشکل بیمار را جداگانه بنویسید. محل هر مشکل را با انتخاب ناحیه یا دندان مشخص کنید؛ پس از ایجاد مشاوره روی نمودار دندان بیمار نمایش داده می‌شود.</p>
           <ProblemsEditor problems={problems} onChange={setProblems} person={patient} />
           <div>
-            <label htmlFor="case-title" className="block text-sm font-semibold">
+            <label htmlFor="case-title" className="block text-sm font-medium">
               عنوان مشاوره <span className="font-normal text-muted">(اختیاری)</span>
             </label>
             <input id="case-title" className="field mt-2" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="اگر خالی بماند، از نوع مشکل ساخته می‌شود" />
@@ -73,16 +73,16 @@ export default function CaseWizard({ patient, doctors, onDone, onCancel }: { pat
       {step === 1 && (
         <div key="s1" className="rise space-y-5">
           <p className="text-muted">بیمار چه نتیجه‌ای می‌خواهد؟ این بخش اختیاری است.</p>
-          <label className={`flex cursor-pointer items-center gap-3 rounded-2xl border-[1.5px] p-4 transition-colors ${fullCheckup ? "border-brand-600 bg-brand-50" : "border-line hover:border-brand-300"}`}>
+          <label className={`option flex cursor-pointer items-center gap-3 p-4 ${fullCheckup ? "is-on" : ""}`}>
             <input type="checkbox" className="h-5 w-5 accent-brand-600" checked={fullCheckup} onChange={(e) => setFullCheckup(e.target.checked)} />
             <span>
-              <span className="block font-bold">معاینهٔ کامل</span>
+              <span className="block font-medium">معاینهٔ کامل</span>
               <span className="block text-sm text-muted">بیمار درخواست مشخصی ندارد و بررسی کامل می‌خواهد.</span>
             </span>
           </label>
           {!fullCheckup && (
             <div className="fade">
-              <label htmlFor="case-goal" className="block text-sm font-semibold">
+              <label htmlFor="case-goal" className="block text-sm font-medium">
                 درخواست بیمار
               </label>
               <textarea id="case-goal" className="field mt-2 min-h-24" value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="مثلاً: برای دندان کشیده‌شده ایمپلنت می‌خواهد." />
@@ -105,17 +105,17 @@ export default function CaseWizard({ patient, doctors, onDone, onCancel }: { pat
             {active.map((d) => {
               const on = doctorId === d.id;
               return (
-                <button key={d.id} type="button" role="radio" aria-checked={on} onClick={() => setDoctorId(d.id)} className={`flex items-center gap-3 rounded-2xl border-[1.5px] p-3.5 text-right transition-colors ${on ? "border-brand-600 bg-brand-50" : "border-line hover:border-brand-300"}`}>
-                  <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border-[1.5px] transition-colors ${on ? "border-brand-600 bg-brand-600 text-white" : "border-line bg-white text-transparent"}`}>
+                <button key={d.id} type="button" role="radio" aria-checked={on} onClick={() => setDoctorId(d.id)} className="option flex items-center gap-3 p-3.5 text-start">
+                  <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border transition-colors ${on ? "border-brand-600 bg-brand-600 text-white" : "border-line-strong bg-white text-transparent"}`}>
                     <Check size={14} strokeWidth={3} />
                   </span>
                   <span className="min-w-0">
-                    <span className="block font-bold">{displayName(d)}</span>
+                    <span className="block font-medium">{displayName(d)}</span>
                     <span className="block truncate text-sm text-muted">{d.specialty}</span>
-                    <span className="block text-xs text-muted">هزینهٔ مشاوره: {formatToman(d.fee ?? 0)}</span>
+                    <span className="block text-[0.8125rem] text-faint">هزینهٔ مشاوره: {formatToman(d.fee ?? 0)}</span>
                     {d.id === patient.preferredDoctorId && (
-                      <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700">
-                        <Heart size={11} className="fill-rose-600 text-rose-600" />
+                      <span className="tag mt-1.5">
+                        <Heart size={12} className="text-muted" />
                         ترجیح بیمار
                       </span>
                     )}
@@ -129,7 +129,10 @@ export default function CaseWizard({ patient, doctors, onDone, onCancel }: { pat
 
       {step === 3 && created && (
         <div key="s3" className="rise space-y-4">
-          <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">مشاورهٔ «{created.title}» ایجاد شد و مشکلات بیمار روی نمودار دندان او ثبت شد. اکنون می‌توانید نوبت مشاوره را رزرو کنید.</p>
+          <p className="flex items-start gap-2 text-sm leading-7">
+            <Check size={18} className="mt-1 shrink-0 text-emerald-600" />
+            <span>مشاورهٔ «{created.title}» ایجاد شد و مشکلات بیمار روی نمودار دندان او ثبت شد. اکنون می‌توانید نوبت مشاوره را رزرو کنید.</span>
+          </p>
           <BookingForm c={created} doctors={doctors} onBooked={onDone} onCancel={onDone} />
         </div>
       )}
@@ -156,7 +159,7 @@ export default function CaseWizard({ patient, doctors, onDone, onCancel }: { pat
               مرحلهٔ قبل
             </button>
           )}
-          <button type="button" className="btn btn-quiet mr-auto text-muted" onClick={onCancel}>
+          <button type="button" className="btn btn-quiet ms-auto text-muted" onClick={onCancel}>
             انصراف
           </button>
         </div>

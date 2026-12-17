@@ -6,14 +6,14 @@ import LocationPicker from "@/components/LocationPicker";
 import type { ProblemInput } from "@/lib/api";
 import { COMPLAINT_TAGS, DURATIONS, SEVERITIES } from "@/lib/case-meta";
 import { toFa } from "@/lib/format";
-import { whereText } from "@/lib/teeth";
+import { Where } from "@/components/Teeth";
 
 export const emptyProblem = (): ProblemInput => ({ tags: [], text: "", teeth: [], areas: [], unsure: false });
 export const isBlank = (p: ProblemInput) => !p.text.trim() && p.tags.length === 0 && p.teeth.length === 0 && p.areas.length === 0;
 
 export function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={`rounded-full border-[1.5px] px-3.5 py-1.5 text-sm font-semibold transition-colors ${on ? "border-brand-600 bg-brand-600 text-white" : "border-line text-muted hover:border-brand-300 hover:text-ink"}`}>
+    <button type="button" aria-pressed={on} onClick={onClick} className="chip">
       {children}
     </button>
   );
@@ -50,39 +50,46 @@ export default function ProblemsEditor({ problems, onChange, person }: Props) {
         const severity = SEVERITIES.find(([id]) => id === p.severity)?.[1];
         if (i !== open)
           return (
-            <div key={i} className="flex items-start gap-3 rounded-2xl border border-line px-4 py-3" data-problem-summary>
-              <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-amber-100 text-xs font-bold text-amber-800">{toFa(i + 1)}</span>
+            <div key={i} className="flex items-start gap-3 rounded-xl border border-line bg-white px-4 py-3" data-problem-summary>
+              <span className="nums mt-px w-4 shrink-0 text-sm text-faint">{toFa(i + 1)}.</span>
               <div className="min-w-0 flex-1 text-sm">
-                <p className="font-semibold">{[p.tags.join("، "), p.text.trim()].filter(Boolean).join(": ") || "بدون توضیح"}</p>
-                <p className="text-muted">{[whereText(p.teeth, p.areas, toFa) || "محل مشخص نیست", p.duration, severity ? `شدت ${severity}` : ""].filter(Boolean).join(" | ")}</p>
+                <p className="font-medium">{[p.tags.join("، "), p.text.trim()].filter(Boolean).join(": ") || "بدون توضیح"}</p>
+                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted">
+                  <Where teeth={p.teeth} areas={p.areas} empty="محل مشخص نیست" />
+                  {[p.duration, severity ? `شدت ${severity}` : ""].filter(Boolean).map((f) => (
+                    <span key={f}>
+                      <span aria-hidden="true" className="me-2 text-line-strong">|</span>
+                      {f}
+                    </span>
+                  ))}
+                </p>
               </div>
-              <button type="button" onClick={() => setOpen(i)} aria-label={`ویرایش مشکل ${toFa(i + 1)}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted hover:bg-brand-50 hover:text-brand-600">
+              <button type="button" onClick={() => setOpen(i)} aria-label={`ویرایش مشکل ${toFa(i + 1)}`} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-raised hover:text-ink">
                 <Pencil size={16} />
               </button>
-              <button type="button" onClick={() => remove(i)} aria-label={`حذف مشکل ${toFa(i + 1)}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted hover:bg-brand-50 hover:text-danger">
+              <button type="button" onClick={() => remove(i)} aria-label={`حذف مشکل ${toFa(i + 1)}`} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-raised hover:text-danger">
                 <Trash2 size={16} />
               </button>
             </div>
           );
         return (
-          <fieldset key={i} className="fade space-y-5 rounded-2xl border-[1.5px] border-brand-200 bg-brand-50/30 p-4 sm:p-5" data-problem-open>
-            <legend className="flex items-center gap-2 px-1 text-sm font-bold">
-              <span className="grid h-6 w-6 place-items-center rounded-full bg-amber-500 text-xs font-bold text-white">{toFa(i + 1)}</span>
+          <fieldset key={i} className="fade space-y-5 rounded-xl border border-line-strong bg-white p-4 sm:p-5" data-problem-open>
+            <legend className="flex items-center gap-2 px-1 text-sm font-medium">
               مشکل {toFa(i + 1)}
               {problems.length > 1 && (
-                <button type="button" onClick={() => remove(i)} className="mr-2 text-xs font-semibold text-muted underline underline-offset-4 hover:text-danger">
+                <button type="button" onClick={() => remove(i)} className="ms-2 text-[0.8125rem] font-normal text-muted underline underline-offset-4 hover:text-danger">
                   حذف
                 </button>
               )}
             </legend>
             <div>
-              <label htmlFor={`problem-text-${i}`} className="block text-sm font-semibold">
+              <label htmlFor={`problem-text-${i}`} className="block text-sm font-medium">
                 شرح مشکل از زبان بیمار
               </label>
               <textarea id={`problem-text-${i}`} className="field mt-2 min-h-24 bg-white" value={p.text} onChange={(e) => set(i, { text: e.target.value })} placeholder="مثلاً: دندان عقب سمت راست هنگام جویدن درد می‌گیرد." />
             </div>
             <div>
-              <p className="text-sm font-semibold">نوع مشکل</p>
+              <p className="text-sm font-medium">نوع مشکل</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {COMPLAINT_TAGS.map((t) => (
                   <Chip key={t} on={p.tags.includes(t)} onClick={() => set(i, { tags: toggle(p.tags, t) })}>
@@ -93,7 +100,7 @@ export default function ProblemsEditor({ problems, onChange, person }: Props) {
             </div>
             <div className="grid gap-5 sm:grid-cols-2">
               <div>
-                <p className="text-sm font-semibold">از چه زمانی</p>
+                <p className="text-sm font-medium">از چه زمانی</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {DURATIONS.map((d) => (
                     <Chip key={d} on={p.duration === d} onClick={() => set(i, { duration: p.duration === d ? undefined : d })}>
@@ -103,7 +110,7 @@ export default function ProblemsEditor({ problems, onChange, person }: Props) {
                 </div>
               </div>
               <div>
-                <p className="text-sm font-semibold">شدت</p>
+                <p className="text-sm font-medium">شدت</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {SEVERITIES.map(([id, label]) => (
                     <Chip key={id} on={p.severity === id} onClick={() => set(i, { severity: p.severity === id ? undefined : id })}>
@@ -114,13 +121,13 @@ export default function ProblemsEditor({ problems, onChange, person }: Props) {
               </div>
             </div>
             <div>
-              <p className="mb-2 text-sm font-semibold">کجای دهان</p>
+              <p className="mb-2 text-sm font-medium">کجای دهان</p>
               <LocationPicker teeth={p.teeth} areas={p.areas} person={person} onChange={(where) => set(i, where)} />
             </div>
           </fieldset>
         );
       })}
-      <button type="button" onClick={add} disabled={problems.some(isBlank)} className="btn w-full border-[1.5px] border-dashed border-brand-200 text-brand-600 hover:bg-brand-50 disabled:text-faint" data-add-problem>
+      <button type="button" onClick={add} disabled={problems.some(isBlank)} className="btn w-full border border-dashed border-line-strong text-muted hover:bg-canvas hover:text-ink disabled:text-faint" data-add-problem>
         <Plus size={18} />
         افزودن مشکل دیگر
       </button>

@@ -84,7 +84,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     return (
       <main className="mx-auto grid min-h-screen max-w-md place-items-center px-6 text-center">
         <div>
-          <h1 className="text-xl font-extrabold">برنامه باز نشد</h1>
+          <h1 className="text-xl font-semibold">برنامه باز نشد</h1>
           <p className="mt-3 leading-8 text-muted">{failed}</p>
           <button type="button" className="btn btn-primary mt-6" onClick={() => window.location.reload()}>
             تلاش دوباره

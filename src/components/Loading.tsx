@@ -8,7 +8,7 @@ import { BUSY_CHANGED, busyCount } from "@/lib/activity";
 export function Loading({ full, label = "در حال بارگذاری…" }: { full?: boolean; label?: string }) {
   return (
     <div className={`loading-in flex items-center justify-center gap-3 text-sm text-muted ${full ? "min-h-[70vh]" : "py-14"}`} role="status" aria-live="polite" data-loading>
-      <Spinner className="text-brand-600" />
+      <Spinner className="text-faint" />
       {label}
     </div>
   );

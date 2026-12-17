@@ -26,20 +26,20 @@ export default function TeamPicker({ doctors, value, lead, onChange }: Props) {
         const on = value.includes(d.id);
         const isLead = on && lead === d.id;
         return (
-          <li key={d.id} className={`rounded-2xl border-[1.5px] transition-colors ${on ? "border-brand-600 bg-brand-50" : "border-line hover:border-brand-300"}`}>
-            <button type="button" aria-pressed={on} onClick={() => toggle(d.id)} className="flex w-full items-center gap-3 p-3.5 text-right">
-              <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border-[1.5px] transition-colors ${on ? "border-brand-600 bg-brand-600 text-white" : "border-line bg-white text-transparent"}`}>
+          <li key={d.id} className={`option ${on ? "is-on" : ""}`}>
+            <button type="button" aria-pressed={on} onClick={() => toggle(d.id)} className="flex w-full items-center gap-3 p-3.5 text-start">
+              <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border transition-colors ${on ? "border-brand-600 bg-brand-600 text-white" : "border-line-strong bg-white text-transparent"}`}>
                 <Check size={14} strokeWidth={3} />
               </span>
               <span className="min-w-0">
-                <span className="block font-bold">{displayName(d)}</span>
+                <span className="block font-medium">{displayName(d)}</span>
                 <span className="block truncate text-sm text-muted">{d.specialty}</span>
-                <span className="block text-xs text-muted">هزینهٔ مشاوره: {formatToman(d.fee ?? 0)}</span>
+                <span className="block text-[0.8125rem] text-faint">هزینهٔ مشاوره: {formatToman(d.fee ?? 0)}</span>
               </span>
             </button>
             {on && (
-              <button type="button" aria-pressed={isLead} onClick={() => onChange(value, d.id)} className={`mx-3.5 mb-3 flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${isLead ? "bg-brand-600 text-white" : "bg-white text-muted ring-1 ring-line hover:text-brand-600"}`}>
-                <Star size={12} className={isLead ? "fill-white" : ""} />
+              <button type="button" aria-pressed={isLead} onClick={() => onChange(value, d.id)} className="chip mx-3.5 mb-3 text-[0.8125rem]">
+                <Star size={14} className={isLead ? "fill-gold-500 text-gold-600" : ""} />
                 {isLead ? "پزشک اصلی مشاوره" : "پزشک مشاور؛ انتخاب به‌عنوان پزشک اصلی"}
               </button>
             )}

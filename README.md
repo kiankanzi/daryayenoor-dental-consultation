@@ -241,14 +241,22 @@ in Safari (Share, "Add to Home Screen", "Add"); on Android, an "نصب" button w
 otherwise the steps from the browser's menu. "متوجه شدم" hides it for a week, "دیگر نشان نده" for good;
 it never shows on a computer or once the app is installed (`src/components/InstallPrompt.tsx`).
 
-**Look.** Soft mauve: the logo's plum toned down (`#75598A` for actions, a pale mauve for the page you
-are on), a muted gold for small warm accents (stars, the survey), on a quiet near-white (`#F8F7F9`) with
-white surfaces. The menu, header and tab bar are light; only the call room is dark. Controls are at least
-44 pixels tall so they are easy to tap. The logo keeps its own plum and gold and is drawn as SVG from
-the supplied image (`public/logo.svg`, and inline in the header). The typeface is Vazirmatn, trimmed to
-the letters and weights the app uses (`src/app/fonts/`). Motion is short and only where it explains
-something (a sheet rising, a step changing); pages do not fade in, and people who ask their device for
-less motion get fades instead of movement.
+**Look.** Calm, careful and a little warm, drawn from the clinic's own records: the tooth chart, white
+enamel and paper files. Surfaces are quiet greys (a near-white page `#F7F7F6`, white cards with a
+hairline edge, three text greys for headings, body and notes). The logo's plum (`#75598A`) is used for
+three things only: the one main action on a screen, what is selected, and the keyboard focus ring. Two
+places keep their full colour because they carry meaning: the tooth chart and the patient's 30-minute
+countdown. Gold is kept for stars. Wherever a tooth is named it is written the way a dentist writes it,
+its FDI number in the corner of its quadrant (`┘16`, `src/components/Teeth.tsx`, class `.tooth-no`).
+Headings are set from size and weight 600, body text at weight 400 with Persian line spacing; small print
+is never under 13 pixels. Staff home pages open with a plain sentence about what needs doing, then a
+block of counts. Controls are at least 44 pixels tall where they are tapped. The logo keeps its own
+plum and gold and is drawn as SVG from the supplied image (`public/logo.svg`). The typeface is
+Vazirmatn, trimmed to the letters and weights the app uses (`src/app/fonts/`). Motion uses one easing
+curve and stays short and only where it explains something (a sheet rising, a step changing); nothing
+pulses or pops, and people who ask their device for less motion get fades instead of movement. The
+December 2026 rebuild followed the "unslop" design skill (unslop by @heydamir, CC BY 4.0), kept in
+`.claude/skills/unslop/`.
 
 **Speed and accessibility (December 2026, measured again after the soft mauve redesign).** Measured with Lighthouse 12 on a production build, as a
 mid-range phone on a slow 4G connection (Lighthouse's "mobile") and as a desktop; median of three runs

@@ -64,7 +64,7 @@ export default function BookingCalendar({ load, value, onChange }: Props) {
     return (
       <p role="alert" className="text-sm text-danger">
         تقویم پزشک بارگذاری نشد.{" "}
-        <button type="button" className="font-semibold underline" onClick={refresh}>
+        <button type="button" className="font-medium underline" onClick={refresh}>
           دوباره تلاش کنید
         </button>
       </p>
@@ -78,27 +78,27 @@ export default function BookingCalendar({ load, value, onChange }: Props) {
     <div className="space-y-5" data-calendar>
       <div>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="text-sm font-semibold">
+          <p className="text-sm font-medium">
             روز{" "}
             <span className="font-normal text-muted">
               ({JALALI_MONTHS[firstMonth.jm - 1]}
               {lastMonth.jm !== firstMonth.jm ? ` و ${JALALI_MONTHS[lastMonth.jm - 1]}` : ""} {toFa(lastMonth.jy)})
             </span>
           </p>
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem] text-faint">
             <li className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+              <span className="h-2 w-2 rounded-full bg-emerald-600" />
               زمان آزاد
             </li>
             <li className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-brand-300" />
+              <span className="h-2 w-2 rounded-full bg-line-strong" />
               رزروشده
             </li>
           </ul>
         </div>
         <div className="mt-2 grid grid-cols-7 gap-1.5 text-center sm:gap-2">
           {HEAD.map((h) => (
-            <span key={h} className="pb-1 text-xs font-semibold text-muted">
+            <span key={h} className="pb-1 text-[0.8125rem] text-faint">
               {h}
             </span>
           ))}
@@ -118,31 +118,31 @@ export default function BookingCalendar({ load, value, onChange }: Props) {
                 aria-pressed={on}
                 aria-label={`${WEEKDAYS[clinicWeekday(clinicTime(d.day, "12:00"))]} ${toFa(j.jd)} ${JALALI_MONTHS[j.jm - 1]}: ${d.open ? `${toFa(free)} زمان آزاد، ${toFa(taken)} رزروشده` : "پزشک در این روز کار نمی‌کند"}`}
                 onClick={() => setDay(d.day)}
-                className={`flex min-h-16 flex-col items-center justify-between rounded-xl border-[1.5px] px-0.5 py-1.5 transition-colors sm:min-h-[4.5rem] ${on ? "border-brand-600 bg-brand-600 text-white" : d.open ? "border-line bg-white hover:border-brand-300" : "border-transparent bg-canvas text-faint"}`}
+                className={`flex min-h-16 flex-col items-center justify-between rounded-lg border px-0.5 py-1.5 transition-colors sm:min-h-[4.5rem] ${on ? "border-brand-600 bg-white shadow-[inset_0_0_0_1px_var(--color-brand-600)]" : d.open ? "border-line bg-white hover:border-line-strong" : "border-transparent bg-transparent text-faint"}`}
               >
-                <span className="text-base font-extrabold leading-none sm:text-lg">{toFa(j.jd)}</span>
+                <span className={`text-base leading-none sm:text-lg ${on ? "font-semibold text-brand-700" : "font-medium"}`}>{toFa(j.jd)}</span>
                 {d.open || taken ? (
-                  <span className="flex w-full flex-col items-center gap-0.5 text-[10px] leading-3 sm:text-[11px]">
-                    <span className={on ? "text-white" : free ? "text-emerald-700" : "text-faint"}>{free ? `${toFa(free)} آزاد` : "پر"}</span>
-                    {taken > 0 && <span className={on ? "text-white/90" : "text-brand-600"}>{toFa(taken)} رزرو</span>}
+                  <span className="flex w-full flex-col items-center gap-0.5 text-[0.6875rem] leading-[0.875rem] sm:text-xs">
+                    <span className={free ? "text-ink" : "text-faint"}>{free ? `${toFa(free)} آزاد` : "پر"}</span>
+                    {taken > 0 && <span className="text-faint">{toFa(taken)} رزرو</span>}
                     {/* the day at a glance: free and booked times as a bar */}
-                    <span className="mt-0.5 flex h-1 w-4/5 overflow-hidden rounded-full bg-brand-100">
-                      <span className={on ? "bg-white" : "bg-emerald-500"} style={{ width: `${(free / Math.max(1, free + taken)) * 100}%` }} />
+                    <span className="mt-0.5 flex h-1 w-4/5 overflow-hidden rounded-full bg-line">
+                      <span className="bg-emerald-600" style={{ width: `${(free / Math.max(1, free + taken)) * 100}%` }} />
                     </span>
                   </span>
                 ) : (
-                  <span className="text-[10px] sm:text-[11px]">تعطیل</span>
+                  <span className="text-[0.6875rem] sm:text-xs">تعطیل</span>
                 )}
               </button>
             );
           })}
         </div>
-        <p className="mt-2 text-xs text-muted">ساعت‌ها به وقت تهران است. نوبت را تا {toFa(days.length)} روز آینده می‌توان رزرو کرد.</p>
+        <p className="mt-2 text-[0.8125rem] text-faint">ساعت‌ها به وقت تهران است. نوبت را تا {toFa(days.length)} روز آینده می‌توان رزرو کرد.</p>
       </div>
 
       {chosen && (
         <div className="fade" key={chosen.day}>
-          <p className="text-sm font-semibold">
+          <p className="text-sm font-medium">
             ساعت‌های {WEEKDAYS[clinicWeekday(clinicTime(chosen.day, "12:00"))]} ({toFa(SLOT_MINUTES)} دقیقه)
           </p>
           {chosen.slots.length === 0 ? (
@@ -151,13 +151,13 @@ export default function BookingCalendar({ load, value, onChange }: Props) {
             <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-6">
               {chosen.slots.map((s) =>
                 s.state === "free" ? (
-                  <button key={s.start} type="button" data-slot={s.time} aria-pressed={value === s.start} onClick={() => onChange(s.start)} className={`rounded-xl border-[1.5px] px-2 py-2 text-sm font-bold tabular-nums transition-colors ${value === s.start ? "border-brand-600 bg-brand-600 text-white" : "border-emerald-200 bg-emerald-50/60 text-emerald-900 hover:border-emerald-400"}`}>
+                  <button key={s.start} type="button" data-slot={s.time} aria-pressed={value === s.start} onClick={() => onChange(s.start)} className={`min-h-11 rounded-lg border px-2 py-2 text-sm font-medium tabular-nums transition-colors ${value === s.start ? "border-brand-600 bg-brand-600 text-white" : "border-line-strong bg-white text-ink hover:border-ink"}`}>
                     {toFa(s.time)}
                   </button>
                 ) : (
-                  <div key={s.start} data-booked={s.time} className={`rounded-xl border-[1.5px] px-2 py-1.5 text-center text-sm tabular-nums ${s.state === "current" ? "border-dashed border-amber-400 bg-amber-50 text-amber-800" : "border-transparent bg-brand-50 text-muted"}`}>
-                    <span className="block font-bold">{toFa(s.time)}</span>
-                    <span className="block truncate text-[11px]">{s.state === "current" ? "نوبت فعلی" : s.patient ?? "رزروشده"}</span>
+                  <div key={s.start} data-booked={s.time} className={`rounded-lg border px-2 py-1.5 text-center text-sm tabular-nums ${s.state === "current" ? "border-dashed border-amber-500 bg-white text-ink" : "border-transparent bg-raised text-faint"}`}>
+                    <span className="block font-medium">{toFa(s.time)}</span>
+                    <span className="block truncate text-xs">{s.state === "current" ? "نوبت فعلی" : s.patient ?? "رزروشده"}</span>
                   </div>
                 ),
               )}

@@ -21,21 +21,14 @@ export function useNow(seconds = 20): number {
   return now;
 }
 
-const PHASE_STYLE: Record<AppointmentPhase, string> = {
-  upcoming: "bg-brand-50 text-brand-700",
-  open: "bg-emerald-50 text-emerald-700",
-  held: "bg-note text-note-ink",
-  missed: "bg-line text-muted",
-  completed: "bg-emerald-50 text-emerald-700",
-  cancelled: "bg-line text-muted",
-};
-const ICON_STYLE: Record<AppointmentPhase, string> = {
-  upcoming: "bg-brand-50 text-brand-600",
-  open: "bg-emerald-50 text-emerald-700",
-  held: "bg-note text-note-ink",
-  missed: "bg-line text-muted",
-  completed: "bg-emerald-50 text-emerald-700",
-  cancelled: "bg-line text-muted",
+// the dot in a status label: plum ahead, green open or done, amber waiting for its result, grey otherwise
+const PHASE_DOT: Record<AppointmentPhase, string> = {
+  upcoming: "bg-brand-500",
+  open: "bg-emerald-600",
+  held: "bg-amber-500",
+  missed: "bg-faint/50",
+  completed: "bg-emerald-600",
+  cancelled: "bg-faint/50",
 };
 
 interface Props {
@@ -89,20 +82,23 @@ export function AppointmentList({ appointments, doctors, patients, cases, patien
         return (
           <li key={a.id} data-phase={phase} className={`rise py-4 ${phase === "cancelled" ? "opacity-60" : ""}`}>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-              <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${ICON_STYLE[phase]}`}>{a.type === "video" ? <Video size={20} /> : <Phone size={20} />}</span>
+              <span className="shrink-0 self-start pt-1 text-faint">{a.type === "video" ? <Video size={19} /> : <Phone size={19} />}</span>
               <div className="min-w-0 flex-1 basis-56">
                 <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                  <span className={`font-bold ${phase === "cancelled" ? "line-through" : ""}`}>{formatDateTime(a.start)}</span>
-                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${PHASE_STYLE[phase]}`}>{PHASE_LABEL[phase]}</span>
+                  <span className={`font-medium ${phase === "cancelled" ? "line-through" : ""}`}>{formatDateTime(a.start)}</span>
+                  <span className="tag">
+                    <span className={`h-1.5 w-1.5 rounded-full ${PHASE_DOT[phase]}`} aria-hidden="true" />
+                    {PHASE_LABEL[phase]}
+                  </span>
                 </p>
-                <p className="text-sm text-muted">
+                <p className="text-[0.9375rem] text-muted">
                   {patient &&
                     (patientHref ? (
-                      <Link href={patientHref(patient.id)} className="font-semibold text-ink hover:text-brand-600">
+                      <Link href={patientHref(patient.id)} className="font-medium text-ink underline-offset-4 hover:underline">
                         {displayName(patient)}
                       </Link>
                     ) : (
-                      <span className="font-semibold text-ink">{displayName(patient)}</span>
+                      <span className="font-medium text-ink">{displayName(patient)}</span>
                     ))}
                   {patient && user.id !== a.doctorId && "، "}
                   {user.id !== a.doctorId && displayName(doctor)}
@@ -110,44 +106,44 @@ export function AppointmentList({ appointments, doctors, patients, cases, patien
                   {a.type === "video" ? "تماس تصویری" : "تماس صوتی"}
                   {title && <>، {title}</>}
                 </p>
-                <p className="text-xs text-muted">
+                <p className="text-[0.8125rem] text-faint">
                   هزینهٔ مشاوره: {formatToman(a.fee)}
                   {phase === "cancelled" && <>، لغو توسط {a.cancelledBy}</>}
                   {a.rescheduledBy && a.status === "booked" && <>، زمان آن را {a.rescheduledBy} تغییر داده است</>}
                 </p>
-                {phase === "missed" && <p className="mt-1 text-xs leading-6 text-muted">تا {toFa(LATE_WINDOW_MINUTES)} دقیقه پس از زمان نوبت، هر دو طرف وارد اتاق تماس نشدند. برای نوبت تازه با اکانت منیجر هماهنگ کنید.</p>}
-                {phase === "upcoming" && inCall && <p className="mt-1 text-xs leading-6 text-muted">اتاق تماس {toFa(CALL_OPENS_MINUTES_BEFORE)} دقیقه پیش از زمان نوبت باز می‌شود.</p>}
+                {phase === "missed" && <p className="mt-1 text-sm leading-6 text-muted">تا {toFa(LATE_WINDOW_MINUTES)} دقیقه پس از زمان نوبت، هر دو طرف وارد اتاق تماس نشدند. برای نوبت تازه با اکانت منیجر هماهنگ کنید.</p>}
+                {phase === "upcoming" && inCall && <p className="mt-1 text-sm leading-6 text-faint">اتاق تماس {toFa(CALL_OPENS_MINUTES_BEFORE)} دقیقه پیش از زمان نوبت باز می‌شود.</p>}
               </div>
-              <div className="flex flex-wrap items-center gap-1 sm:mr-auto">
+              <div className="flex flex-wrap items-center gap-1 sm:ms-auto">
                 {inCall && phase === "open" && (
-                  <Link href={`/call?id=${a.id}`} className="btn btn-primary !px-4 !py-2 text-sm">
+                  <Link href={`/call?id=${a.id}`} className="btn btn-primary !min-h-10 !px-4 text-sm">
                     {a.type === "video" ? <Video size={16} /> : <Phone size={16} />}
                     ورود به اتاق تماس
                   </Link>
                 )}
                 {inCall && phase === "upcoming" && (
-                  <Link href={`/call?id=${a.id}&demo=1`} className="rounded-lg px-3 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-50" title="پیش از زمان نوبت، دوربین و میکروفون خود را امتحان کنید">
+                  <Link href={`/call?id=${a.id}&demo=1`} className="rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-raised hover:text-ink" title="پیش از زمان نوبت، دوربین و میکروفون خود را امتحان کنید">
                     دیدن اتاق تماس
                   </Link>
                 )}
                 {canRecord && (
-                  <button type="button" className={phase === "held" ? "btn btn-primary !px-4 !py-2 text-sm" : "rounded-lg px-3 py-1.5 text-sm font-semibold text-brand-600 hover:bg-brand-50"} aria-expanded={panel?.id === a.id && panel.kind === "result"} onClick={() => toggle(a.id, "result")}>
+                  <button type="button" className={phase === "held" ? "btn btn-primary !min-h-10 !px-4 text-sm" : "rounded-lg px-3 py-1.5 text-sm font-medium text-ink hover:bg-raised"} aria-expanded={panel?.id === a.id && panel.kind === "result"} onClick={() => toggle(a.id, "result")}>
                     ثبت نتیجهٔ مشاوره
                   </button>
                 )}
                 {mine && beforeStart && (
                   <>
-                    <button type="button" className="rounded-lg px-3 py-1.5 text-sm font-semibold text-muted hover:bg-brand-50 hover:text-ink" aria-expanded={panel?.id === a.id && panel.kind === "move"} onClick={() => toggle(a.id, "move")}>
+                    <button type="button" className="rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-raised hover:text-ink" aria-expanded={panel?.id === a.id && panel.kind === "move"} onClick={() => toggle(a.id, "move")}>
                       تغییر زمان
                     </button>
-                    <button type="button" onClick={() => cancel(a)} className="rounded-lg px-3 py-1.5 text-sm font-semibold text-muted hover:bg-brand-50 hover:text-danger">
+                    <button type="button" onClick={() => cancel(a)} className="rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-raised hover:text-danger">
                       لغو نوبت
                     </button>
                   </>
                 )}
               </div>
             </div>
-            {phase === "completed" && a.summary && <p className="mt-2 rounded-xl bg-canvas px-4 py-2.5 text-sm leading-7">{a.summary}</p>}
+            {phase === "completed" && a.summary && <p className="mt-2 border-s-2 border-line-strong ps-4 text-[0.9375rem] leading-7">{a.summary}</p>}
             {panel?.id === a.id && panel.kind === "move" && <MoveForm a={a} doctor={doctor} onDone={done} onCancel={() => setPanel(null)} />}
             {panel?.id === a.id && panel.kind === "result" && <ResultForm a={a} onDone={done} onCancel={() => setPanel(null)} />}
           </li>
@@ -175,8 +171,8 @@ function MoveForm({ a, doctor, onDone, onCancel }: { a: Appointment; doctor: Use
   }
   return (
     <div className="fade mt-3 space-y-4 rounded-2xl border border-line bg-canvas p-4">
-      <p className="flex items-center gap-2 text-sm font-semibold">
-        <CalendarClock size={17} className="text-brand-600" />
+      <p className="flex items-center gap-2 text-sm font-medium">
+        <CalendarClock size={17} className="text-faint" />
         زمان تازه برای نوبت {formatDateTime(a.start)}
       </p>
       <BookingCalendar load={() => getRescheduleCalendar(a.id)} value={slot} onChange={setSlot} />
@@ -213,7 +209,7 @@ function ResultForm({ a, onDone, onCancel }: { a: Appointment; onDone: () => voi
   }
   return (
     <div className="fade mt-3 rounded-2xl border border-line bg-canvas p-4">
-      <label className="block text-sm font-semibold">
+      <label className="block text-sm font-medium">
         خلاصهٔ مشاوره برای بیمار <span className="font-normal text-muted">(اختیاری)</span>
         <textarea autoFocus className="field mt-2 min-h-20" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="آنچه در تماس گفته شد و گام بعدی." />
       </label>

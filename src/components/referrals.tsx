@@ -30,7 +30,7 @@ export function ReplyForm({ referral, onDone }: { referral: Referral; onDone: ()
   }
   return (
     <form onSubmit={submit} className="mt-3 border-t border-line pt-3" data-reply-form>
-      <label className="block text-sm font-semibold">
+      <label className="block text-sm font-medium">
         پاسخ شما
         <textarea className="field mt-2 min-h-20 bg-white" value={text} onChange={(e) => setText(e.target.value)} placeholder="نظر خود را به زبان ساده بنویسید." />
       </label>
@@ -63,21 +63,24 @@ export function ReferralList({ referrals, doctors, viewerId, onChange }: ListPro
         const status = referralStatus(r);
         const to = doctors.find((d) => d.id === r.toDoctorId);
         return (
-          <li key={r.id} className="rise rounded-2xl border border-line bg-canvas p-4 text-sm">
+          <li key={r.id} className="rise rounded-xl border border-line bg-white p-4 text-[0.9375rem]">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="font-bold">{name(r.fromDoctorId)}</span>
+              <span className="font-medium">{name(r.fromDoctorId)}</span>
               <ArrowLeft size={15} className="text-faint" aria-label="ارجاع به" />
-              <span className="font-bold">{name(r.toDoctorId)}</span>
-              {to?.specialty && <span className="text-muted">{to.specialty}</span>}
-              <span className={`mr-auto rounded-full px-2.5 py-1 text-xs font-semibold ${status === "answered" ? "bg-emerald-50 text-emerald-700" : "bg-note text-note-ink"}`}>{REFERRAL_STATUS_LABEL[status]}</span>
+              <span className="font-medium">{name(r.toDoctorId)}</span>
+              {to?.specialty && <span className="text-faint">{to.specialty}</span>}
+              <span className="tag ms-auto">
+                <span className={`h-1.5 w-1.5 rounded-full ${status === "answered" ? "bg-emerald-600" : "bg-amber-500"}`} aria-hidden="true" />
+                {REFERRAL_STATUS_LABEL[status]}
+              </span>
             </div>
             <p className="mt-2 whitespace-pre-line leading-7">{r.note}</p>
-            <p className="mt-1 text-xs text-muted">{formatJalali(r.createdAt)}</p>
+            <p className="mt-1 text-[0.8125rem] text-faint">{formatJalali(r.createdAt)}</p>
             {r.reply && (
-              <div className="mt-3 rounded-xl bg-white px-4 py-3 ring-1 ring-line">
-                <p className="text-xs font-semibold text-brand-700">
+              <div className="mt-3 border-s-2 border-line-strong ps-4">
+                <p className="text-sm text-muted">
                   پاسخ {name(r.toDoctorId)}
-                  {r.repliedAt && <span className="font-normal text-muted">، {formatJalali(r.repliedAt)}</span>}
+                  {r.repliedAt && <span className="text-faint">، {formatJalali(r.repliedAt)}</span>}
                 </p>
                 <p className="mt-1 whitespace-pre-line leading-7">{r.reply}</p>
               </div>
@@ -124,12 +127,12 @@ export function ReferralForm({ c, doctors, viewerId, onDone, onCancel }: FormPro
   return (
     <div className="fade space-y-5" data-referral-form>
       <div>
-        <p className="text-sm font-semibold">همکار</p>
+        <p className="text-sm font-medium">همکار</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {others.map((d) => (
-            <button key={d.id} type="button" aria-pressed={d.id === to} onClick={() => setTo(d.id)} className={`rounded-xl border-[1.5px] bg-white px-4 py-2 text-right text-sm transition-colors ${d.id === to ? "border-brand-600 bg-brand-50" : "border-line hover:border-brand-300"}`}>
-              <span className="block font-bold">{displayName(d)}</span>
-              <span className="block text-xs text-muted">
+            <button key={d.id} type="button" aria-pressed={d.id === to} onClick={() => setTo(d.id)} className="option px-4 py-2 text-sm">
+              <span className="block font-medium">{displayName(d)}</span>
+              <span className="block text-[0.8125rem] text-faint">
                 {d.specialty}
                 {c.doctorIds.includes(d.id) && "، پزشک مشاور در این مشاوره"}
               </span>
@@ -138,11 +141,11 @@ export function ReferralForm({ c, doctors, viewerId, onDone, onCancel }: FormPro
         </div>
       </div>
 
-      <label className="block text-sm font-semibold">
+      <label className="block text-sm font-medium">
         متن ارجاع
         <textarea className="field mt-2 min-h-24 bg-white" value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثلاً: آیا دندان ۴۶ قابل نگهداری است یا باید کشیده شود؟" />
       </label>
-      <p className="text-xs leading-6 text-muted">نیازی به پذیرش نیست: همکار شما بلافاصله پزشک مشاور در این مشاوره می‌شود، به پرونده و تاریخچهٔ کامل بیمار دسترسی پیدا می‌کند و پاسخ خود را به‌صورت متن می‌نویسد.</p>
+      <p className="text-sm leading-7 text-faint">نیازی به پذیرش نیست: همکار شما بلافاصله پزشک مشاور در این مشاوره می‌شود، به پرونده و تاریخچهٔ کامل بیمار دسترسی پیدا می‌کند و پاسخ خود را به‌صورت متن می‌نویسد.</p>
 
       {error && (
         <p role="alert" className="text-sm text-danger">

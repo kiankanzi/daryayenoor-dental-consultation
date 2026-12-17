@@ -44,7 +44,7 @@ export default function PatientsPage() {
         <section className="card p-4 sm:p-6" style={{ "--i": 1 } as CSSProperties}>
           <label className="relative block">
             <span className="sr-only">جست‌وجوی بیمار</span>
-            <Search size={18} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-faint" />
+            <Search size={18} className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-faint" />
             <input className="field !pr-11" placeholder="جست‌وجو با نام، موبایل یا کد ملی" value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>
           {shown && shown.length === 0 ? (
@@ -56,26 +56,26 @@ export default function PatientsPage() {
                 const latest = cases[0];
                 return (
                   <li key={patient.id}>
-                    <Link href={`/consultant/patient?id=${patient.id}`} className="group flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl px-2 py-4 transition-colors hover:bg-brand-50/60">
-                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-100 font-bold text-brand-700">{patient.firstName?.[0]}</span>
+                    <Link href={`/consultant/patient?id=${patient.id}`} className="group flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl px-2 py-4 transition-colors hover:bg-canvas">
+                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised font-medium text-muted">{patient.firstName?.[0]}</span>
                       <span className="min-w-0">
-                        <span className="block font-bold">{displayName(patient)}</span>
-                        <span dir="ltr" className="block text-right text-sm text-muted">
+                        <span className="block font-medium">{displayName(patient)}</span>
+                        <span dir="ltr" className="nums block text-end text-sm text-faint">
                           {formatMobile(patient.mobile)}
                         </span>
                       </span>
-                      <span className="mr-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm text-muted">
-                        {next && <span className="font-semibold text-emerald-700">{formatDateTime(next.start)}</span>}
+                      <span className="ms-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm text-muted">
+                        {next && <span className="nums text-ink">{formatDateTime(next.start)}</span>}
                         {latest ? (
                           <>
                             <span>{toFa(cases.length)} مشاوره</span>
                             <StatusPill status={caseStatus(latest, appointments, plans)} />
                           </>
                         ) : (
-                          <span className="rounded-full bg-note px-2.5 py-1 text-xs font-semibold text-note-ink">بدون مشاوره</span>
+                          <span className="tag">بدون مشاوره</span>
                         )}
                       </span>
-                      <ChevronLeft size={18} className="shrink-0 text-faint transition-transform group-hover:-translate-x-1 group-hover:text-brand-600" />
+                      <ChevronLeft size={18} className="shrink-0 text-faint transition-colors group-hover:text-ink" />
                     </Link>
                   </li>
                 );

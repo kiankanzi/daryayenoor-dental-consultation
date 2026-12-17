@@ -38,12 +38,12 @@ export default function AppointmentsPage() {
     <>
       <PageHeader title="نوبت‌ها" text="نوبت‌های مشاورهٔ بیماران شما." />
       <section className="card p-5 sm:p-7" style={{ "--i": 1 } as CSSProperties}>
-        <h2 className="text-lg font-extrabold">پیش رو</h2>
+        <h2 className="text-lg font-semibold">پیش رو</h2>
         {next.length === 0 ? <EmptyState icon={CalendarClock} title="نوبتی در پیش نیست" text="نوبت‌ها را از داخل پروندهٔ هر بیمار رزرو کنید." /> : <AppointmentList appointments={next} doctors={doctors} patients={patients} patientHref={href} onChange={load} />}
       </section>
       {rest.length > 0 && (
         <section className="card p-5 sm:p-7" style={{ "--i": 2 } as CSSProperties}>
-          <h2 className="text-lg font-extrabold">گذشته و لغوشده</h2>
+          <h2 className="text-lg font-semibold">گذشته و لغوشده</h2>
           <AppointmentList appointments={rest} doctors={doctors} patients={patients} patientHref={href} />
         </section>
       )}

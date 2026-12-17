@@ -71,7 +71,7 @@ function Room() {
     return (
       <Frame>
         <div className="m-auto max-w-sm text-center">
-          <p className="text-lg font-bold">{missing}</p>
+          <p className="text-lg font-semibold">{missing}</p>
           <Link href={home} className="btn mt-6 bg-white/10 text-white hover:bg-white/20">
             بازگشت به نوبت‌ها
           </Link>
@@ -124,8 +124,8 @@ function Room() {
         <ArrowRight size={18} />
       </button>
       <div className="min-w-0">
-        <p className="truncate font-bold leading-6">{info.other}</p>
-        <p className="truncate text-xs text-white/60">
+        <p className="truncate font-medium leading-6">{info.other}</p>
+        <p className="truncate text-[0.8125rem] text-white/65">
           {info.otherRole}، {formatDateTime(a.start)}
         </p>
       </div>
@@ -142,25 +142,25 @@ function Room() {
       <Frame>
         {header}
         <div className="m-auto w-full max-w-md px-5 pb-10 text-center">
-          <span className="mx-auto grid h-24 w-24 place-items-center rounded-full bg-white/10 text-4xl font-bold">{info.other.replace(/^دکتر\s+/, "")[0]}</span>
-          <h1 className="mt-5 text-2xl font-extrabold">{video ? "تماس تصویری" : "تماس صوتی"} با {info.other}</h1>
+          <span className="mx-auto grid h-24 w-24 place-items-center rounded-full bg-white/10 text-4xl font-medium">{info.other.replace(/^دکتر\s+/, "")[0]}</span>
+          <h1 className="mt-5 text-2xl font-semibold">{video ? "تماس تصویری" : "تماس صوتی"} با {info.other}</h1>
           <p className="mt-2 text-white/70">
             {formatDateTime(a.start)}، {toFa(SLOT_MINUTES)} دقیقه
           </p>
-          <p className="mt-4 inline-block rounded-full bg-white/10 px-3 py-1 text-sm">{PHASE_LABEL[phase]}</p>
+          <p className="mt-4 inline-block rounded-md bg-white/10 px-2 text-[0.8125rem] leading-6">{PHASE_LABEL[phase]}</p>
 
           {phase === "upcoming" && !demo && (
             <p className="mt-5 leading-8 text-white/80">
               اتاق تماس {toFa(CALL_OPENS_MINUTES_BEFORE)} دقیقه پیش از زمان نوبت باز می‌شود
               {untilOpen < 3600 && (
                 <>
-                  : <span dir="ltr" className="font-bold tabular-nums">{clock(untilOpen)}</span> دیگر
+                  : <span dir="ltr" className="font-semibold tabular-nums">{clock(untilOpen)}</span> دیگر
                 </>
               )}
               .
             </p>
           )}
-          {phase === "upcoming" && demo && <p className="mt-5 rounded-2xl bg-white/10 px-4 py-3 text-sm leading-7 text-white/85">پیش‌نمایش اتاق: دوربین و میکروفون خود را امتحان کنید. اتاق تماس از {toFa(CALL_OPENS_MINUTES_BEFORE)} دقیقه پیش از زمان نوبت باز می‌شود.</p>}
+          {phase === "upcoming" && demo && <p className="mt-5 rounded-xl bg-white/10 px-4 py-3 text-sm leading-7 text-white/85">پیش‌نمایش اتاق: دوربین و میکروفون خود را امتحان کنید. اتاق تماس از {toFa(CALL_OPENS_MINUTES_BEFORE)} دقیقه پیش از زمان نوبت باز می‌شود.</p>}
           {phase === "missed" && <p className="mt-5 leading-8 text-white/80">مهلت {toFa(LATE_WINDOW_MINUTES)} دقیقه‌ای ورود به این تماس گذشته است. برای نوبت تازه با اکانت منیجر کلینیک هماهنگ کنید.</p>}
           {phase === "completed" && <p className="mt-5 leading-8 text-white/80">این مشاوره انجام شده و نتیجهٔ آن در پرونده ثبت است.</p>}
           {phase === "cancelled" && <p className="mt-5 leading-8 text-white/80">این نوبت لغو شده است.</p>}
@@ -171,8 +171,8 @@ function Room() {
                 {video ? <Video size={19} /> : <Phone size={19} />}
                 ورود به تماس
               </button>
-              <p className="mt-3 text-xs leading-6 text-white/60">مرورگر برای استفاده از {video ? "دوربین و میکروفون" : "میکروفون"} از شما اجازه می‌گیرد.</p>
-              {otherIn && <p className="mt-3 text-sm font-semibold text-emerald-300">{info.other} در اتاق منتظر شماست.</p>}
+              <p className="mt-3 text-[0.8125rem] leading-6 text-white/65">مرورگر برای استفاده از {video ? "دوربین و میکروفون" : "میکروفون"} از شما اجازه می‌گیرد.</p>
+              {otherIn && <p className="mt-3 text-sm font-medium text-emerald-300">{info.other} در اتاق منتظر شماست.</p>}
             </>
           )}
           {error && (
@@ -185,7 +185,7 @@ function Room() {
               بازگشت به نوبت‌ها
             </Link>
           )}
-          <p className="mt-8 flex items-start gap-2 text-right text-xs leading-6 text-white/55">
+          <p className="mt-8 flex items-start gap-2 text-start text-[0.8125rem] leading-6 text-white/60">
             <ShieldCheck size={16} className="mt-1 shrink-0" />
             تا {toFa(LATE_WINDOW_MINUTES)} دقیقه پس از زمان نوبت می‌توانید وارد شوید. در نسخهٔ نهایی، تماس ضبط می‌شود و تا ۷ روز برای بیمار و مدیر کلینیک در دسترس است.
           </p>
@@ -197,18 +197,17 @@ function Room() {
   return (
     <Frame>
       {header}
-      <div className="relative mx-4 flex flex-1 flex-col items-center justify-center overflow-hidden rounded-3xl bg-white/5 pb-40 sm:mx-8 sm:pb-0">
-        <span className="relative grid h-24 w-24 sm:h-28 sm:w-28 place-items-center rounded-full bg-white/10 text-5xl font-bold">
-          {!otherIn && <span className="pulse-ring absolute inset-0 rounded-full bg-white/30" />}
+      <div className="relative mx-4 flex flex-1 flex-col items-center justify-center overflow-hidden rounded-2xl bg-white/5 pb-40 sm:mx-8 sm:pb-0">
+        <span className={`relative grid h-24 w-24 place-items-center rounded-full bg-white/10 text-5xl font-medium transition-shadow duration-200 sm:h-28 sm:w-28 ${otherIn ? "ring-2 ring-emerald-400/70" : ""}`}>
           <span className="relative">{info.other.replace(/^دکتر\s+/, "")[0]}</span>
         </span>
-        <p className="mt-5 text-xl font-extrabold">{info.other}</p>
-        <p className={`mt-1 text-sm ${otherIn ? "font-semibold text-emerald-300" : "text-white/70"}`} role="status">
+        <p className="mt-5 text-xl font-medium">{info.other}</p>
+        <p className={`mt-1 text-sm ${otherIn ? "font-medium text-emerald-300" : "text-white/70"}`} role="status">
           {otherIn ? "در اتاق تماس است" : "هنوز وارد اتاق نشده است"}
         </p>
-        <p className="mx-4 mt-4 max-w-md rounded-2xl bg-white/10 px-4 py-3 text-center text-xs leading-6 text-white/85 sm:mx-6 sm:mt-6 sm:text-sm sm:leading-7">صدا و تصویر هنوز از این صفحه میان دو طرف منتقل نمی‌شود؛ کلینیک برای برقراری تماس در زمان نوبت با شما هماهنگ می‌کند.</p>
+        <p className="mx-4 mt-4 max-w-md rounded-xl bg-white/10 px-4 py-3 text-center text-[0.8125rem] leading-6 text-white/85 sm:mx-6 sm:mt-6 sm:text-sm sm:leading-7">صدا و تصویر هنوز از این صفحه میان دو طرف منتقل نمی‌شود؛ کلینیک برای برقراری تماس در زمان نوبت با شما هماهنگ می‌کند.</p>
 
-        <div className="absolute bottom-4 left-4 grid h-36 w-28 place-items-center overflow-hidden rounded-2xl bg-ink text-center text-xs text-white/70 ring-1 ring-white/15 sm:h-44 sm:w-64" aria-label="تصویر شما">
+        <div className="absolute bottom-4 end-4 grid h-36 w-28 place-items-center overflow-hidden rounded-xl bg-black/40 text-center text-[0.8125rem] text-white/70 ring-1 ring-white/15 sm:h-44 sm:w-64" aria-label="تصویر شما">
           {showPreview ? <video ref={preview} autoPlay playsInline muted className="h-full w-full -scale-x-100 object-cover" /> : <span className="px-2 leading-6">{mediaError ? `دسترسی به ${video ? "دوربین یا میکروفون" : "میکروفون"} داده نشد` : !stream ? "در حال آماده‌سازی…" : video ? "دوربین خاموش است" : muted ? "میکروفون بسته است" : "میکروفون روشن است"}</span>}
         </div>
       </div>
@@ -222,7 +221,7 @@ function Room() {
             {cameraOff ? <VideoOff size={22} /> : <Video size={22} />}
           </button>
         )}
-        <button type="button" onClick={leave} className="flex h-14 items-center gap-2 rounded-full bg-red-500 px-6 font-bold hover:bg-red-600">
+        <button type="button" onClick={leave} className="flex h-14 items-center gap-2 rounded-full bg-red-600 px-6 font-medium hover:bg-red-700">
           <PhoneOff size={20} />
           پایان تماس
         </button>
@@ -232,5 +231,5 @@ function Room() {
 }
 
 function Frame({ children }: { children?: React.ReactNode }) {
-  return <main className="fade flex min-h-dvh flex-col bg-brand-900 text-white">{children}</main>;
+  return <main className="fade flex min-h-dvh flex-col bg-ink text-white">{children}</main>;
 }

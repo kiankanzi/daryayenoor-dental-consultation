@@ -91,58 +91,57 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-canvas lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      {/* the clinic: a soft mauve panel on wide screens */}
-      <aside className="relative hidden overflow-hidden bg-linear-to-b from-brand-100 via-brand-50 to-white px-14 py-12 lg:flex lg:flex-col">
-        <ArchDrawing className="pointer-events-none absolute -left-40 top-1/2 h-[96%] w-auto max-w-none -translate-y-1/2 opacity-40" />
-        <div className="relative flex items-center gap-4">
-          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-white shadow-(--shadow-soft)">
-            <Logo size={40} />
-          </span>
+      {/* the clinic, on wide screens: what happens after sign-in, over the dental arch drawn from the chart */}
+      <aside className="relative hidden overflow-hidden border-e border-line bg-white px-14 pt-10 lg:flex lg:flex-col">
+        <div className="flex items-center gap-3">
+          <Logo size={48} />
           <div>
-            <p className="text-lg font-extrabold leading-7">{CLINIC_NAME}</p>
-            <a href={`https://${CLINIC_SITE}`} target="_blank" rel="noreferrer" dir="ltr" className="text-sm text-brand-700 underline-offset-4 hover:underline">
+            <p className="font-semibold leading-7">{CLINIC_NAME}</p>
+            <a href={`https://${CLINIC_SITE}`} target="_blank" rel="noreferrer" dir="ltr" className="text-sm text-faint underline-offset-4 hover:text-ink hover:underline">
               {CLINIC_SITE}
             </a>
           </div>
         </div>
-        <div className="relative my-auto max-w-md py-10">
+        <div className="relative z-10 mt-[min(9vh,5rem)] max-w-md">
           <p className="eyebrow">مشاورهٔ آنلاین دندانپزشکی</p>
-          <h1 className="mt-4 text-[2.3rem] font-extrabold leading-[1.45]">مشاوره با دندانپزشک، بدون آمدن به کلینیک</h1>
-          <ol className="mt-10 space-y-5">
+          <h1 className="mt-3 text-[2.125rem] font-semibold leading-[1.4]">مشاوره با دندانپزشک، بدون آمدن به کلینیک</h1>
+          <ol className="mt-8 space-y-4">
             {STEPS.map((step, i) => (
-              <li key={i} className="flex gap-4">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-sm font-extrabold text-brand-700 shadow-(--shadow-soft)">{toFa(i + 1)}</span>
+              <li key={i} className="flex gap-3.5">
+                <span className="nums mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm text-muted ring-1 ring-line-strong">{toFa(i + 1)}</span>
                 <span className="leading-8 text-muted">{step}</span>
               </li>
             ))}
           </ol>
+          <ClinicContact className="mt-8" />
         </div>
-        <ClinicContact className="relative" />
+        {/* the upper arch rises from the foot of the panel, clear of the text; short screens leave it out */}
+        <ArchDrawing className="pointer-events-none absolute inset-x-0 bottom-0 mx-auto h-[min(36rem,68vh)] w-auto max-w-none translate-y-1/2 [@media(max-height:720px)]:hidden" />
       </aside>
 
       {/* the form */}
       <main className="flex min-h-screen flex-col px-5 pb-10 pt-8 sm:px-10 lg:min-h-0 lg:justify-center lg:py-12">
         <div className="mx-auto w-full max-w-[25rem]">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <Logo size={52} />
+            <Logo size={48} />
             <div>
-              {/* on a phone the clinic's name is the page's heading; on a wide screen the plum panel has it */}
-              <h1 className="font-extrabold leading-6">{CLINIC_NAME}</h1>
-              <p className="text-sm text-muted">مشاورهٔ آنلاین دندانپزشکی</p>
+              {/* on a phone the clinic's name is the page's heading; on a wide screen the side panel has it */}
+              <h1 className="font-semibold leading-6">{CLINIC_NAME}</h1>
+              <p className="text-sm text-faint">مشاورهٔ آنلاین دندانپزشکی</p>
             </div>
           </div>
           <div className="card p-6 sm:p-8">
           {!mobile ? (
             // the first view is there at once; it only fades in when someone comes back to it
             <form key="mobile" onSubmit={submitMobile} noValidate className={cameBack ? "fade" : undefined}>
-              <h2 className="text-[1.6rem] font-extrabold leading-snug">ورود یا ثبت‌نام</h2>
+              <h2 className="text-2xl font-semibold">ورود یا ثبت‌نام</h2>
               <p className="mt-2 text-muted">شماره موبایل خود را وارد کنید تا کد تأیید برایتان پیامک شود.</p>
-              <label htmlFor="mobile" className="mt-7 block text-sm font-semibold">
+              <label htmlFor="mobile" className="mt-6 block text-[0.9375rem] font-medium">
                 شماره موبایل
               </label>
               <input
                 id="mobile"
-                className="field mt-2 text-left text-lg tracking-wider"
+                className="field nums mt-2 text-end text-lg"
                 dir="ltr"
                 type="tel"
                 inputMode="numeric"
@@ -159,28 +158,28 @@ export default function LoginPage() {
                   {error}
                 </p>
               )}
-              <button type="submit" className="btn btn-primary mt-6 w-full !py-3.5" disabled={busy || !mobileInput.trim()}>
+              <button type="submit" className="btn btn-primary mt-6 w-full !min-h-12" disabled={busy || !mobileInput.trim()}>
                 {busy && <Spinner />}
                 {busy ? "در حال ارسال…" : "دریافت کد تأیید"}
               </button>
-              <p className="mt-5 text-sm leading-7 text-muted">اگر قبلاً ثبت‌نام کرده‌اید، با همین شماره وارد پروندهٔ خود می‌شوید.</p>
+              <p className="mt-5 text-sm leading-7 text-faint">اگر قبلاً ثبت‌نام کرده‌اید، با همین شماره وارد پروندهٔ خود می‌شوید.</p>
             </form>
           ) : (
             <form key="code" onSubmit={submitCode} noValidate className="rise">
-              <h2 className="text-2xl font-extrabold">کد تأیید را وارد کنید</h2>
+              <h2 className="text-2xl font-semibold">کد تأیید را وارد کنید</h2>
               <p className="mt-2 text-muted">
                 کد {toFa(OTP_LENGTH)} رقمی به شمارهٔ{" "}
-                <span dir="ltr" className="font-semibold text-ink">
+                <span dir="ltr" className="font-medium text-ink">
                   {formatMobile(mobile)}
                 </span>{" "}
                 پیامک شد.
               </p>
 
               {demoCode && (
-                <div className="mt-5 flex items-center gap-3 rounded-xl border border-gold-200 bg-gold-50 px-4 py-3" role="status">
-                  <p className="min-w-0 flex-1 text-sm text-ink">
+                <div className="mt-5 flex items-center gap-3 rounded-xl bg-note px-4 py-3" role="status">
+                  <p className="min-w-0 flex-1 text-sm text-note-ink">
                     کد ورود شما
-                    <span dir="ltr" className="mr-2 font-extrabold tracking-[0.3em] text-brand-700">
+                    <span dir="ltr" className="nums ms-2 text-base font-semibold tracking-[0.2em] text-ink">
                       {toFa(demoCode)}
                     </span>
                   </p>
@@ -190,7 +189,7 @@ export default function LoginPage() {
                 </div>
               )}
 
-              <label htmlFor="code" className="mt-6 block text-sm font-semibold">
+              <label htmlFor="code" className="mt-6 block text-[0.9375rem] font-medium">
                 کد تأیید
               </label>
               <div key={shakes} className={`relative mt-2 ${shakes ? "shake" : ""}`} dir="ltr">
@@ -198,12 +197,8 @@ export default function LoginPage() {
                   {Array.from({ length: OTP_LENGTH }, (_, i) => {
                     const active = focused && i === Math.min(code.length, OTP_LENGTH - 1);
                     return (
-                      <span key={i} className={`grid h-14 place-items-center rounded-xl border bg-white text-2xl font-bold transition-[border-color,box-shadow] duration-150 ${error ? "border-danger" : active ? "border-brand-600 shadow-[0_0_0_3px_var(--color-brand-100)]" : code[i] ? "border-gold-500" : "border-line-strong"}`}>
-                        {code[i] && (
-                          <span key={code[i] + i} className="pop">
-                            {toFa(code[i])}
-                          </span>
-                        )}
+                      <span key={i} className={`grid h-14 place-items-center rounded-xl border bg-white text-2xl font-medium transition-[border-color,box-shadow] ${error ? "border-danger" : active ? "border-brand-600 shadow-[inset_0_0_0_1px_var(--color-brand-600)]" : "border-line-strong"}`}>
+                        {code[i] && toFa(code[i])}
                       </span>
                     );
                   })}
@@ -228,7 +223,7 @@ export default function LoginPage() {
                   {error}
                 </p>
               )}
-              <button type="submit" className="btn btn-primary mt-6 w-full !py-3.5" disabled={busy || code.length !== OTP_LENGTH}>
+              <button type="submit" className="btn btn-primary mt-6 w-full !min-h-12" disabled={busy || code.length !== OTP_LENGTH}>
                 {busy && <Spinner />}{busy ? "در حال بررسی…" : "تأیید و ورود"}
               </button>
               <div className="mt-3 flex items-center justify-between text-sm">
@@ -253,8 +248,8 @@ export default function LoginPage() {
           </div>
           <ol className="mt-8 space-y-4 lg:hidden">
             {STEPS.map((step, i) => (
-              <li key={i} className="flex gap-3 text-sm">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand-100 text-xs font-extrabold text-brand-700">{toFa(i + 1)}</span>
+              <li key={i} className="flex gap-3 text-[0.9375rem]">
+                <span className="nums grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm text-muted ring-1 ring-line-strong">{toFa(i + 1)}</span>
                 <span className="leading-7 text-muted">{step}</span>
               </li>
             ))}
@@ -277,9 +272,9 @@ function ClinicContact({ className }: { className: string }) {
     <dl className={`space-y-1 text-sm leading-7 text-muted ${className}`} data-clinic-contact>
       {info.phone && (
         <div className="flex gap-2">
-          <dt className={`shrink-0 font-semibold text-ink`}>تلفن:</dt>
+          <dt className="shrink-0 text-ink">تلفن:</dt>
           <dd dir="ltr">
-            <a href={`tel:${info.phone.replace(/[^0-9+]/g, "")}`} className="hover:text-brand-700">
+            <a href={`tel:${info.phone.replace(/[^0-9+]/g, "")}`} className="underline-offset-4 hover:text-ink hover:underline">
               {toFa(info.phone)}
             </a>
           </dd>
@@ -287,19 +282,19 @@ function ClinicContact({ className }: { className: string }) {
       )}
       {info.hours && (
         <div className="flex gap-2">
-          <dt className={`shrink-0 font-semibold text-ink`}>ساعات پاسخ‌گویی:</dt>
+          <dt className="shrink-0 text-ink">ساعات پاسخ‌گویی:</dt>
           <dd>{info.hours}</dd>
         </div>
       )}
       {info.address && (
         <div className="flex gap-2">
-          <dt className={`shrink-0 font-semibold text-ink`}>نشانی:</dt>
+          <dt className="shrink-0 text-ink">نشانی:</dt>
           <dd>{info.address}</dd>
         </div>
       )}
       {info.licence && (
         <div className="flex gap-2">
-          <dt className={`shrink-0 font-semibold text-ink`}>شمارهٔ پروانه:</dt>
+          <dt className="shrink-0 text-ink">شمارهٔ پروانه:</dt>
           <dd>{toFa(info.licence)}</dd>
         </div>
       )}

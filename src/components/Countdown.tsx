@@ -32,7 +32,7 @@ export default function CountdownRing({ left, size = "h-32 w-32" }: { left: numb
         <circle cx={60} cy={60} r={R} fill="none" stroke="var(--color-brand-100)" strokeWidth={7} />
         <circle cx={60} cy={60} r={R} fill="none" stroke="var(--color-brand-600)" strokeWidth={7} strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - fraction)} style={{ transition: "stroke-dashoffset 1s linear" }} />
       </svg>
-      <p dir="ltr" className="absolute inset-0 grid place-items-center text-2xl font-extrabold tabular-nums text-brand-700">
+      <p dir="ltr" className="absolute inset-0 grid place-items-center text-2xl font-medium tabular-nums text-ink">
         {toFa(mm)}:{toFa(ss)}
       </p>
     </div>

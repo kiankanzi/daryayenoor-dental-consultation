@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type CSSProperties } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Check, Plus, Trash2 } from "lucide-react";
 import { useSession } from "@/components/SessionProvider";
 import { PageHeader, Switch } from "@/components/ui";
 import { ApiError, setMyHours, type DayHours } from "@/lib/api";
@@ -70,14 +70,14 @@ export default function SchedulePage() {
                         <span className="text-muted">تا</span>
                         <TimeSelect label={`پایان ${WEEKDAYS[day]}`} value={h.to} onChange={(to) => change(hours.map((x, i) => (i === index ? { ...x, to } : x)))} />
                         {ranges.length > 1 && (
-                          <button type="button" aria-label="حذف این بازه" onClick={() => change(hours.filter((_, i) => i !== index))} className="grid h-8 w-8 place-items-center rounded-full text-faint hover:bg-brand-50 hover:text-danger">
+                          <button type="button" aria-label="حذف این بازه" onClick={() => change(hours.filter((_, i) => i !== index))} className="grid h-10 w-10 place-items-center rounded-full text-faint hover:bg-raised hover:text-danger">
                             <Trash2 size={15} />
                           </button>
                         )}
                       </div>
                     ))}
                     {ranges.length < 3 && (
-                      <button type="button" onClick={() => change([...hours, { day, from: "16:00", to: "19:00" }])} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-brand-600 hover:bg-brand-50">
+                      <button type="button" onClick={() => change([...hours, { day, from: "16:00", to: "19:00" }])} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[0.8125rem] font-medium text-muted hover:bg-raised hover:text-ink">
                         <Plus size={14} />
                         بازهٔ دیگر در همین روز
                       </button>
@@ -98,20 +98,20 @@ export default function SchedulePage() {
           <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>
             {busy && <Spinner />}{busy ? "در حال ذخیره…" : "ذخیرهٔ ساعات کاری"}
           </button>
-          {saved && <span className="text-sm font-semibold text-emerald-700">ذخیره شد.</span>}
+          {saved && <span className="inline-flex items-center gap-1.5 text-sm text-ink"><Check size={16} className="text-emerald-600" />ذخیره شد.</span>}
           <p className="text-sm text-muted">
             {toFa(slots)} نوبت {toFa(SLOT_MINUTES)} دقیقه‌ای در هفته
           </p>
         </div>
-        <p className="mt-3 text-xs leading-6 text-muted">تغییر ساعات کاری، نوبت‌هایی را که قبلاً رزرو شده‌اند لغو نمی‌کند.</p>
+        <p className="mt-3 text-[0.8125rem] leading-6 text-faint">تغییر ساعات کاری، نوبت‌هایی را که قبلاً رزرو شده‌اند لغو نمی‌کند.</p>
       </section>
 
       <section className="card flex flex-wrap items-center gap-x-6 gap-y-2 p-5 sm:p-7" style={{ "--i": 2 } as CSSProperties}>
         <div>
-          <h2 className="font-extrabold">هزینهٔ مشاوره</h2>
+          <h2 className="font-medium">هزینهٔ مشاوره</h2>
           <p className="text-sm text-muted">هزینهٔ هر نوبت مشاوره با شما. این مبلغ را مدیریت کلینیک تعیین می‌کند.</p>
         </div>
-        <p className="mr-auto text-xl font-extrabold tabular-nums text-brand-700">{formatToman(user.fee ?? 0)}</p>
+        <p className="ms-auto text-xl font-medium tabular-nums text-ink">{formatToman(user.fee ?? 0)}</p>
       </section>
     </>
   );

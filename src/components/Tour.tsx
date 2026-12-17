@@ -138,13 +138,13 @@ export default function Tour({ steps, onClose, label = "راهنمای پنل" }
         aria-labelledby="tour-title"
         aria-describedby="tour-text"
         tabIndex={-1}
-        className="tour-card fixed w-[min(23rem,calc(100vw-2rem))] rounded-3xl bg-white p-5 shadow-(--shadow-lift) outline-none sm:p-6"
+        className="tour-card fixed w-[min(23rem,calc(100vw-2rem))] rounded-2xl bg-white p-5 shadow-(--shadow-lift) outline-none sm:p-6"
         style={place ? { top: place.top, left: place.left } : { visibility: "hidden" }}
       >
-        <p className="text-xs font-semibold text-brand-600">
+        <p className="nums text-[0.8125rem] text-faint">
           {toFa(index + 1)} از {toFa(steps.length)}
         </p>
-        <h2 id="tour-title" className="mt-1 text-lg font-extrabold leading-8">
+        <h2 id="tour-title" className="mt-1 text-lg font-semibold">
           {step.title}
         </h2>
         <p id="tour-text" className="mt-1.5 text-sm leading-7 text-muted">
@@ -152,7 +152,7 @@ export default function Tour({ steps, onClose, label = "راهنمای پنل" }
         </p>
         <div className="mt-4 flex items-center gap-1" aria-hidden="true">
           {steps.map((_, i) => (
-            <span key={i} className={`h-1.5 rounded-full transition-[width,background-color] duration-300 ${i === index ? "w-5 bg-brand-500" : "w-1.5 bg-line-strong"}`} />
+            <span key={i} className={`h-1 rounded-full transition-[width,background-color] duration-200 ${i === index ? "w-5 bg-ink" : "w-1.5 bg-line-strong"}`} />
           ))}
         </div>
         <div className="mt-5 flex items-center gap-2">
@@ -165,7 +165,7 @@ export default function Tour({ steps, onClose, label = "راهنمای پنل" }
             </button>
           )}
           {!last && (
-            <button type="button" className="btn btn-quiet mr-auto !px-3 text-sm" onClick={() => onClose(false)} data-tour-skip>
+            <button type="button" className="btn btn-quiet ms-auto !px-3 text-sm" onClick={() => onClose(false)} data-tour-skip>
               رد شدن
             </button>
           )}

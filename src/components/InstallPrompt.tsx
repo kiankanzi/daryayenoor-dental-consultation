@@ -117,16 +117,16 @@ export default function InstallPrompt() {
       className="install-sheet fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-50 rounded-2xl border border-line bg-white p-4 shadow-(--shadow-lift) lg:hidden"
     >
       <div className="flex items-start gap-3">
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-canvas shadow-[inset_0_0_0_1px_rgb(224_193_137/0.6)]">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-line bg-white">
           <Logo size={34} title={null} />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 id="install-title" className="font-extrabold leading-7">
+          <h2 id="install-title" className="font-medium leading-7">
             دریای نور را به صفحهٔ اصلی گوشی اضافه کنید
           </h2>
           <p className="text-sm leading-6 text-muted">با یک لمس، تمام‌صفحه و مثل یک برنامه باز می‌شود.</p>
         </div>
-        <button type="button" onClick={later} aria-label="بستن" className="-m-1 grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted hover:bg-brand-50">
+        <button type="button" onClick={later} aria-label="بستن" className="-m-1 grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted hover:bg-raised">
           <X size={17} />
         </button>
       </div>
@@ -179,6 +179,6 @@ export default function InstallPrompt() {
 
 function Step({ n }: { n: string }) {
   return (
-    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-100 text-[11px] font-extrabold text-brand-700">{n}</span>
+    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[0.8125rem] font-medium text-muted ring-1 ring-line-strong">{n}</span>
   );
 }

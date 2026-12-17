@@ -47,7 +47,7 @@ export default function DoctorPatientsPage() {
         <section className="card p-4 sm:p-6" style={{ "--i": 1 } as CSSProperties}>
           <label className="relative block">
             <span className="sr-only">جست‌وجوی بیمار</span>
-            <Search size={18} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-faint" />
+            <Search size={18} className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-faint" />
             <input className="field !pr-11" placeholder="جست‌وجو با نام یا موبایل" value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>
           {shown && shown.length === 0 ? (
@@ -60,14 +60,14 @@ export default function DoctorPatientsPage() {
                 const lead = mine.some((c) => c.leadDoctorId === user.id);
                 return (
                   <li key={patient.id}>
-                    <Link href={`/doctor/patient?id=${patient.id}`} className="group flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl px-2 py-4 transition-colors hover:bg-brand-50/60">
-                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-100 font-bold text-brand-700">{patient.firstName?.[0]}</span>
+                    <Link href={`/doctor/patient?id=${patient.id}`} className="group flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl px-2 py-4 transition-colors hover:bg-canvas">
+                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised font-medium text-muted">{patient.firstName?.[0]}</span>
                       <span className="min-w-0">
-                        <span className="flex items-center gap-2 font-bold">
+                        <span className="flex items-center gap-2 font-medium">
                           {displayName(patient)}
                           {lead && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-700">
-                              <Star size={11} className="fill-brand-600 text-brand-600" />
+                            <span className="tag">
+                              <Star size={12} className="fill-gold-500 text-gold-600" />
                               پزشک اصلی
                             </span>
                           )}
@@ -77,11 +77,11 @@ export default function DoctorPatientsPage() {
                           {mine.map((c) => c.title).join("، ")}
                         </span>
                       </span>
-                      <span className="mr-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm text-muted">
-                        {next && <span className="font-semibold text-emerald-700">{formatDateTime(next.start)}</span>}
+                      <span className="ms-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm text-muted">
+                        {next && <span className="nums text-ink">{formatDateTime(next.start)}</span>}
                         {mine[0] && <StatusPill status={caseStatus(mine[0], appointments, plans)} />}
                       </span>
-                      <ChevronLeft size={18} className="shrink-0 text-faint transition-transform group-hover:-translate-x-1 group-hover:text-brand-600" />
+                      <ChevronLeft size={18} className="shrink-0 text-faint transition-colors group-hover:text-ink" />
                     </Link>
                   </li>
                 );

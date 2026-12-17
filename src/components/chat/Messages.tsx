@@ -83,7 +83,7 @@ function Inner({ base, empty, hint, patientFile }: Props) {
     <>
       <div className={`space-y-6 ${openKey ? "hidden lg:block" : ""}`}>
         {fileHref && (
-          <Link href={fileHref} className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-brand-600">
+          <Link href={fileHref} className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink">
             <ArrowRight size={16} />
             پروندهٔ بیمار
           </Link>
@@ -101,30 +101,30 @@ function Inner({ base, empty, hint, patientFile }: Props) {
             <ul>
               {threads.map((t) => (
                 <li key={t.key}>
-                  <Link href={href(t.key)} scroll={false} aria-current={t.key === openKey ? "true" : undefined} className={`flex items-center gap-3 rounded-2xl px-3 py-3 transition-colors ${t.key === openKey ? "bg-brand-50" : "hover:bg-brand-50/60"}`} data-thread-link={t.key}>
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-100 font-bold text-brand-700">{t.title.replace(/^دکتر /, "")[0]}</span>
+                  <Link href={href(t.key)} scroll={false} aria-current={t.key === openKey ? "true" : undefined} className={`flex items-center gap-3 rounded-xl px-3 py-3 transition-colors ${t.key === openKey ? "bg-raised" : "hover:bg-canvas"}`} data-thread-link={t.key}>
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised font-medium text-muted">{t.title.replace(/^دکتر /, "")[0]}</span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline gap-2">
-                        <span className="truncate font-bold">{t.title}</span>
-                        {t.last && <span className="mr-auto shrink-0 text-[11px] text-faint">{dayLabel(t.last.at) === "امروز" ? formatTime(t.last.at) : dayLabel(t.last.at)}</span>}
+                        <span className="truncate font-medium">{t.title}</span>
+                        {t.last && <span className="ms-auto shrink-0 text-xs text-faint">{dayLabel(t.last.at) === "امروز" ? formatTime(t.last.at) : dayLabel(t.last.at)}</span>}
                       </span>
                       <span className="flex items-center gap-2">
-                        <span className={`truncate text-sm ${t.unread ? "font-semibold text-ink" : "text-muted"}`}>{t.last ? `${t.last.mine ? "شما: " : ""}${t.last.text}` : t.subtitle}</span>
+                        <span className={`truncate text-sm ${t.unread ? "font-medium text-ink" : "text-muted"}`}>{t.last ? `${t.last.mine ? "شما: " : ""}${t.last.text}` : t.subtitle}</span>
                         {t.unread > 0 && (
-                          <span className="mr-auto shrink-0 rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                          <span className="nums ms-auto shrink-0 rounded-md bg-ink px-1.5 text-xs font-medium leading-5 text-white">
                             {toFa(t.unread)}
                             <span className="sr-only"> پیام خوانده‌نشده</span>
                           </span>
                         )}
-                        {!t.participant && <Eye size={14} className="mr-auto shrink-0 text-faint" aria-label="فقط مشاهده" />}
+                        {!t.participant && <Eye size={14} className="ms-auto shrink-0 text-faint" aria-label="فقط مشاهده" />}
                       </span>
-                      {t.last && <span className="block truncate text-xs text-faint">{t.subtitle}</span>}
+                      {t.last && <span className="block truncate text-[0.8125rem] text-faint">{t.subtitle}</span>}
                     </span>
                   </Link>
                 </li>
               ))}
             </ul>
-            {hint && <p className="px-3 pb-2 pt-3 text-xs leading-6 text-muted">{hint}</p>}
+            {hint && <p className="px-3 pb-2 pt-3 text-[0.8125rem] leading-6 text-faint">{hint}</p>}
           </section>
 
           {openKey && openPatient && openPeer ? <Conversation key={openKey} patientId={openPatient} peer={openPeer} backHref={only && fileHref ? fileHref : href()} /> : <section className="card hidden lg:block" />}

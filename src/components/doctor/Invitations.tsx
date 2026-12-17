@@ -13,10 +13,10 @@ export default function Invitations({ invitations, onChange }: { invitations: In
       {invitations.map(({ referral: r, patientName, patientAge, caseTitle, complaint, from }) => {
         const status = referralStatus(r);
         return (
-          <li key={r.id} className="rise rounded-2xl border border-line p-4 sm:p-5">
+          <li key={r.id} className="card rise p-4 sm:p-5">
             <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
               <div>
-                <p className="font-bold">
+                <p className="font-medium">
                   {patientName}
                   {patientAge !== null && <span className="font-normal text-muted">، {toFa(patientAge)} ساله</span>}
                 </p>
@@ -25,17 +25,20 @@ export default function Invitations({ invitations, onChange }: { invitations: In
                   {caseTitle && <>، مشاورهٔ «{caseTitle}»</>}
                 </p>
               </div>
-              <span className={`mr-auto rounded-full px-2.5 py-1 text-xs font-semibold ${status === "answered" ? "bg-emerald-50 text-emerald-700" : "bg-note text-note-ink"}`}>{REFERRAL_STATUS_LABEL[status]}</span>
+              <span className="tag ms-auto">
+                <span className={`h-1.5 w-1.5 rounded-full ${status === "answered" ? "bg-emerald-600" : "bg-amber-500"}`} aria-hidden="true" />
+                {REFERRAL_STATUS_LABEL[status]}
+              </span>
             </div>
             {complaint && <p className="mt-2 text-sm leading-7 text-muted">مشکل بیمار: {complaint}</p>}
-            <p className="mt-2 whitespace-pre-line rounded-xl bg-brand-50 px-4 py-2.5 text-sm leading-7">{r.note}</p>
+            <p className="mt-3 whitespace-pre-line leading-7">{r.note}</p>
             {r.reply && (
-              <p className="mt-2 whitespace-pre-line rounded-xl px-4 py-2.5 text-sm leading-7 ring-1 ring-line">
-                <span className="block text-xs font-semibold text-brand-700">پاسخ شما</span>
-                {r.reply}
-              </p>
+              <div className="mt-3 border-s-2 border-line-strong ps-4">
+                <p className="text-sm text-muted">پاسخ شما</p>
+                <p className="mt-1 whitespace-pre-line leading-7">{r.reply}</p>
+              </div>
             )}
-            <Link href={`/doctor/patient?id=${r.patientId}`} className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-brand-600 hover:underline">
+            <Link href={`/doctor/patient?id=${r.patientId}`} className="mt-4 inline-flex min-h-10 items-center gap-2 text-sm font-medium text-ink underline-offset-4 hover:underline">
               <FolderOpen size={16} />
               پرونده و تاریخچهٔ بیمار
             </Link>
