@@ -374,6 +374,11 @@ The launch host runs PHP and MySQL only, so the server also exists in PHP (`php/
 rules, the same addresses and the same database tables. The pages are the same, exported as plain
 files.
 
+GitHub builds the package from every change to `main` (`.github/workflows/php-package.yml`), checks
+it against a real MySQL database (`tests/php-smoke.js`), and publishes it as
+[daryayenoor-site.zip](https://github.com/kiankanzi/daryayenoor-dental-consultation/releases/download/php-package/daryayenoor-site.zip),
+replaced by each new build. To build it yourself:
+
 ```bash
 npm run build:php
 ```
@@ -454,6 +459,12 @@ E2E_MYSQL_URL=mysql://user:password@localhost:3306/clinic_e2e npm run test:e2e -
 
 ```bash
 E2E_MYSQL_URL=mysql://user:password@127.0.0.1:3306/clinic_php E2E_MYSQL_URL_2=mysql://user:password@127.0.0.1:3306/clinic_php2 npm run test:e2e -- --mode=php
+```
+
+A shorter check of the PHP package, the one GitHub runs before publishing it (one empty database):
+
+```bash
+SMOKE_MYSQL_URL=mysql://user:password@127.0.0.1:3306/clinic_smoke node tests/php-smoke.js
 ```
 
 On MySQL 8, the tests' own database connection (which wipes and edits the data) will not sign in over
@@ -560,6 +571,7 @@ npm run build:php
 | `php/api/_lib/server.php`, `store.php`, `session.php`, `sms.php`, `settings.php` | Running an action and saving it, the MySQL tables, the session cookie, sms.ir, reading the settings |
 | `php/config.example.php`, `php/*.htaccess` | The settings file to fill in on the host; the Apache rules for the package |
 | `scripts/export-php-data.js`, `scripts/build-php.js` | Copying the fixed lists for PHP; building the package (`npm run build:php`) |
+| `.github/workflows/php-package.yml`, `tests/php-smoke.js` | Building, checking and publishing the package on GitHub after every change to `main` |
 | `src/components/ui.tsx`, `Segmented.tsx` | Shared interface pieces |
 | `src/components/Brand.tsx`, `public/logo.svg`, `public/arch.svg` | The logo, clinic name, and the arch drawing on the sign-in screen (`scripts/make-arch-svg.js` redraws it from the chart's geometry) |
 | `src/components/InstallPrompt.tsx` | The add-to-home-screen sheet on phones |

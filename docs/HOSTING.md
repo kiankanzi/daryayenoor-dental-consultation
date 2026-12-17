@@ -13,7 +13,7 @@ in the same commit.
 
 | | Today (Vercel, for testing) | At launch (the real host) |
 |---|---|---|
-| App | Vercel builds every push to `main` (Node.js server) | `npm run build:php` makes a package; it is uploaded to the host (PHP server) |
+| App | Vercel builds every push to `main` (Node.js server) | GitHub builds a package from every push to `main`; it is downloaded and uploaded to the host (PHP server) |
 | Database | Neon PostgreSQL, connected in the Vercel project | MySQL 8.0 or newer (or MariaDB 10.11 or newer) on the same host |
 | Login codes | On the screen (test mode) | By SMS through sms.ir |
 | Calls | Call room and timing only | Sound, picture and 7-day recording through our own media server |
@@ -92,14 +92,20 @@ My estimates, to be checked against real use:
 
 ## Putting it on the host
 
-**1. Build the package** (on a computer with Node.js 22; not on the host):
+**1. Download the package.** GitHub builds it from every change to `main`, checks it against a real
+MySQL database, and publishes it at one address that always holds the newest version:
 
-```bash
-npm ci
-npm run build:php
-```
+<https://github.com/kiankanzi/daryayenoor-dental-consultation/releases/download/php-package/daryayenoor-site.zip>
 
-This makes `dist/public_html` (and the same as `dist/daryayenoor-site.zip`):
+(It is also on the repository's page under *Releases → Package for the PHP host*, which says which
+change it was built from. If the newest change is missing, the build failed: *Actions → PHP host
+package* shows why, and the previous package stays in place.) `BUILD.txt` in the zip says when and from
+which commit it was built.
+
+To build it yourself instead, on a computer with Node.js 22 (not on the host): `npm ci`, then
+`npm run build:php`, which writes the same into `dist/`.
+
+The zip holds:
 
 | In the package | What it is |
 |---|---|
@@ -107,8 +113,10 @@ This makes `dist/public_html` (and the same as `dist/daryayenoor-site.zip`):
 | `api/` | The PHP server. `api/_lib` holds its code and is never served. |
 | `.htaccess` | https, security headers, caching, the 404 page |
 | `clinic-config.example.php` (beside `public_html`, not in it) | The settings file to fill in |
+| `BUILD.txt` (beside `public_html`) | When and from which change the package was built |
 
-To serve the app under a sub-path (`daryayenoorclinic.com/consult`) instead of a subdomain, build with
+The package is made for a subdomain (`consult.daryayenoorclinic.com`) or the top of a domain. To serve
+the app under a sub-path (`daryayenoorclinic.com/consult`) instead, build it yourself with
 `NEXT_PUBLIC_BASE_PATH=/consult npm run build:php` and upload into that folder.
 
 **2. Create the database.** In cPanel → *MySQL Databases*: a database (say `account_clinic`), a user
@@ -181,8 +189,6 @@ in both; the tests, run against both, catch one that is not.
 
 ## What I will prepare once you choose a provider
 
-- A GitHub Actions workflow that builds the package on every change, so it can be downloaded and
-  uploaded without a computer with Node.js.
 - The nginx rules, if the host does not read `.htaccess` files.
 - The media server and the relay for calls, when calls are built.
 - Moving files to object storage, if the database grows too large for the plan.

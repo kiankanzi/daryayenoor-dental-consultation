@@ -1,0 +1,77 @@
+name: PHP host package
+
+# Builds the package for the PHP and MySQL host on every change to main, checks it against a real
+# MySQL database, and publishes it at one fixed address:
+#   https://github.com/kiankanzi/daryayenoor-dental-consultation/releases/download/php-package/daryayenoor-site.zip
+# The package holds no settings and no keys: those are filled in on the host (docs/HOSTING.md).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# a newer change replaces a build still running
+concurrency:
+  group: php-package
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root-for-the-check
+          MYSQL_DATABASE: clinic
+          MYSQL_USER: clinic
+          MYSQL_PASSWORD: clinic-for-the-check
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:php
+
+      - name: The PHP code is valid, and PHP has what the server needs
+        run: |
+          php --version
+          for ext in pdo_mysql curl mbstring json; do php -m | grep -qix "$ext" || { echo "PHP lacks $ext"; exit 1; }; done
+          find dist/public_html/api -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+
+      - name: The package works against MySQL
+        env:
+          SMOKE_MYSQL_URL: mysql://clinic:clinic-for-the-check@127.0.0.1:3306/clinic
+        run: node tests/php-smoke.js
+
+      - name: Publish the zip
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=php-package
+          notes="The clinic for a PHP and MySQL host (cPanel), built from commit ${GITHUB_SHA::7} on $(date -u '+%Y-%m-%d %H:%M UTC').
+
+          Download daryayenoor-site.zip below. In it:
+          - public_html: everything that goes into the site's folder on the host
+          - clinic-config.example.php: the settings to fill in and save as clinic-config.php one folder above it
+          - BUILD.txt: which version this is
+
+          The steps are in docs/HOSTING.md, \"Putting it on the host\". This release is replaced by every change to main."
+          # the tag follows the newest build
+          git tag -f "$tag"
+          git push -f origin "refs/tags/$tag"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" dist/daryayenoor-site.zip --clobber
+            gh release edit "$tag" --title "Package for the PHP host" --notes "$notes"
+          else
+            gh release create "$tag" dist/daryayenoor-site.zip --title "Package for the PHP host" --notes "$notes"
+          fi

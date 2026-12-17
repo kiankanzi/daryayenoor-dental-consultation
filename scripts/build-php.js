@@ -34,11 +34,15 @@ fs.cpSync(path.join(root, "php", "api"), path.join(site, "api"), { recursive: tr
 fs.writeFileSync(path.join(site, ".htaccess"), fs.readFileSync(path.join(root, "php", "site.htaccess"), "utf8").replaceAll("__BASE__", base));
 fs.copyFileSync(path.join(root, "php", "next-static.htaccess"), path.join(site, "_next", "static", ".htaccess"));
 fs.copyFileSync(path.join(root, "php", "config.example.php"), path.join(dist, "clinic-config.example.php"));
+// which version this is, for whoever uploads it (beside public_html, not in it)
+let commit = process.env.GITHUB_SHA || "";
+try { commit = commit || execFileSync("git", ["rev-parse", "HEAD"], { cwd: root }).toString().trim(); } catch { /* not a git checkout */ }
+fs.writeFileSync(path.join(dist, "BUILD.txt"), `Daryayenoor online consultation, package for a PHP and MySQL host\nBuilt: ${new Date().toISOString()}\nCommit: ${commit || "unknown"}\nHow to put it on the host: docs/HOSTING.md, "Putting it on the host"\n`);
 // a settings file must never be part of what is uploaded into public_html
 for (const stray of ["config.php"]) fs.rmSync(path.join(site, "api", "_lib", stray), { force: true });
 
 try {
-  execFileSync("zip", ["-qr", path.join(dist, "daryayenoor-site.zip"), "public_html", "clinic-config.example.php"], { cwd: dist, stdio: "inherit" });
+  execFileSync("zip", ["-qr", path.join(dist, "daryayenoor-site.zip"), "public_html", "clinic-config.example.php", "BUILD.txt"], { cwd: dist, stdio: "inherit" });
   console.log(`\nReady: dist/public_html (and dist/daryayenoor-site.zip). See docs/HOSTING.md, "Putting it on the host".`);
 } catch {
   console.log(`\nReady: dist/public_html. (No zip was made: the zip command is not installed here.) See docs/HOSTING.md.`);
