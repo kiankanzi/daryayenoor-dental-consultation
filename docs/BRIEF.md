@@ -60,8 +60,11 @@ same phone + SMS code flow. Every action taken on a patient's behalf is logged w
 1. Enter phone number → receive SMS code → verify.
 2. Complete profile, kept minimal: first name, last name, **year of birth** and **sex**
    (one small field each). No day or month of birth and no national ID.
-3. Choose the doctor they would prefer to talk to, or press **"I'm not sure"**. The choice is
-   shown to the account manager and preselected in the case form; it can be changed there.
+3. Choose the **specialty** of the doctor they would like to talk to (for example general
+   dentist or oral surgeon), or press **"I'm not sure"**. Doctors' names are not shown at
+   sign-up; each specialty of the active doctors is offered once. The choice is shown to the
+   account manager; in the case form the doctors of that specialty are listed first and marked,
+   and when only one doctor has it, that doctor is preselected. It can be changed there.
 4. Confirmation screen with the **30-minute countdown above the notice**
    "an account manager will contact you within 30 minutes".
 5. Redirect to the home page, where the same countdown is shown. The patient is placed in the
@@ -167,7 +170,7 @@ been recorded.
    extracted tooth" or "temporary solution for the gap", chosen from suggestions and/or
    free text. Alternatively: "full check-up, no specific request".
 3. **The case's doctor.** Exactly **one** doctor is chosen when the case is created; the
-   patient's preferred doctor is preselected. Consulting doctors can be added only **after**
+   doctors of the specialty the patient asked for come first, and the only one is preselected. Consulting doctors can be added only **after**
    the case exists: by the account manager from the patient's file, or by a referral (step 5).
 4. **Booking.** A slot is chosen from the doctor's available hours on a Jalali calendar,
    with call type: voice or video. Once booked, a direct chat between patient and that
@@ -188,7 +191,7 @@ awaiting plan → plan published → closed.
 
 ## 8. Staff screens
 
-- **Account manager**: new-patient queue with countdown, each patient's preferred doctor and
+- **Account manager**: new-patient queue with countdown, each patient's wanted specialty and
   waiting messages; my patients; patient workspace (everything in section 5, with the forms);
   booking calendar.
 - **Doctor**: today's appointments, ongoing patients, working-hours editor, referrals
@@ -237,7 +240,7 @@ devices, SMS reminders and patient self-service.
 
 | Part of the brief | Status |
 |---|---|
-| Login, onboarding, preferred doctor, 30-minute promise, queue | Built. The code is shown on screen until the sms.ir key is set on the host; then it is sent by SMS (built, not yet tried against the real sms.ir). |
+| Login, onboarding, wanted specialty, 30-minute promise, queue | Built. The code is shown on screen until the sms.ir key is set on the host; then it is sent by SMS (built, not yet tried against the real sms.ir). |
 | Locked panel before the call | Built: greyed-out areas with the notice, chat open, unlocks when the account manager records the call. |
 | Patient home (section 5) | Built: chart (demo animation while locked), account manager, next appointment with join button, plans, documents, messages, payments, history, notices. |
 | Tooth chart (section 6) | Built: both views on every chart, anatomical teeth (cusps, grooves, pulp, roots, gums), permanent, primary and mixed dentition, states, areas, who recorded what and when, a timeline slider and a dated list. Shows the mouth as it is now, with planned treatment as outlines, and gum conditions (bleeding, inflammation, swelling, abscess, recession, pockets) on the gums. Display only. |

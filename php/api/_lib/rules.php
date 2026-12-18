@@ -156,6 +156,13 @@ function db_write(stdClass $db): void
 
 /* ---- people ---- */
 
+/** The specialties of the active doctors, each once, as the sign-up page offers them. */
+function specialties_of(array $users): array
+{
+    $doctors = keep($users, fn($u) => get($u, 'role') === 'doctor' && !truthy(get($u, 'disabledAt')));
+    return unique(keep(each_to($doctors, fn($d) => is_string(get($d, 'specialty')) ? trim_js(get($d, 'specialty')) : ''), fn($s) => $s !== ''));
+}
+
 function display_name(?object $u): string
 {
     if ($u === null) return '';

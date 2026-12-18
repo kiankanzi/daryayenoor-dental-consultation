@@ -1,4 +1,4 @@
-// The whole path of one patient: sign-up with a preferred doctor, the locked panel and the demo while waiting,
+// The whole path of one patient: sign-up with a wanted specialty (never a doctor's name), the locked panel and the demo while waiting,
 // the account manager taking the patient on and recording the call, the case form with several problems and one doctor,
 // the doctor's diagnosis form, a plain-text referral with automatic access, the treatment plan, working hours,
 // recording the call; and what the patient then sees, including the chart's timeline.
@@ -53,12 +53,14 @@ const P = '09125014873', C = '09351962084', D1 = '09126408137', D2 = '0938275194
     await shot('01-signup-details', 400);
     await page.click('button[type=submit]');
 
-    // step 2: the doctor the patient would like, or "not sure"
-    await page.waitForSelector('text=ترجیح می‌دهید با کدام پزشک صحبت کنید؟');
-    check('three doctors and a "not sure" button are offered', await page.locator('[role=radio]').count() === 3 && await page.locator('button:has-text("مطمئن نیستم")').count() === 1);
+    // step 2: the kind of doctor the patient would like, or "not sure"; no doctor is named
+    await page.waitForSelector('text=می‌خواهید با پزشک کدام تخصص صحبت کنید؟');
+    check('three specialties and a "not sure" button are offered', await page.locator('[role=radio]').count() === 3 && await page.locator('button:has-text("مطمئن نیستم")').count() === 1);
+    const step2 = await page.textContent('main');
+    check('no doctor is named at sign-up', !/دکتر|رزا|آزادبخت|شفق/.test(step2));
     check('finishing needs a choice', await page.locator('button:has-text("پایان ثبت‌نام")').isDisabled());
-    await page.click('[role=radio]:has-text("رزا")');
-    await shot('02-signup-doctor', 400);
+    await page.click('[role=radio]:has-text("دندانپزشک عمومی")');
+    await shot('02-signup-specialty', 400);
     await page.click('button:has-text("پایان ثبت‌نام")');
 
     // the confirmation: the countdown sits above the notice
@@ -67,7 +69,7 @@ const P = '09125014873', C = '09351962084', D1 = '09126408137', D2 = '0938275194
     const timerBox = await page.locator('[role=timer]').boundingBox();
     const noticeBox = await page.locator('p:has-text("حداکثر تا")').boundingBox();
     check('welcome: countdown above the notice', timerBox.y + timerBox.height <= noticeBox.y);
-    check('welcome names the chosen doctor', await page.locator('text=دکتر رزا رضایی').count() === 1);
+    check('welcome names the chosen specialty, not a doctor', await page.locator('main >> text=نوبت مشاوره با دندانپزشک عمومی').count() === 1 && !(await page.textContent('main')).includes('دکتر'));
     await shot('03-welcome', 700);
     await page.click('text=رفتن به صفحهٔ من'); await page.waitForURL(/\/home/);
 
@@ -115,8 +117,8 @@ const P = '09125014873', C = '09351962084', D1 = '09126408137', D2 = '0938275194
     await page.click('button[aria-label="فرستادن پیام"]');
     await page.waitForSelector('section[data-thread] li:has-text("سلام، دندان عقب سمت راستم درد می‌کند.")');
     await shot('06-chat-while-waiting', 600);
-    await nav('account'); await page.waitForSelector('dl >> text=دکتر رزا رضایی');
-    check('profile shows year of birth and the preferred doctor', await page.locator('dl >> text=۱۳۷۲').count() === 1 && await page.locator('dl >> text=دکتر رزا رضایی').count() === 1 && await page.locator('text=کد ملی').count() === 0);
+    await nav('account'); await page.waitForSelector('dl >> text=دندانپزشک عمومی');
+    check('profile shows year of birth and the wanted specialty', await page.locator('dl >> text=۱۳۷۲').count() === 1 && await page.locator('dl >> text=دندانپزشک عمومی').count() === 1 && await page.locator('dl >> text=دکتر').count() === 0 && await page.locator('text=کد ملی').count() === 0);
     await page.goto(B + '/doctor/'); await page.waitForURL(/\/home/);
     say('patient blocked from doctor area: ok');
     await logout();
@@ -125,7 +127,7 @@ const P = '09125014873', C = '09351962084', D1 = '09126408137', D2 = '0938275194
     await login(C);
     await page.waitForURL(/\/consultant/);
     await page.waitForSelector('[data-preferred]');
-    check('queue shows the preferred doctor', (await page.textContent('[data-preferred]')).includes('دکتر رزا رضایی'));
+    check('queue shows the wanted specialty', (await page.textContent('[data-preferred]')).includes('تخصص دلخواه: دندانپزشک عمومی'));
     check('queue shows the waiting message', await page.locator('[data-waiting-messages]').count() === 1);
     await shot('07-queue', 500);
     await page.click('text=پذیرش بیمار');
@@ -174,7 +176,7 @@ const P = '09125014873', C = '09351962084', D1 = '09126408137', D2 = '0938275194
     await page.click('button:has-text("نگه داشتن دندان تا حد امکان")');
     await page.click('button:has-text("ادامه")');
     await page.waitForSelector('[role=radiogroup][aria-label="پزشک مشاوره"]');
-    check('the preferred doctor is preselected and marked', await page.locator('[role=radio][aria-checked=true]:has-text("رزا"):has-text("ترجیح بیمار")').count() === 1);
+    check('the one doctor of the wanted specialty is preselected, listed first and marked', await page.locator('[role=radio][aria-checked=true]:has-text("رزا"):has-text("تخصص دلخواه بیمار")').count() === 1 && (await page.locator('[role=radio]').first().textContent()).includes('رزا'));
     await page.click('[role=radio]:has-text("مجتبی")');
     check('only one doctor can be chosen', await page.locator('[role=radio][aria-checked=true]').count() === 1);
     await page.click('[role=radio]:has-text("رزا")');
@@ -221,7 +223,7 @@ const P = '09125014873', C = '09351962084', D1 = '09126408137', D2 = '0938275194
     await page.click('a:has-text("کیان کنزی")');
     await page.waitForURL(/doctor\/patient/);
     await page.waitForSelector('text=ارجاع به همکار');
-    check('the file names the preferred doctor', (await page.textContent('[data-preferred]')).includes('دکتر رزا رضایی'));
+    check('the file names the wanted specialty', (await page.textContent('[data-preferred]')).includes('تخصص دلخواه بیمار: دندانپزشک عمومی'));
     await shot('17-doctor-file', 800, true);
 
     // referral: plain text only, and the colleague joins at once

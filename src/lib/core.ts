@@ -3,7 +3,7 @@ import { SURFACES, areaTeeth, isArea, toothByFdi, whereText, type Surface } from
 import type { CallType, FileKind, Severity } from "./case-meta";
 import { BOOKING_DAYS_AHEAD, CALL_OPENS_MINUTES_BEFORE, FILE_KINDS, FILE_TYPES, LATE_WINDOW_MINUTES, MAX_FILE_BYTES, MAX_FILE_NOTE, MAX_FILE_TITLE, MAX_NAME_LENGTH, PATIENT_FILES_BYTES, SLOT_MINUTES } from "./case-meta";
 import * as browserFiles from "./files";
-import { ApiError, CONSULTANT_PROMISE_MINUTES, MAX_MESSAGE_LENGTH, MAX_SURVEY_COMMENT, OTP_LENGTH, OTP_RESEND_SECONDS, OTP_TTL_SECONDS, appointmentPhase, displayName, upcoming } from "./shared";
+import { ApiError, CONSULTANT_PROMISE_MINUTES, MAX_MESSAGE_LENGTH, MAX_SURVEY_COMMENT, OTP_LENGTH, OTP_RESEND_SECONDS, OTP_TTL_SECONDS, appointmentPhase, displayName, specialtiesOf, upcoming } from "./shared";
 
 // the small helpers the pages use without the rest of this file
 export * from "./shared";
@@ -46,7 +46,9 @@ export interface User {
   gender?: Gender;
   createdAt: string;
   profileCompletedAt?: string;
-  /** the doctor the patient said they would like to talk to; unset when they were not sure */
+  /** the specialty of doctor the patient said they would like to talk to; unset when they were not sure */
+  preferredSpecialty?: string;
+  /** before December 2026 the patient chose a doctor by name; kept for those patients, read only for its specialty */
   preferredDoctorId?: string;
   /** when the patient entered the queue for an account manager */
   queuedAt?: string;
@@ -74,8 +76,8 @@ export interface ProfileInput {
   /** Jalali year */
   birthYear: number;
   gender: Gender;
-  /** leave out when the patient is not sure */
-  preferredDoctorId?: string;
+  /** one of the active doctors' specialties; leave out when the patient is not sure */
+  preferredSpecialty?: string;
 }
 
 /** One thing the patient complains of, as the account manager wrote it down. A case can hold several. */
@@ -708,7 +710,7 @@ function checkedName(input: { firstName: string; lastName: string }) {
   return { firstName, lastName };
 }
 
-/** Save the basic details and the doctor the patient would like, and place the patient in the queue for an account manager. */
+/** Save the basic details and the kind of doctor the patient would like, and place the patient in the queue for an account manager. */
 export async function completeProfile(input: ProfileInput): Promise<User> {
   await delay();
   const db = read();
@@ -719,11 +721,12 @@ export async function completeProfile(input: ProfileInput): Promise<User> {
   if (!Number.isInteger(input.birthYear) || input.birthYear > thisYear || input.birthYear < thisYear - 110) throw new ApiError("سال تولد را درست وارد کنید.");
   if (input.gender !== "female" && input.gender !== "male") throw new ApiError("جنسیت را انتخاب کنید.");
   const { firstName, lastName } = checkedName(input);
-  const preferred = input.preferredDoctorId ? db.users.find((u) => u.id === input.preferredDoctorId && u.role === "doctor" && !u.disabledAt) : undefined;
-  if (input.preferredDoctorId && !preferred) throw new ApiError("پزشک انتخاب‌شده در دسترس نیست. پزشک دیگری را انتخاب کنید یا «مطمئن نیستم» را بزنید.");
+  // the patient chooses a kind of doctor, never a doctor by name
+  const wanted = (typeof input.preferredSpecialty === "string" && input.preferredSpecialty.trim()) || undefined;
+  if (wanted && !specialtiesOf(db.users).includes(wanted)) throw new ApiError("این تخصص در حال حاضر در دسترس نیست. تخصص دیگری را انتخاب کنید یا «مطمئن نیستم» را بزنید.");
   const now = new Date().toISOString();
-  Object.assign(user, { firstName, lastName, birthYear: input.birthYear, gender: input.gender, preferredDoctorId: preferred?.id, profileCompletedAt: now, queuedAt: user.queuedAt ?? now });
-  record(db, user, preferred ? `ثبت‌نام خود را کامل کرد و ${displayName(preferred)} را برای مشاوره ترجیح داد` : "ثبت‌نام خود را کامل کرد و وارد صف انتظار شد", user.id);
+  Object.assign(user, { firstName, lastName, birthYear: input.birthYear, gender: input.gender, preferredSpecialty: wanted, profileCompletedAt: now, queuedAt: user.queuedAt ?? now });
+  record(db, user, wanted ? `ثبت‌نام خود را کامل کرد و مشاوره با «${wanted}» را ترجیح داد` : "ثبت‌نام خود را کامل کرد و وارد صف انتظار شد", user.id);
   // every account manager hears of a new patient waiting to be taken on
   textMessage(db, "queue", db.users.filter((u) => u.role === "consultant").map((u) => u.id), () => ({ PATIENT: displayName(user) }));
   write(db);

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { Heart, Inbox, MessageCircle, Phone } from "lucide-react";
 import { EmptyState, PageHeader } from "@/components/ui";
-import { ApiError, CONSULTANT_PROMISE_MINUTES, DATA_CHANGED, claimPatient, displayName, listDoctors, listQueue, type Queued, type User } from "@/lib/api";
+import { ApiError, CONSULTANT_PROMISE_MINUTES, DATA_CHANGED, claimPatient, displayName, listDoctors, listQueue, wantedSpecialty, type Queued, type User } from "@/lib/api";
 import { ageFromBirthYear, formatMobile, toFa } from "@/lib/format";
 import { LoadingList } from "@/components/Loading";
 
@@ -72,6 +72,7 @@ export default function QueuePage() {
             const late = left < 0;
             const t = Math.abs(left);
             const clock = `${toFa(String(Math.floor(t / 60)).padStart(2, "0"))}:${toFa(String(t % 60).padStart(2, "0"))}`;
+            const wanted = wantedSpecialty(p, doctors);
             return (
               <li key={p.id} className="card rise overflow-hidden" style={{ "--i": i } as CSSProperties}>
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-4 p-5 sm:p-6">
@@ -84,8 +85,8 @@ export default function QueuePage() {
                     </p>
                     <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem]">
                       <span className="inline-flex items-center gap-1.5 text-muted" data-preferred>
-                        <Heart size={13} className={p.preferredDoctorId ? "fill-current text-faint" : "text-faint"} />
-                        {p.preferredDoctorId ? `پزشک دلخواه: ${displayName(doctors.find((d) => d.id === p.preferredDoctorId))}` : "پزشک خاصی انتخاب نکرده است"}
+                        <Heart size={13} className={wanted ? "fill-current text-faint" : "text-faint"} />
+                        {wanted ? `تخصص دلخواه: ${wanted}` : "تخصص خاصی انتخاب نکرده است"}
                       </span>
                       {p.waitingMessages > 0 && (
                         <span className="inline-flex items-center gap-1 rounded-md bg-brand-600 px-1.5 font-medium leading-6 text-white" data-waiting-messages>

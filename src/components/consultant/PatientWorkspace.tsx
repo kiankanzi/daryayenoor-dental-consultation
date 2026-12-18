@@ -29,6 +29,7 @@ import {
   listPayments,
   listPlans,
   listReferrals,
+  wantedSpecialty,
   removePayment,
   setCaseClosed,
   setCaseTeam,
@@ -119,7 +120,7 @@ function Workspace({ back, messages }: Props) {
         {back.label}
       </Link>
 
-      <PatientHeader patient={patient} messagesHref={`${messages}?p=${patient.id}`} preferred={doctors.find((d) => d.id === patient.preferredDoctorId)} />
+      <PatientHeader patient={patient} messagesHref={`${messages}?p=${patient.id}`} specialty={wantedSpecialty(patient, doctors)} />
 
       {patient.profileCompletedAt && !patient.contactedAt && <ContactGate patient={patient} onChange={load} />}
 

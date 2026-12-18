@@ -22,6 +22,21 @@ export function displayName(u: Pick<User, "firstName" | "lastName" | "role"> | u
   return u.role === "doctor" ? `دکتر ${name}` : name;
 }
 
+/* ---- the kind of doctor a patient asks for ---- */
+
+/** The specialties a patient can ask for at sign-up: those of the clinic's active doctors, each once. */
+export function specialtiesOf(doctors: User[]): string[] {
+  return [...new Set(doctors.filter((d) => d.role === "doctor" && !d.disabledAt).map((d) => d.specialty?.trim()).filter((s): s is string => !!s))];
+}
+
+/**
+ * The specialty a patient asked for when signing up. Patients who signed up before the choice was a
+ * specialty named a doctor instead; that doctor's specialty stands for it.
+ */
+export function wantedSpecialty(patient: User, doctors: User[] = []): string | undefined {
+  return patient.preferredSpecialty ?? doctors.find((d) => d.id === patient.preferredDoctorId)?.specialty;
+}
+
 /* ---- referrals to a colleague ---- */
 
 export type ReferralStatus = "waiting" | "answered";

@@ -7,7 +7,7 @@ import { TOUR_AGAIN } from "@/components/patient-tour";
 import { useSession } from "@/components/SessionProvider";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { PaymentList } from "@/components/records";
-import { displayName, getPerson, listPayments, logout, type Payment, type User } from "@/lib/api";
+import { getPerson, listPayments, logout, type Payment } from "@/lib/api";
 import { ageFromBirthYear, formatJalali, formatMobile, toFa } from "@/lib/format";
 import { Loading } from "@/components/Loading";
 
@@ -15,11 +15,12 @@ export default function AccountPage() {
   const { user, setUser } = useSession();
   const router = useRouter();
   const [payments, setPayments] = useState<Payment[]>([]);
-  const [preferred, setPreferred] = useState<User | null>(null);
+  // older accounts chose a doctor; for them the doctor's specialty is what is shown
+  const [legacy, setLegacy] = useState<string>();
   useEffect(() => {
     if (!user) return;
     listPayments(user.id).then(setPayments);
-    if (user.preferredDoctorId) getPerson(user.preferredDoctorId).then(setPreferred, () => {});
+    if (!user.preferredSpecialty && user.preferredDoctorId) getPerson(user.preferredDoctorId).then((d) => setLegacy(d?.specialty), () => {});
   }, [user]);
   if (!user) return <Loading />;
   const age = user.birthYear ? ageFromBirthYear(user.birthYear) : null;
@@ -47,7 +48,7 @@ export default function AccountPage() {
         <dl className="mt-7 grid gap-x-8 gap-y-5 border-t border-line pt-6 sm:grid-cols-2">
           <Row label="سال تولد" value={user.birthYear ? `${toFa(user.birthYear)}${age !== null ? ` (${toFa(age)} ساله)` : ""}` : "ثبت نشده"} />
           <Row label="جنسیت" value={user.gender === "female" ? "زن" : "مرد"} />
-          <Row label="پزشک دلخواه" value={preferred ? displayName(preferred) : user.preferredDoctorId ? "…" : "انتخاب نشده"} />
+          <Row label="تخصص دلخواه" value={user.preferredSpecialty ?? legacy ?? (user.preferredDoctorId ? "…" : "انتخاب نشده")} />
           <Row label="تاریخ عضویت" value={formatJalali(user.createdAt)} />
         </dl>
       </section>

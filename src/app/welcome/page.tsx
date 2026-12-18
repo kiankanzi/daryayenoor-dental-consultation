@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PhoneCall } from "lucide-react";
-import { CONSULTANT_PROMISE_MINUTES, displayName, getPerson, type User } from "@/lib/api";
+import { CONSULTANT_PROMISE_MINUTES, getPerson } from "@/lib/api";
 import { LOCKED_NOTICE } from "@/lib/case-meta";
 import { formatMobile, toFa } from "@/lib/format";
 import CountdownRing, { useCountdown } from "@/components/Countdown";
@@ -14,10 +14,12 @@ export default function WelcomePage() {
   const ready = useArea("patient");
   const { user } = useSession();
   const left = useCountdown(user?.queuedAt);
-  const [preferred, setPreferred] = useState<User | null>(null);
+  // older accounts chose a doctor; for them the doctor's specialty is what is shown
+  const [legacy, setLegacy] = useState<string>();
   useEffect(() => {
-    if (user?.preferredDoctorId) getPerson(user.preferredDoctorId).then(setPreferred, () => {});
-  }, [user?.preferredDoctorId]);
+    if (!user?.preferredSpecialty && user?.preferredDoctorId) getPerson(user.preferredDoctorId).then((d) => setLegacy(d?.specialty), () => {});
+  }, [user?.preferredSpecialty, user?.preferredDoctorId]);
+  const specialty = user?.preferredSpecialty ?? legacy;
   if (!ready || !user) return <Loading full />;
   return (
     <main className="grid min-h-screen place-items-center px-5 py-10">
@@ -36,7 +38,7 @@ export default function WelcomePage() {
           <span dir="ltr" className="font-medium text-ink">
             {formatMobile(user.mobile)}
           </span>{" "}
-          گرفته می‌شود. اکانت منیجر مشکل شما را می‌پرسد، مشاوره را ثبت می‌کند و نوبت مشاوره با {preferred ? displayName(preferred) : "دندانپزشک"} را هماهنگ می‌کند.
+          گرفته می‌شود. اکانت منیجر مشکل شما را می‌پرسد، مشاوره را ثبت می‌کند و نوبت مشاوره با {specialty ?? "دندانپزشک"} را هماهنگ می‌کند.
         </p>
         <p className="mt-3 text-start text-sm leading-7 text-faint">تا آن زمان می‌توانید برای اکانت منیجر پیام بگذارید. {LOCKED_NOTICE}</p>
         <Link href="/home" className="btn btn-primary mt-7 w-full">

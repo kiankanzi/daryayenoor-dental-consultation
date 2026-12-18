@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, CircleHelp } from "lucide-react";
-import { ApiError, completeProfile, displayName, listDoctors, type Gender, type User } from "@/lib/api";
+import { ArrowRight, Check, CircleHelp, Stethoscope } from "lucide-react";
+import { ApiError, completeProfile, listDoctors, specialtiesOf, type Gender } from "@/lib/api";
 import { currentJalaliYear, toFa } from "@/lib/format";
 import { useSession, useArea } from "@/components/SessionProvider";
 import { CLINIC_NAME, Logo } from "@/components/Brand";
@@ -26,8 +26,9 @@ export default function OnboardingPage() {
   const [lastName, setLastName] = useState("");
   const [year, setYear] = useState("");
   const [gender, setGender] = useState<Gender | "">("");
-  const [doctors, setDoctors] = useState<User[]>([]);
-  const [doctorId, setDoctorId] = useState("");
+  // the patient picks the kind of doctor; doctors' names are not shown here
+  const [specialties, setSpecialties] = useState<string[]>([]);
+  const [specialty, setSpecialty] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const clear = (k: keyof Errors) => setErrors((e) => (e[k] ? { ...e, [k]: undefined } : e));
   const [busy, setBusy] = useState(false);
@@ -37,7 +38,7 @@ export default function OnboardingPage() {
     setFirstName((v) => v || user.firstName || "");
     setLastName((v) => v || user.lastName || "");
     listDoctors()
-      .then((list) => setDoctors(list.filter((d) => !d.disabledAt)))
+      .then((list) => setSpecialties(specialtiesOf(list)))
       .catch(() => {});
   }, [user]);
 
@@ -55,13 +56,13 @@ export default function OnboardingPage() {
     if (Object.keys(found).length === 0) setStep(2);
   }
 
-  /** `preferred` is the chosen doctor, or nothing when the patient is not sure. */
+  /** `preferred` is the chosen specialty, or nothing when the patient is not sure. */
   async function finish(preferred?: string) {
     if (!gender || !year) return setStep(1);
     setBusy(true);
     setErrors({});
     try {
-      const saved = await completeProfile({ firstName, lastName, birthYear: Number(year), gender, preferredDoctorId: preferred });
+      const saved = await completeProfile({ firstName, lastName, birthYear: Number(year), gender, preferredSpecialty: preferred });
       submitted.current = true;
       setUser(saved);
       router.replace("/welcome");
@@ -146,20 +147,17 @@ export default function OnboardingPage() {
             </button>
           </form>
         ) : (
-          <section key="doctor" className="card fade mt-5 p-6 sm:p-9">
-            <h1 className="text-2xl font-semibold leading-10">ترجیح می‌دهید با کدام پزشک صحبت کنید؟</h1>
-            <p className="mt-2 leading-8 text-muted">اگر مطمئن نیستید، اکانت منیجر پس از شنیدن مشکل شما پزشک مناسب را پیشنهاد می‌دهد.</p>
+          <section key="specialty" className="card fade mt-5 p-6 sm:p-9">
+            <h1 className="text-2xl font-semibold leading-10">می‌خواهید با پزشک کدام تخصص صحبت کنید؟</h1>
+            <p className="mt-2 leading-8 text-muted">اگر مطمئن نیستید، اکانت منیجر پس از شنیدن مشکل شما تخصص و پزشک مناسب را پیشنهاد می‌دهد.</p>
 
-            <div role="radiogroup" aria-label="پزشک دلخواه" className="mt-6 space-y-3">
-              {doctors.map((d) => {
-                const on = doctorId === d.id;
+            <div role="radiogroup" aria-label="تخصص دلخواه" className="mt-6 space-y-3">
+              {specialties.map((s) => {
+                const on = specialty === s;
                 return (
-                  <button key={d.id} type="button" role="radio" aria-checked={on} onClick={() => setDoctorId(on ? "" : d.id)} className="option flex w-full items-center gap-4 px-4 py-3">
-                    <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full transition-colors ${on ? "bg-brand-600 text-white" : "bg-raised text-muted"}`}>{on ? <Check size={18} strokeWidth={2.5} /> : d.firstName?.[0]}</span>
-                    <span className="min-w-0">
-                      <span className="block font-medium">{displayName(d)}</span>
-                      {d.specialty && <span className="block text-sm text-faint">{d.specialty}</span>}
-                    </span>
+                  <button key={s} type="button" role="radio" aria-checked={on} onClick={() => setSpecialty(on ? "" : s)} className="option flex w-full items-center gap-4 px-4 py-3">
+                    <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full transition-colors ${on ? "bg-brand-600 text-white" : "bg-brand-50 text-brand-700"}`}>{on ? <Check size={18} strokeWidth={2.5} /> : <Stethoscope size={18} />}</span>
+                    <span className="min-w-0 font-medium">{s}</span>
                   </button>
                 );
               })}
@@ -167,8 +165,8 @@ export default function OnboardingPage() {
 
             {err("form")}
             <div className="mt-7 flex flex-wrap items-center gap-3">
-              <button type="button" className="btn btn-primary min-w-40 flex-1 sm:flex-none" disabled={busy || !doctorId} onClick={() => finish(doctorId)}>
-                {busy && doctorId ? "در حال ذخیره…" : "پایان ثبت‌نام"}
+              <button type="button" className="btn btn-primary min-w-40 flex-1 sm:flex-none" disabled={busy || !specialty} onClick={() => finish(specialty)}>
+                {busy && specialty ? "در حال ذخیره…" : "پایان ثبت‌نام"}
               </button>
               <button type="button" className="btn btn-line min-w-40 flex-1 sm:flex-none" disabled={busy} onClick={() => finish()}>
                 <CircleHelp size={18} />

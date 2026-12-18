@@ -15,8 +15,8 @@ import type { ToothMark } from "@/lib/tooth-states";
 
 // Parts of a patient's file that the account manager and the doctor both work in.
 
-/** Who the patient is, with their number to call. `preferred` is the doctor the patient asked for when signing up. */
-export function PatientHeader({ patient, messagesHref, preferred }: { patient: User; messagesHref?: string; preferred?: User }) {
+/** Who the patient is, with their number to call. `specialty` is the kind of doctor the patient asked for when signing up. */
+export function PatientHeader({ patient, messagesHref, specialty }: { patient: User; messagesHref?: string; specialty?: string }) {
   const age = patient.birthYear ? ageFromBirthYear(patient.birthYear) : null;
   return (
     <section className="card flex flex-wrap items-center gap-x-5 gap-y-4 p-5 sm:p-6">
@@ -31,12 +31,12 @@ export function PatientHeader({ patient, messagesHref, preferred }: { patient: U
         </p>
         {patient.profileCompletedAt && (
           <p className="mt-0.5 text-sm text-muted" data-preferred>
-            {preferred ? (
+            {specialty ? (
               <>
-                پزشک دلخواه بیمار: <span className="font-medium text-ink">{displayName(preferred)}</span>
+                تخصص دلخواه بیمار: <span className="font-medium text-ink">{specialty}</span>
               </>
             ) : (
-              "بیمار پزشک خاصی را انتخاب نکرده است"
+              "بیمار تخصص خاصی را انتخاب نکرده است"
             )}
             {patient.contactedAt && <>، تماس در {formatJalali(patient.contactedAt)}</>}
           </p>

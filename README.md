@@ -76,7 +76,7 @@ any other doctor on it is a **consulting doctor** («پزشک مشاور»).
 
 **Account manager** (`/consultant`)
 
-- Queue of new patients with the 30-minute countdown, each patient's preferred doctor and the number of
+- Queue of new patients with the 30-minute countdown, each patient's wanted specialty and the number of
   messages they wrote while waiting; accepting a patient assigns them to the account manager.
 - "تماس گرفته شد" in the patient's file records the call: it stops the countdown and opens the patient's
   panel. A case cannot be opened before that.
@@ -494,7 +494,7 @@ client first. The app itself is not affected.
 
 | Flow | What it covers |
 |---|---|
-| `doctor-flow` | sign-up with a preferred doctor, the countdown, the locked panel and the demo, writing while waiting, recording the call, the problem form and one doctor, 15-minute booking, the diagnosis form, the display-only chart and its timeline, a plain-text referral with automatic access, adding a consulting doctor, the treatment plan, working hours, recording a call, what the patient then sees, who is kept out of what |
+| `doctor-flow` | sign-up with a wanted specialty and no doctor named, the countdown, the locked panel and the demo, writing while waiting, recording the call, the problem form and one doctor, 15-minute booking, the diagnosis form, the display-only chart and its timeline, a plain-text referral with automatic access, adding a consulting doctor, the treatment plan, working hours, recording a call, what the patient then sees, who is kept out of what |
 | `admin-flow` | queue, patients, staff, price list, clinic details, activity, deactivation |
 | `messages-flow` | writing before an account manager is assigned, conversations, files, unread counts, who can read which conversation |
 | `appointments-flow` | moving and cancelling, the call room, notices, a missed appointment, closing a case, a referral and its answer, the patient's dashboard, payments and history, the mixed dentition, keyboard use of the chart, a session that ends elsewhere |

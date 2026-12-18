@@ -13,7 +13,7 @@ import Tabs from "@/components/Tabs";
 import { useSession } from "@/components/SessionProvider";
 import { EmptyState } from "@/components/ui";
 import { ChartTab, FilesTab, PatientHeader } from "@/components/workspace";
-import { displayName, getPatient, getToothMarks, listAppointments, listCases, listDoctors, listFiles, listPlans, listReferrals, type Appointment, type Case, type MediaFile, type Referral, type TreatmentPlan, type User } from "@/lib/api";
+import { displayName, getPatient, wantedSpecialty, getToothMarks, listAppointments, listCases, listDoctors, listFiles, listPlans, listReferrals, type Appointment, type Case, type MediaFile, type Referral, type TreatmentPlan, type User } from "@/lib/api";
 import type { ToothMark } from "@/lib/tooth-states";
 import { Loading } from "@/components/Loading";
 
@@ -84,7 +84,7 @@ function Workspace() {
         <ArrowRight size={16} />
         بیماران
       </Link>
-      <PatientHeader patient={patient} messagesHref={`/doctor/messages?p=${patient.id}`} preferred={data.doctors.find((d) => d.id === patient.preferredDoctorId)} />
+      <PatientHeader patient={patient} messagesHref={`/doctor/messages?p=${patient.id}`} specialty={wantedSpecialty(patient, data.doctors)} />
       <Tabs label="بخش‌های پروندهٔ بیمار" options={TABS} value={tab} onChange={setTab} />
 
       {/* the consultations are cards of their own; every other section sits on one card */}

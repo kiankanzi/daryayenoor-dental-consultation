@@ -74,18 +74,19 @@ function act_completeProfile(mixed $input = null): stdClass
     $gender = get($input, 'gender');
     if ($gender !== 'female' && $gender !== 'male') throw new ApiError('جنسیت را انتخاب کنید.');
     $name = checked_name($input);
-    $wanted = get($input, 'preferredDoctorId');
-    $preferred = truthy($wanted) ? find($db->users, fn($u) => $u->id === $wanted && $u->role === 'doctor' && !truthy(get($u, 'disabledAt'))) : null;
-    if (truthy($wanted) && $preferred === null) throw new ApiError('پزشک انتخاب‌شده در دسترس نیست. پزشک دیگری را انتخاب کنید یا «مطمئن نیستم» را بزنید.');
+    // the patient asks for a kind of doctor, never a named one
+    $asked = get($input, 'preferredSpecialty');
+    $wanted = is_string($asked) && trim_js($asked) !== '' ? trim_js($asked) : null;
+    if ($wanted !== null && !in_array($wanted, specialties_of($db->users), true)) throw new ApiError('این تخصص در حال حاضر در دسترس نیست. تخصص دیگری را انتخاب کنید یا «مطمئن نیستم» را بزنید.');
     $now = now_iso();
     $user->firstName = $name['firstName'];
     $user->lastName = $name['lastName'];
     $user->birthYear = (int) $year;
     $user->gender = $gender;
-    put($user, 'preferredDoctorId', get($preferred, 'id'));
+    put($user, 'preferredSpecialty', $wanted);
     $user->profileCompletedAt = $now;
     $user->queuedAt = get($user, 'queuedAt') ?? $now;
-    record($db, $user, $preferred !== null ? 'ثبت‌نام خود را کامل کرد و ' . display_name($preferred) . ' را برای مشاوره ترجیح داد' : 'ثبت‌نام خود را کامل کرد و وارد صف انتظار شد', $user->id);
+    record($db, $user, $wanted !== null ? "ثبت‌نام خود را کامل کرد و مشاوره با «{$wanted}» را ترجیح داد" : 'ثبت‌نام خود را کامل کرد و وارد صف انتظار شد', $user->id);
     // every account manager hears of a new patient waiting to be taken on
     text_message($db, 'queue', each_to(keep($db->users, fn($u) => $u->role === 'consultant'), fn($u) => $u->id), fn() => ['PATIENT' => display_name($user)]);
     db_write($db);

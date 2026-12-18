@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Check, Heart } from "lucide-react";
 import BookingForm from "@/components/consultant/BookingForm";
 import ProblemsEditor, { Chip, emptyProblem, isBlank } from "@/components/consultant/ProblemsEditor";
-import { ApiError, createCase, displayName, type Case, type ProblemInput, type User } from "@/lib/api";
+import { ApiError, createCase, displayName, wantedSpecialty, type Case, type ProblemInput, type User } from "@/lib/api";
 import { GOAL_SUGGESTIONS } from "@/lib/case-meta";
 import { formatToman, toFa } from "@/lib/format";
 import Spinner from "@/components/Spinner";
@@ -17,14 +17,20 @@ const STEPS = ["مشکلات بیمار", "انتظار بیمار", "پزشک �
  */
 export default function CaseWizard({ patient, doctors, onDone, onCancel }: { patient: User; doctors: User[]; onDone: () => void; onCancel: () => void }) {
   const patientId = patient.id;
-  const active = doctors.filter((d) => !d.disabledAt);
+  // the patient chose a specialty, not a doctor: doctors of that specialty come first
+  const wanted = wantedSpecialty(patient, doctors);
+  const fits = (d: User) => !!wanted && d.specialty?.trim() === wanted;
+  const active = doctors.filter((d) => !d.disabledAt).sort((a, b) => Number(fits(b)) - Number(fits(a)));
   const [step, setStep] = useState(0);
   const [title, setTitle] = useState("");
   const [problems, setProblems] = useState<ProblemInput[]>([emptyProblem()]);
   const [fullCheckup, setFullCheckup] = useState(false);
   const [goal, setGoal] = useState("");
-  // starts on the doctor the patient asked for when signing up; the account manager may choose another
-  const [doctorId, setDoctorId] = useState(() => (active.some((d) => d.id === patient.preferredDoctorId) ? patient.preferredDoctorId! : ""));
+  // starts on the only doctor of the wanted specialty, if there is just one; the account manager may choose another
+  const [doctorId, setDoctorId] = useState(() => {
+    const matching = active.filter(fits);
+    return matching.length === 1 ? matching[0].id : "";
+  });
   const [created, setCreated] = useState<Case | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -113,10 +119,10 @@ export default function CaseWizard({ patient, doctors, onDone, onCancel }: { pat
                     <span className="block font-medium">{displayName(d)}</span>
                     <span className="block truncate text-sm text-muted">{d.specialty}</span>
                     <span className="block text-[0.8125rem] text-faint">هزینهٔ مشاوره: {formatToman(d.fee ?? 0)}</span>
-                    {d.id === patient.preferredDoctorId && (
+                    {fits(d) && (
                       <span className="tag mt-1.5">
                         <Heart size={12} className="text-muted" />
-                        ترجیح بیمار
+                        تخصص دلخواه بیمار
                       </span>
                     )}
                   </span>
