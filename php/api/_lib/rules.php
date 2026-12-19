@@ -365,6 +365,8 @@ function appointment_phase(stdClass $a, ?int $now = null): string
     if ($a->status !== 'booked') return $a->status;
     $start = (int) ms($a->start);
     if ($now < $start - limit_of('CALL_OPENS_MINUTES_BEFORE') * 60_000) return 'upcoming';
+    // a phone call has no room: the doctor rings the patient's own number
+    if ($a->type !== 'video') return $now <= $start + slot_ms() ? 'open' : 'held';
     if ($now <= $start + limit_of('LATE_WINDOW_MINUTES') * 60_000) return 'open';
     $joined = get($a, 'joined');
     if (!truthy(get($joined, 'patient')) || !truthy(get($joined, 'doctor'))) return 'missed';

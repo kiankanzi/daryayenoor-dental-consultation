@@ -230,15 +230,25 @@ const piece = (base, cookie, id, part) => fetch(`${base}/api/file/?${new URLSear
   ok('…and editing the contact details keeps the switch', (await data.rpc(B, 'setClinicInfo', [contact], boss)).result.videoCalls === true);
   const booked = await data.rpc(B, 'bookAppointment', [videoCall], managerJar);
   ok('an appointment is booked', Boolean(booked.result) && booked.result.type === 'video');
-  ok('video calls off again', (await data.rpc(B, 'setVideoCalls', [false], boss)).result.videoCalls === false);
-  ok('…the video call to come is now a voice call', (await data.rpc(B, 'listAppointments', [PATIENT], managerJar)).result.find((a) => a.id === booked.result.id).type === 'voice');
-  ok('…and the patient is told', (await data.rpc(B, 'listNotices', [], patientJar)).result.some((n) => n.text.includes('تماس صوتی')));
   ok('the room cannot be entered before it opens', refused(await data.rpc(B, 'joinCall', [booked.result.id], patientJar)));
   const peek = await data.rpc(B, 'joinCall', [booked.result.id, { demo: true }], patientJar);
   const doctorNotices = (await data.rpc(B, 'listNotices', [], doctor)).result;
   ok('a look at the room before it opens records nothing and tells nobody', Boolean(peek.result) && !peek.result.joined && !JSON.stringify(doctorNotices).includes('وارد اتاق تماس'));
   await data.patch(null, 'd.appointments[0].start = new Date(Date.now() - 45 * 60000).toISOString();');
   ok('nobody gets in after the lateness allowance, whatever they send', refused(await data.rpc(B, 'joinCall', [booked.result.id, { demo: true }], patientJar)) && refused(await data.rpc(B, 'joinCall', [booked.result.id], patientJar)));
+  // video calls switched off again: one still to come becomes a phone call, which has no room
+  let later = null;
+  for (let d = 2; d < 10 && !later; d++) {
+    const day = new Date(Date.now() + d * 86400e3 + 3.5 * 3600e3).toISOString().slice(0, 10);
+    later = ((await data.rpc(B, 'getAvailableSlots', ['doctor-2', day], managerJar)).result || [])[0] || null;
+  }
+  const second = await data.rpc(B, 'bookAppointment', [{ ...videoCall, start: later && later.start }], managerJar);
+  ok('video calls off again', Boolean(second.result) && (await data.rpc(B, 'setVideoCalls', [false], boss)).result.videoCalls === false);
+  const calls = (await data.rpc(B, 'listAppointments', [PATIENT], managerJar)).result;
+  ok('…the video call to come is now a phone call; the one already over is left as it was', calls.find((a) => a.id === second.result.id).type === 'voice' && calls.find((a) => a.id === booked.result.id).type === 'video');
+  ok('…and the patient is told', (await data.rpc(B, 'listNotices', [], patientJar)).result.some((n) => n.text.includes('تماس تلفنی')));
+  ok('a phone call has no room to enter, even for a look', refused(await data.rpc(B, 'joinCall', [second.result.id, { demo: true }], patientJar)));
+  await data.rpc(B, 'cancelAppointment', [second.result.id], managerJar);
 
   // nobody writes faster than a person can
   await data.rpc(B, 'completeProfile', [{ firstName: 'امین', lastName: 'کنزی', birthYear: 1396, gender: 'male' }], other);
@@ -494,8 +504,8 @@ const piece = (base, cookie, id, part) => fetch(`${base}/api/file/?${new URLSear
     });
     await fetch(`${S}/api/sweep/`);
     ok('the patient is reminded of the call within the hour', (await until(() => sentTo(P3, 205).length === 1)) && sentTo(P3, 205)[0].parameters.some((p) => p.name === 'DOCTOR' && p.value.includes('سارا')) && sentTo(P3, 205)[0].parameters.some((p) => p.name === 'TIME'));
-    ok('…and so is the doctor', (await until(() => sentTo(DOCTOR, 206).length === 1)) && sentTo(DOCTOR, 206)[0].parameters.some((p) => p.name === 'PATIENT' && p.value.includes('مریم')));
-    ok('…with a notice in the app that opens the call room', (await data.rpc(S, 'listNotices', [], p3)).result.some((n) => n.text.startsWith('یادآوری') && n.href === '/call?id=remind-me'));
+    ok('…and so is the doctor, with the number to ring', (await until(() => sentTo(DOCTOR, 206).length === 1)) && sentTo(DOCTOR, 206)[0].parameters.some((p) => p.name === 'PATIENT' && p.value.includes('مریم')) && sentTo(DOCTOR, 206)[0].parameters.some((p) => p.name === 'MOBILE' && p.value === P3));
+    ok('…with a notice in the app: the doctor will ring, no call room', (await data.rpc(S, 'listNotices', [], p3)).result.some((n) => n.text.startsWith('یادآوری') && n.text.includes('با شمارهٔ موبایل شما تماس می‌گیرد') && n.href === '/cases'));
     await settled();
     await fetch(`${S}/api/sweep/`);
     await new Promise((r) => setTimeout(r, 800));

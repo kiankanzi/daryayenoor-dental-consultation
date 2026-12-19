@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { CalendarClock, Check, ChevronLeft, History, Images, MessageCircle, Phone, Star, Video, Wallet } from "lucide-react";
+import { CalendarClock, Check, ChevronLeft, History, Images, MessageCircle, Star, Video, Wallet } from "lucide-react";
 import ActivityList from "@/components/admin/ActivityList";
 import { useNow } from "@/components/appointments";
 import CountdownRing, { useCountdown } from "@/components/Countdown";
 import { usePolling, useUnread } from "@/components/chat/useUnread";
 import { useSession } from "@/components/SessionProvider";
 import { ToothIcon } from "@/components/ui";
-import { CONSULTANT_PROMISE_MINUTES, appointmentPhase, displayName, getPerson, getToothMarks, listAppointments, listCases, listDoctors, listFiles, listPayments, listPlans, listSurveys, listTimeline, markTourSeen, upcoming, type Activity, type Appointment, type Case, type Payment, type SurveyView, type TreatmentPlan, type User } from "@/lib/api";
+import { CONSULTANT_PROMISE_MINUTES, PHONE_CALL_NOTE, appointmentPhase, displayName, getPerson, getToothMarks, listAppointments, listCases, listDoctors, listFiles, listPayments, listPlans, listSurveys, listTimeline, markTourSeen, upcoming, type Activity, type Appointment, type Case, type Payment, type SurveyView, type TreatmentPlan, type User } from "@/lib/api";
 import { CALL_OPENS_MINUTES_BEFORE, LOCKED_NOTICE } from "@/lib/case-meta";
 import { formatDateTime, formatToman, toFa } from "@/lib/format";
 import { markEntries, marksAt, type ToothMark } from "@/lib/tooth-states";
@@ -218,6 +218,8 @@ export default function HomePage() {
 
 function NextAppointment({ a, doctor, now }: { a: Appointment; doctor: User | undefined; now: number }) {
   const open = appointmentPhase(a, now) === "open";
+  // a phone call has no room: the doctor rings the patient's own number
+  const video = a.type === "video";
   const minutes = Math.round((new Date(a.start).getTime() - now) / 60_000);
   const wait = minutes <= 0 ? "زمان نوبت فرا رسیده است" : minutes < 60 ? `${toFa(minutes)} دقیقهٔ دیگر` : minutes < 48 * 60 ? `حدود ${toFa(Math.round(minutes / 60))} ساعت دیگر` : `${toFa(Math.round(minutes / 1440))} روز دیگر`;
   return (
@@ -225,24 +227,25 @@ function NextAppointment({ a, doctor, now }: { a: Appointment; doctor: User | un
       <div className="min-w-0 flex-1 basis-56">
         <p className="flex items-center gap-2 text-sm text-muted">
           {open ? <span className="h-2 w-2 rounded-full bg-emerald-600" aria-hidden="true" /> : <CalendarClock size={16} className="text-faint" />}
-          {open ? "اتاق تماس باز است" : "نوبت بعدی شما"}، {wait}
+          {open ? (video ? "اتاق تماس باز است" : "زمان تماس است") : "نوبت بعدی شما"}، {wait}
         </p>
         <p className="mt-1 text-xl font-medium">{formatDateTime(a.start)}</p>
         <p className="text-[0.9375rem] text-muted">
-          {displayName(doctor)}، {a.type === "video" ? "تماس تصویری" : "تماس صوتی"}
+          {displayName(doctor)}، {video ? "تماس تصویری" : "تماس تلفنی"}
         </p>
+        {!video && <p className="mt-1 text-sm leading-6 text-faint" data-phone-call>{PHONE_CALL_NOTE}</p>}
       </div>
-      {open ? (
+      {open && video ? (
         <Link href={`/call?id=${a.id}`} className="btn btn-primary w-full sm:w-auto">
-          {a.type === "video" ? <Video size={18} /> : <Phone size={18} />}
+          <Video size={18} />
           ورود به اتاق تماس
         </Link>
-      ) : (
+      ) : open ? null : (
         <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 sm:w-auto sm:flex-col sm:items-end">
           <Link href="/cases?tab=appointments" className="btn btn-line !min-h-10 text-sm">
             تغییر زمان یا لغو
           </Link>
-          <span className="text-[0.8125rem] text-faint">اتاق تماس {toFa(CALL_OPENS_MINUTES_BEFORE)} دقیقه پیش از نوبت باز می‌شود</span>
+          {video && <span className="text-[0.8125rem] text-faint">اتاق تماس {toFa(CALL_OPENS_MINUTES_BEFORE)} دقیقه پیش از نوبت باز می‌شود</span>}
         </div>
       )}
     </section>

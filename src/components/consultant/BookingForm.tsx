@@ -15,7 +15,7 @@ export default function BookingForm({ c, doctors, onBooked, onCancel }: { c: Cas
   const [doctorId, setDoctorId] = useState(c.leadDoctorId ?? team[0]?.id ?? "");
   const doctor = team.find((d) => d.id === doctorId);
   const [slot, setSlot] = useState<string | null>(null);
-  // voice calls unless the admin has turned video calls on
+  // a phone call (the doctor rings the patient's number) unless the admin has turned video calls on
   const [type, setType] = useState<CallType>("voice");
   const [video, setVideo] = useState(false);
   useEffect(() => {
@@ -64,7 +64,7 @@ export default function BookingForm({ c, doctors, onBooked, onCancel }: { c: Cas
         ) : (
           <p className="inline-flex items-center gap-2 text-sm text-muted" data-voice-only>
             <Phone size={16} className="text-faint" />
-            نوع تماس: <span className="font-medium text-ink">تماس صوتی</span>
+            نوع تماس: <span className="font-medium text-ink">تماس تلفنی</span>، پزشک با شمارهٔ موبایل بیمار تماس می‌گیرد
           </p>
         )}
         {doctor && <p className="text-sm text-muted">هزینهٔ مشاوره: <span className="font-semibold text-ink">{formatToman(doctor.fee ?? 0)}</span></p>}

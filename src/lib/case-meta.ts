@@ -13,9 +13,10 @@ export type Severity = (typeof SEVERITIES)[number][0];
 
 export const GOAL_SUGGESTIONS = ["ایمپلنت به‌جای دندان ازدست‌رفته", "پر کردن موقت جای خالی", "نگه داشتن دندان تا حد امکان", "اصلاح طرح لبخند", "رفع درد در کوتاه‌ترین زمان"];
 
+/** "voice" is a phone call: the doctor rings the patient's number. Only "video" uses the call room. */
 export const CALL_TYPES = [
+  ["voice", "تماس تلفنی"],
   ["video", "تماس تصویری"],
-  ["voice", "تماس صوتی"],
 ] as const;
 export type CallType = (typeof CALL_TYPES)[number][0];
 

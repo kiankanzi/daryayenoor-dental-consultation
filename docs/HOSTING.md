@@ -16,7 +16,7 @@ in the same commit.
 | App | Vercel builds every push to `main` (Node.js server) | GitHub builds a package from every push to `main`; it is downloaded and uploaded to the host (PHP server) |
 | Database | Neon PostgreSQL, connected in the Vercel project | MySQL 8.0 or newer (or MariaDB 10.11 or newer) on the same host |
 | Login codes | On the screen (test mode) | By SMS through sms.ir |
-| Calls | Call room and timing only | Sound, picture and 7-day recording through our own media server |
+| Calls | Phone calls: the doctor rings the patient's mobile, nothing to host. Video: call room and timing only, switched off | Sound, picture and 7-day recording for video, through our own media server |
 | Files | In the database | In the database; later in object storage |
 
 Nothing needs to move from Vercel at launch. The real host starts with its own empty database, and
@@ -62,7 +62,8 @@ by itself.
 
 ## Calls: a small cloud server beside the plan
 
-Video calls between patient and doctor need a media server, and for Iran it has to be one we run
+For now calls are phone calls (the doctor rings the patient's mobile) and video calls are switched
+off, so none of this is needed at launch. Video calls between patient and doctor need a media server, and for Iran it has to be one we run
 ourselves: foreign call services are unavailable to Iranian accounts or can be cut off. That server needs
 more than the app does:
 

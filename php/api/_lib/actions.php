@@ -564,6 +564,7 @@ function act_joinCall(mixed $id = null, mixed $options = null): stdClass
     $a = find($db->appointments, fn($x) => $x->id === $id && ($x->patientId === $actor->id || $x->doctorId === $actor->id));
     if ($a === null) throw new ApiError('این نوبت برای شما نیست.');
     if ($a->status === 'cancelled') throw new ApiError('این نوبت لغو شده است.');
+    if ($a->type !== 'video') throw new ApiError(PHONE_CALL);
     $side = $a->patientId === $actor->id ? 'patient' : 'doctor';
     $joined = get($a, 'joined');
     if ($a->status === 'booked') {
@@ -1273,7 +1274,8 @@ function act_setClinicInfo(mixed $input = null): stdClass
     return $db->clinic;
 }
 
-const NO_VIDEO = 'تماس تصویری در حال حاضر فعال نیست؛ نوبت را به‌صورت تماس صوتی رزرو کنید.';
+const NO_VIDEO = 'تماس تصویری در حال حاضر فعال نیست؛ نوبت را به‌صورت تماس تلفنی رزرو کنید.';
+const PHONE_CALL = 'این نوبت تماس تلفنی است و اتاق تماس ندارد؛ پزشک در زمان نوبت با شمارهٔ موبایل بیمار تماس می‌گیرد.';
 
 /** Video calls on or off for the whole clinic; turned off, every video call still to come becomes a voice call. */
 function act_setVideoCalls(mixed $on = null): stdClass
@@ -1289,10 +1291,10 @@ function act_setVideoCalls(mixed $on = null): stdClass
             // calls already over keep what they were
             if ($a->status !== 'booked' || $a->type !== 'video' || (int) ms($a->start) + limit_of('SLOT_MINUTES') * 60_000 < $now) continue;
             $a->type = 'voice';
-            notify($db, $actor, [$a->patientId, $a->doctorId], 'تماس ' . name_of($db, $a->patientId) . ' با ' . name_of($db, $a->doctorId) . ' در ' . format_date_time($a->start) . ' به‌صورت تماس صوتی انجام می‌شود.', null, '/call?id=' . $a->id);
+            notify($db, $actor, [$a->patientId, $a->doctorId], 'تماس ' . name_of($db, $a->patientId) . ' با ' . name_of($db, $a->doctorId) . ' در ' . format_date_time($a->start) . ' به‌صورت تماس تلفنی انجام می‌شود؛ پزشک با شمارهٔ موبایل بیمار تماس می‌گیرد.', $a->patientId);
         }
     }
-    record($db, $actor, $want ? 'تماس تصویری را فعال کرد' : 'تماس تصویری را غیرفعال کرد؛ تماس‌ها فقط صوتی است');
+    record($db, $actor, $want ? 'تماس تصویری را فعال کرد' : 'تماس تصویری را غیرفعال کرد؛ تماس‌ها فقط تلفنی است');
     db_write($db);
     return $db->clinic;
 }
@@ -1541,11 +1543,17 @@ function act_sweepDue(): int
         $doctor = find($db->users, fn($u) => $u->id === $a->doctorId);
         if ($patient === null || $doctor === null) continue;
         $time = format_time($a->start);
-        $room = '/call?id=' . $a->id;
-        notify($db, null, [$patient->id], 'یادآوری: تماس مشاورهٔ شما با ' . display_name($doctor) . " ساعت {$time} آغاز می‌شود. اتاق تماس " . to_fa(limit_of('CALL_OPENS_MINUTES_BEFORE')) . ' دقیقه پیش از آن باز می‌شود.', null, $room);
-        notify($db, null, [$doctor->id], 'یادآوری: تماس با ' . display_name($patient) . " ساعت {$time} آغاز می‌شود.", null, $room);
+        if ($a->type === 'video') {
+            $room = '/call?id=' . $a->id;
+            notify($db, null, [$patient->id], 'یادآوری: تماس تصویری شما با ' . display_name($doctor) . " ساعت {$time} آغاز می‌شود. اتاق تماس " . to_fa(limit_of('CALL_OPENS_MINUTES_BEFORE')) . ' دقیقه پیش از آن باز می‌شود.', null, $room);
+            notify($db, null, [$doctor->id], 'یادآوری: تماس تصویری با ' . display_name($patient) . " ساعت {$time} آغاز می‌شود.", null, $room);
+        } else {
+            // a phone call: the doctor rings the patient's own number
+            notify($db, null, [$patient->id], 'یادآوری: ' . display_name($doctor) . " ساعت {$time} با شمارهٔ موبایل شما تماس می‌گیرد.", $a->patientId);
+            notify($db, null, [$doctor->id], "یادآوری: ساعت {$time} با " . display_name($patient) . ' به شمارهٔ ' . to_fa($patient->mobile) . ' تماس بگیرید.', $a->patientId);
+        }
         text_message($db, 'reminder-patient', [$patient->id], fn($u) => ['NAME' => first_name_of($u), 'DOCTOR' => display_name($doctor), 'TIME' => $time]);
-        text_message($db, 'reminder-doctor', [$doctor->id], fn() => ['PATIENT' => display_name($patient), 'TIME' => $time]);
+        text_message($db, 'reminder-doctor', [$doctor->id], fn() => ['PATIENT' => display_name($patient), 'TIME' => $time, 'MOBILE' => $patient->mobile]);
     }
     // a message handed to sms.ir by a server that stopped before writing down the answer
     foreach ($db->sms as $m) {

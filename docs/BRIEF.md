@@ -25,7 +25,7 @@ in page addresses). A case has one **main doctor** («پزشک اصلی»); ever
 | Language / locale | Persian, RTL, Jalali (Shamsi) dates, prices in toman |
 | Login | Phone number + one-time code by SMS (sms.ir) |
 | Hosting | Beta on Vercel with a PostgreSQL database (Next.js for pages and server). The launch host supports PHP and MySQL only, so the server also exists in PHP with MySQL, and the Next.js pages are exported as plain files for it (`npm run build:php`); see [HOSTING.md](HOSTING.md). Code on GitHub |
-| Calls | In-app video and voice calling, plus in-app chat |
+| Calls | Phone calls: the doctor rings the patient's mobile at the appointment's time (no room in the app). In-app video calls, off until the admin turns them on. Plus in-app chat |
 | Payments | No online payment; staff record payments manually, patient sees history |
 | Account manager assignment | New patients enter a queue with a 30-minute countdown; an account manager claims them; admin can reassign |
 | Access before the first call | Until the account manager records that they called the patient, the patient has only the home page, messages and their account; everything else is greyed out with a notice |
@@ -173,7 +173,8 @@ been recorded.
    doctors of the specialty the patient asked for come first, and the only one is preselected. Consulting doctors can be added only **after**
    the case exists: by the account manager from the patient's file, or by a referral (step 5).
 4. **Booking.** A slot is chosen from the doctor's available hours on a Jalali calendar,
-   as a voice call; video can be chosen too once the admin turns video calls on (off for now).
+   as a phone call (the doctor rings the patient's mobile); a video call in the app can be chosen
+   too once the admin turns video calls on (off for now).
    The patient and the doctor are reminded by SMS and in the app an hour before. Once booked, a direct chat between patient and that
    doctor opens and stays available.
 5. **Consultation call**, in the app. At any time a doctor on the case can **refer** it to
@@ -247,9 +248,9 @@ devices, SMS reminders and patient self-service.
 | Tooth chart (section 6) | Built: both views on every chart, anatomical teeth (cusps, grooves, pulp, roots, gums), permanent, primary and mixed dentition, states, areas, who recorded what and when, a timeline slider and a dated list. Shows the mouth as it is now, with planned treatment as outlines, and gum conditions (bleeding, inflammation, swelling, abscess, recession, pockets) on the gums. Display only. |
 | Case process (section 7) | Built, with the account manager acting for the patient: problem form, one doctor, booking, diagnosis form, plan. Each plan treatment asks for its own details (a bridge's span and units, several teeth, a jaw, materials and other choices). Closing and reopening a consultation included; a consultation can also end with the diagnosis alone when the doctor finds no treatment needed, and then closes by itself. Called «مشاوره» in the app. |
 | Staff screens (section 8) | Built for account manager, doctor and admin. |
-| Appointments (section 10) | Built: 15-minute visits chosen on a two-week calendar of the doctor's free and booked times, 10-minute lateness allowance, missed state, cancel and move by patient, doctor and account manager, with notices to the others; a reminder to patient and doctor an hour before; voice calls only until the admin turns video calls on. |
+| Appointments (section 10) | Built: 15-minute visits chosen on a two-week calendar of the doctor's free and booked times, 10-minute lateness allowance, missed state, cancel and move by patient, doctor and account manager, with notices to the others; a reminder to patient and doctor an hour before; phone calls only (the doctor rings the patient's mobile; no room) until the admin turns video calls on. |
 | Referrals | Built: plain text and a plain-text reply; the colleague gets access at once. |
-| Calls | The call room, its opening window and the entry record are built. Sound and picture between two people, and the 7-day recording, need a media service and are still ahead. |
+| Calls | Phone calls need nothing from the app beyond the patient's number, shown to the doctor. For video calls (switched off for now) the call room, its opening window and the entry record are built; sound and picture between two people, and the 7-day recording, need a media service and are still ahead. |
 | Look and install | Built: quiet rebuild in December 2026 (grey surfaces, FDI tooth marks), then a colour and contrast pass (darker greys and field edges, plum for place and choice, tinted status labels, a clearer tooth chart with a key, a plum and gold sign-in page), the logo as SVG in the header and the app icons, no test labels anywhere, and a sheet on phones after sign-in that explains how to add the app to the home screen (iPhone steps, Android install button). |
 | SMS | Login codes and twelve notification messages (taken on, full access, booking to patient and doctor, a reminder an hour before to patient and doctor, diagnosis or plan, 30-minute apology, new patient for account managers, patient added for doctors, referral, survey), each through its own sms.ir template, set on the host. The admin's SMS page lists the template texts and every message sent. |
 | Survey | Built: one per closed consultation, by SMS and in the app; stars for the experience, the doctor and the account manager, recommend yes/no, comment. Admins see the answers and averages. |

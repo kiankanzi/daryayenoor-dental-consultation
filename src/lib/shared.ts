@@ -70,6 +70,8 @@ export const CASE_STATUS_LABEL: Record<CaseStatus, string> = {
  * before the start until the lateness allowance ends, and until the end of the slot once both are in).
  * held: both sides entered and the slot is over; the doctor's summary is awaited.
  * missed: the allowance passed and at least one side never entered.
+ * A phone call (type "voice") has no room: the doctor rings the patient's own number. It is open from a
+ * few minutes before the start to the end of the slot, then waits for the doctor's summary.
  */
 export type AppointmentPhase = "upcoming" | "open" | "held" | "missed" | "completed" | "cancelled";
 
@@ -77,6 +79,7 @@ export function appointmentPhase(a: Appointment, now = Date.now()): AppointmentP
   if (a.status !== "booked") return a.status;
   const start = new Date(a.start).getTime();
   if (now < start - CALL_OPENS_MINUTES_BEFORE * 60_000) return "upcoming";
+  if (a.type !== "video") return now <= start + SLOT_MS ? "open" : "held";
   if (now <= start + LATE_WINDOW_MINUTES * 60_000) return "open";
   if (!a.joined?.patient || !a.joined?.doctor) return "missed";
   return now <= start + SLOT_MS ? "open" : "held";
@@ -90,6 +93,16 @@ export const PHASE_LABEL: Record<AppointmentPhase, string> = {
   completed: "انجام شد",
   cancelled: "لغو شد",
 };
+
+/** The phase's words for this appointment: a phone call has no room to be open. */
+export function phaseLabel(a: Appointment, phase: AppointmentPhase): string {
+  if (a.type !== "video" && phase === "open") return "زمان تماس است";
+  if (a.type !== "video" && phase === "held") return "در انتظار ثبت نتیجه";
+  return PHASE_LABEL[phase];
+}
+
+/** Where a phone call is made: the doctor rings this number at the appointment's time. */
+export const PHONE_CALL_NOTE = "پزشک در زمان نوبت با شمارهٔ موبایل شما تماس می‌گیرد.";
 
 /** Appointments still ahead or under way. */
 export function upcoming(appointments: Appointment[]): Appointment[] {

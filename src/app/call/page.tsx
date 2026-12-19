@@ -8,7 +8,7 @@ import { useNow } from "@/components/appointments";
 import { usePolling } from "@/components/chat/useUnread";
 import { useArea, useSession } from "@/components/SessionProvider";
 import { errorText } from "@/components/Toast";
-import { PHASE_LABEL, appointmentPhase, getCall, joinCall, stayAwake, type Appointment } from "@/lib/api";
+import { PHASE_LABEL, PHONE_CALL_NOTE, appointmentPhase, getCall, joinCall, stayAwake, type Appointment } from "@/lib/api";
 import { CALL_OPENS_MINUTES_BEFORE, LATE_WINDOW_MINUTES, SLOT_MINUTES } from "@/lib/case-meta";
 import { formatDateTime, toFa } from "@/lib/format";
 import { Loading } from "@/components/Loading";
@@ -82,6 +82,22 @@ function Room() {
 
   const a = info.appointment;
   const video = a.type === "video";
+  // a phone call has no room: the doctor rings the patient's own number
+  if (!video)
+    return (
+      <Frame>
+        <div className="m-auto max-w-sm px-5 text-center" data-phone-call>
+          <Phone size={28} className="mx-auto text-white/70" />
+          <p className="mt-4 text-lg font-semibold">این نوبت تماس تلفنی است</p>
+          <p className="mt-2 leading-8 text-white/80">
+            {formatDateTime(a.start)}. {info.side === "patient" ? PHONE_CALL_NOTE : "در زمان نوبت با شمارهٔ موبایل بیمار تماس بگیرید؛ شماره در پروندهٔ بیمار است."}
+          </p>
+          <Link href={home} className="btn mt-6 bg-white/10 text-white hover:bg-white/20">
+            بازگشت به نوبت‌ها
+          </Link>
+        </div>
+      </Frame>
+    );
   const phase = appointmentPhase(a, now);
   const otherIn = !!a.joined?.[info.side === "patient" ? "doctor" : "patient"];
   const start = new Date(a.start).getTime();
@@ -143,7 +159,7 @@ function Room() {
         {header}
         <div className="m-auto w-full max-w-md px-5 pb-10 text-center">
           <span className="mx-auto grid h-24 w-24 place-items-center rounded-full bg-white/10 text-4xl font-medium">{info.other.replace(/^دکتر\s+/, "")[0]}</span>
-          <h1 className="mt-5 text-2xl font-semibold">{video ? "تماس تصویری" : "تماس صوتی"} با {info.other}</h1>
+          <h1 className="mt-5 text-2xl font-semibold">تماس تصویری با {info.other}</h1>
           <p className="mt-2 text-white/70">
             {formatDateTime(a.start)}، {toFa(SLOT_MINUTES)} دقیقه
           </p>

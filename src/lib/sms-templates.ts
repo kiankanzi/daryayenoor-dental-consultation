@@ -61,15 +61,15 @@ export const SMS_TEMPLATES: Record<SmsKind, SmsTemplate> = {
     env: "SMSIR_TEMPLATE_REMINDER_PATIENT",
     label: "یادآوری نوبت، یک ساعت پیش از تماس (به بیمار)",
     to: "بیمار",
-    text: "#NAME# عزیز، یادآوری: تماس مشاورهٔ آنلاین شما با #DOCTOR# ساعت #TIME# آغاز می‌شود. چند دقیقه پیش از آن از پنل خود وارد اتاق تماس شوید. کلینیک دریای نور",
+    text: "#NAME# عزیز، یادآوری: نوبت مشاورهٔ شما با #DOCTOR# ساعت #TIME# است. کلینیک دریای نور",
     params: ["NAME", "DOCTOR", "TIME"],
   },
   "reminder-doctor": {
     env: "SMSIR_TEMPLATE_REMINDER_DOCTOR",
     label: "یادآوری نوبت، یک ساعت پیش از تماس (به پزشک)",
     to: "پزشک",
-    text: "یادآوری: تماس مشاورهٔ آنلاین با #PATIENT# ساعت #TIME# آغاز می‌شود. پنل پزشک دریای نور",
-    params: ["PATIENT", "TIME"],
+    text: "یادآوری: نوبت مشاورهٔ #PATIENT# ساعت #TIME#، شمارهٔ بیمار #MOBILE#. پنل پزشک دریای نور",
+    params: ["PATIENT", "TIME", "MOBILE"],
   },
   result: {
     env: "SMSIR_TEMPLATE_RESULT",

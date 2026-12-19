@@ -193,7 +193,7 @@ function CasesTab({ data, me, onChange, onOpen }: { data: Data; me: User; onChan
         <div className="mt-8">
           <h2 className="text-lg font-semibold">نوبت‌های شما با این بیمار</h2>
           <div className="card mt-3 px-5 sm:px-6">
-            <AppointmentList appointments={myAppointments} cases={cases} onChange={onChange} />
+            <AppointmentList appointments={myAppointments} cases={cases} mobile={data.patient.mobile} onChange={onChange} />
           </div>
         </div>
       )}

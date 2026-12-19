@@ -6,9 +6,9 @@ import { CalendarClock, Phone, Video } from "lucide-react";
 import BookingCalendar from "@/components/BookingCalendar";
 import { useSession } from "@/components/SessionProvider";
 import { attempt, errorText } from "@/components/Toast";
-import { PHASE_LABEL, appointmentPhase, cancelAppointment, completeAppointment, displayName, getRescheduleCalendar, rescheduleAppointment, type Appointment, type AppointmentPhase, type Case, type User } from "@/lib/api";
+import { PHONE_CALL_NOTE, appointmentPhase, phaseLabel, cancelAppointment, completeAppointment, displayName, getRescheduleCalendar, rescheduleAppointment, type Appointment, type AppointmentPhase, type Case, type User } from "@/lib/api";
 import { CALL_OPENS_MINUTES_BEFORE, LATE_WINDOW_MINUTES } from "@/lib/case-meta";
-import { formatDateTime, formatToman, toFa } from "@/lib/format";
+import { formatDateTime, formatMobile, formatToman, toFa } from "@/lib/format";
 import Spinner from "@/components/Spinner";
 
 /** The current time, refreshed every few seconds, so that what depends on the clock does not go stale on an open page. */
@@ -37,6 +37,8 @@ interface Props {
   doctors?: User[];
   /** to name the patient of each appointment */
   patients?: User[];
+  /** the patient's mobile number, for a list inside one patient's file: the doctor rings it for a phone call */
+  mobile?: string;
   cases?: Case[];
   /** where a patient's name leads: the patient's file in the viewer's area */
   patientHref?: (patientId: string) => string;
@@ -47,11 +49,11 @@ interface Props {
 type Panel = { id: string; kind: "move" | "result" } | null;
 
 /**
- * Appointments as each person sees them. The patient and the doctor of an appointment can enter its
- * call room; they and the patient's consultant can move or cancel it until it starts; the doctor
- * records the outcome afterwards.
+ * Appointments as each person sees them. The patient and the doctor of a video call can enter its
+ * call room; a phone call has none, and its doctor rings the patient's number. The two of them and the
+ * patient's consultant can move or cancel it until it starts; the doctor records the outcome afterwards.
  */
-export function AppointmentList({ appointments, doctors, patients, cases, patientHref, onChange }: Props) {
+export function AppointmentList({ appointments, doctors, patients, mobile, cases, patientHref, onChange }: Props) {
   const { user } = useSession();
   const now = useNow();
   const [panel, setPanel] = useState<Panel>(null);
@@ -79,16 +81,19 @@ export function AppointmentList({ appointments, doctors, patients, cases, patien
         const mine = !!onChange && (inCall || user.role === "consultant" || user.role === "admin");
         const beforeStart = a.status === "booked" && new Date(a.start).getTime() > now;
         const canRecord = !!onChange && user.id === a.doctorId && (phase === "held" || phase === "missed" || (phase === "open" && !beforeStart));
+        const video = a.type === "video";
+        // a phone call: the doctor rings the patient's own number
+        const ring = !video && user.id === a.doctorId && (phase === "upcoming" || phase === "open") ? (patient?.mobile ?? mobile) : undefined;
         return (
           <li key={a.id} data-phase={phase} className={`rise py-4 ${phase === "cancelled" ? "opacity-60" : ""}`}>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-              <span className="shrink-0 self-start pt-1 text-faint">{a.type === "video" ? <Video size={19} /> : <Phone size={19} />}</span>
+              <span className="shrink-0 self-start pt-1 text-faint">{video ? <Video size={19} /> : <Phone size={19} />}</span>
               <div className="min-w-0 flex-1 basis-56">
                 <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                   <span className={`font-medium ${phase === "cancelled" ? "line-through" : ""}`}>{formatDateTime(a.start)}</span>
                   <span className="tag">
                     <span className={`h-1.5 w-1.5 rounded-full ${PHASE_DOT[phase]}`} aria-hidden="true" />
-                    {PHASE_LABEL[phase]}
+                    {phaseLabel(a, phase)}
                   </span>
                 </p>
                 <p className="text-[0.9375rem] text-muted">
@@ -103,7 +108,7 @@ export function AppointmentList({ appointments, doctors, patients, cases, patien
                   {patient && user.id !== a.doctorId && "، "}
                   {user.id !== a.doctorId && displayName(doctor)}
                   {(patient || user.id !== a.doctorId) && "، "}
-                  {a.type === "video" ? "تماس تصویری" : "تماس صوتی"}
+                  {video ? "تماس تصویری" : "تماس تلفنی"}
                   {title && <>، {title}</>}
                 </p>
                 <p className="text-[0.8125rem] text-faint">
@@ -112,19 +117,27 @@ export function AppointmentList({ appointments, doctors, patients, cases, patien
                   {a.rescheduledBy && a.status === "booked" && <>، زمان آن را {a.rescheduledBy} تغییر داده است</>}
                 </p>
                 {phase === "missed" && <p className="mt-1 text-sm leading-6 text-muted">تا {toFa(LATE_WINDOW_MINUTES)} دقیقه پس از زمان نوبت، هر دو طرف وارد اتاق تماس نشدند. برای نوبت تازه با اکانت منیجر هماهنگ کنید.</p>}
-                {phase === "upcoming" && inCall && <p className="mt-1 text-sm leading-6 text-faint">اتاق تماس {toFa(CALL_OPENS_MINUTES_BEFORE)} دقیقه پیش از زمان نوبت باز می‌شود.</p>}
+                {phase === "upcoming" && inCall && video && <p className="mt-1 text-sm leading-6 text-faint">اتاق تماس {toFa(CALL_OPENS_MINUTES_BEFORE)} دقیقه پیش از زمان نوبت باز می‌شود.</p>}
+                {(phase === "upcoming" || phase === "open") && !video && user.id === a.patientId && <p className="mt-1 text-sm leading-6 text-faint" data-phone-call>{PHONE_CALL_NOTE}</p>}
+                {(phase === "upcoming" || phase === "open") && !video && user.id === a.doctorId && <p className="mt-1 text-sm leading-6 text-faint" data-phone-call>در زمان نوبت با شمارهٔ موبایل بیمار تماس بگیرید.</p>}
               </div>
               <div className="flex flex-wrap items-center gap-1 sm:ms-auto">
-                {inCall && phase === "open" && (
+                {inCall && video && phase === "open" && (
                   <Link href={`/call?id=${a.id}`} className="btn btn-primary !min-h-10 !px-4 text-sm">
-                    {a.type === "video" ? <Video size={16} /> : <Phone size={16} />}
+                    <Video size={16} />
                     ورود به اتاق تماس
                   </Link>
                 )}
-                {inCall && phase === "upcoming" && (
-                  <Link href={`/call?id=${a.id}&demo=1`} className="rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-raised hover:text-ink" title={`پیش از زمان نوبت، ${a.type === "video" ? "دوربین و میکروفون" : "میکروفون"} خود را امتحان کنید`}>
+                {inCall && video && phase === "upcoming" && (
+                  <Link href={`/call?id=${a.id}&demo=1`} className="rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-raised hover:text-ink" title="پیش از زمان نوبت، دوربین و میکروفون خود را امتحان کنید">
                     دیدن اتاق تماس
                   </Link>
+                )}
+                {ring && (
+                  <a href={`tel:${ring}`} dir="ltr" className={phase === "open" ? "btn btn-primary nums !min-h-10 !px-4 text-sm" : "nums rounded-lg px-3 py-1.5 text-sm font-medium text-ink hover:bg-raised"} aria-label={`تماس با بیمار به شمارهٔ ${formatMobile(ring)}`}>
+                    <Phone size={16} />
+                    {formatMobile(ring)}
+                  </a>
                 )}
                 {canRecord && (
                   <button type="button" className={phase === "held" ? "btn btn-primary !min-h-10 !px-4 text-sm" : "rounded-lg px-3 py-1.5 text-sm font-medium text-ink hover:bg-raised"} aria-expanded={panel?.id === a.id && panel.kind === "result"} onClick={() => toggle(a.id, "result")}>

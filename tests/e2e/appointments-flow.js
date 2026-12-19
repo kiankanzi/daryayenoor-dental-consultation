@@ -211,9 +211,11 @@ const data = require('./data');
     await login(C);
     await nav('patients'); await page.click('a:has-text("کیان کنزی")');
     await page.waitForSelector('button:has-text("رزرو نوبت")');
+    // the first a video call (only those have a room, and so can be missed), the second a phone call
     for (const [day, time] of [[1, '10:00'], [2, '13:00']]) {
       await page.click('button:has-text("رزرو نوبت") >> nth=0');
       await pickSlot(page.locator('body'), day, time);
+      if (day === 1) await page.click('[role=group][aria-label="نوع تماس"] button:has-text("تماس تصویری")');
       await page.click('.fade button.btn-primary:has-text("رزرو نوبت")');
       await page.waitForFunction((n) => document.querySelectorAll('li[data-phase="upcoming"]').length === n, day);
     }
@@ -231,6 +233,8 @@ const data = require('./data');
 
     await login(P);
     await nav('cases'); await page.click('[role=group] button:has-text("نوبت‌ها")');
+    await page.waitForSelector('li[data-phase="upcoming"]');
+    ok('a phone call: the patient is told the doctor will ring, and there is no call room', (await page.locator('li[data-phase="upcoming"] [data-phone-call]').count()) === 1 && (await page.locator('li[data-phase="upcoming"] a:has-text("اتاق تماس")').count()) === 0 && (await page.locator('li[data-phase="upcoming"]:has-text("تماس تلفنی")').count()) === 1);
     await page.click('li[data-phase="upcoming"] button:has-text("لغو نوبت")');
     await page.waitForSelector('li[data-phase="cancelled"]');
     ok('patient cancelled their appointment', (await page.locator('li[data-phase="upcoming"]').count()) === 0);

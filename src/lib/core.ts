@@ -1372,6 +1372,7 @@ export async function joinCall(id: string, options: { demo?: boolean } = {}): Pr
   const a = db.appointments.find((x) => x.id === id && (x.patientId === actor.id || x.doctorId === actor.id));
   if (!a) throw new ApiError("این نوبت برای شما نیست.");
   if (a.status === "cancelled") throw new ApiError("این نوبت لغو شده است.");
+  if (a.type !== "video") throw new ApiError(PHONE_CALL);
   const side = a.patientId === actor.id ? "patient" : "doctor";
   if (a.status === "booked") {
     const phase = appointmentPhase(a);
@@ -2085,11 +2086,13 @@ export async function setClinicInfo(input: ClinicInfo): Promise<ClinicInfo> {
   return db.clinic;
 }
 
-const NO_VIDEO = "تماس تصویری در حال حاضر فعال نیست؛ نوبت را به‌صورت تماس صوتی رزرو کنید.";
+const NO_VIDEO = "تماس تصویری در حال حاضر فعال نیست؛ نوبت را به‌صورت تماس تلفنی رزرو کنید.";
+const PHONE_CALL = "این نوبت تماس تلفنی است و اتاق تماس ندارد؛ پزشک در زمان نوبت با شمارهٔ موبایل بیمار تماس می‌گیرد.";
 
 /**
- * Turn video calls on or off for the whole clinic. Turned off, calls are booked as voice calls only,
- * and every video call still to come becomes a voice call; its patient and doctor are told.
+ * Turn video calls on or off for the whole clinic. Turned off, calls are booked as phone calls only (the
+ * doctor rings the patient's number), and every video call still to come becomes a phone call; its
+ * patient and doctor are told.
  */
 export async function setVideoCalls(on: boolean): Promise<ClinicInfo> {
   await delay();
@@ -2103,10 +2106,10 @@ export async function setVideoCalls(on: boolean): Promise<ClinicInfo> {
       // calls already over keep what they were
       if (a.status !== "booked" || a.type !== "video" || new Date(a.start).getTime() + SLOT_MINUTES * 60_000 < Date.now()) continue;
       a.type = "voice";
-      notify(db, actor, [a.patientId, a.doctorId], `تماس ${nameOf(db, a.patientId)} با ${nameOf(db, a.doctorId)} در ${formatDateTime(a.start)} به‌صورت تماس صوتی انجام می‌شود.`, undefined, `/call?id=${a.id}`);
+      notify(db, actor, [a.patientId, a.doctorId], `تماس ${nameOf(db, a.patientId)} با ${nameOf(db, a.doctorId)} در ${formatDateTime(a.start)} به‌صورت تماس تلفنی انجام می‌شود؛ پزشک با شمارهٔ موبایل بیمار تماس می‌گیرد.`, a.patientId);
     }
   }
-  record(db, actor, want ? "تماس تصویری را فعال کرد" : "تماس تصویری را غیرفعال کرد؛ تماس‌ها فقط صوتی است");
+  record(db, actor, want ? "تماس تصویری را فعال کرد" : "تماس تصویری را غیرفعال کرد؛ تماس‌ها فقط تلفنی است");
   write(db);
   return db.clinic;
 }
@@ -2497,11 +2500,17 @@ export async function sweepDue(): Promise<number> {
     const doctor = db.users.find((u) => u.id === a.doctorId);
     if (!patient || !doctor) continue;
     const time = formatTime(a.start);
-    const room = `/call?id=${a.id}`;
-    notify(db, null, [patient.id], `یادآوری: تماس مشاورهٔ شما با ${displayName(doctor)} ساعت ${time} آغاز می‌شود. اتاق تماس ${toFa(CALL_OPENS_MINUTES_BEFORE)} دقیقه پیش از آن باز می‌شود.`, undefined, room);
-    notify(db, null, [doctor.id], `یادآوری: تماس با ${displayName(patient)} ساعت ${time} آغاز می‌شود.`, undefined, room);
+    if (a.type === "video") {
+      const room = `/call?id=${a.id}`;
+      notify(db, null, [patient.id], `یادآوری: تماس تصویری شما با ${displayName(doctor)} ساعت ${time} آغاز می‌شود. اتاق تماس ${toFa(CALL_OPENS_MINUTES_BEFORE)} دقیقه پیش از آن باز می‌شود.`, undefined, room);
+      notify(db, null, [doctor.id], `یادآوری: تماس تصویری با ${displayName(patient)} ساعت ${time} آغاز می‌شود.`, undefined, room);
+    } else {
+      // a phone call: the doctor rings the patient's own number
+      notify(db, null, [patient.id], `یادآوری: ${displayName(doctor)} ساعت ${time} با شمارهٔ موبایل شما تماس می‌گیرد.`, a.patientId);
+      notify(db, null, [doctor.id], `یادآوری: ساعت ${time} با ${displayName(patient)} به شمارهٔ ${toFa(patient.mobile)} تماس بگیرید.`, a.patientId);
+    }
     textMessage(db, "reminder-patient", [patient.id], (u) => ({ NAME: firstNameOf(u), DOCTOR: displayName(doctor), TIME: time }));
-    textMessage(db, "reminder-doctor", [doctor.id], () => ({ PATIENT: displayName(patient), TIME: time }));
+    textMessage(db, "reminder-doctor", [doctor.id], () => ({ PATIENT: displayName(patient), TIME: time, MOBILE: patient.mobile }));
   }
   // a message handed to sms.ir by a server that stopped before writing down the answer
   for (const m of db.sms) {
