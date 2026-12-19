@@ -56,6 +56,18 @@ const data = require('./data');
     for (const icon of manifest.icons) if (!(await page.request.get(new URL(icon.src, B).href)).ok()) unreachable.push(icon.src);
     ok('every icon in the manifest loads', unreachable.length === 0);
 
+    /* ---- the admin turns video calls on (they start off) ---- */
+    await login(data.ADMIN);
+    await page.goto(B + '/admin/settings/');
+    await page.waitForSelector('[data-video-setting] [role=switch]');
+    ok('video calls start switched off', await page.getAttribute('[data-video-setting] [role=switch]', 'aria-checked') === 'false');
+    await page.click('[data-video-setting] [role=switch]');
+    await page.waitForSelector('[data-video-setting] [role=switch][aria-checked=true]');
+    await page.reload();
+    await page.waitForSelector('[data-video-setting] [role=switch]');
+    ok('…and the admin turns them on', await page.getAttribute('[data-video-setting] [role=switch]', 'aria-checked') === 'true');
+    await logout();
+
     /* ---- adult patient, a case and an appointment ---- */
     await onboard(P, '1372');
     ok('new patient has no notices', await bellCount() === '0');
@@ -74,6 +86,8 @@ const data = require('./data');
     await page.click('text=ایجاد مشاوره و رزرو نوبت');
     await page.waitForSelector('text=اکنون می‌توانید نوبت');
     await pickSlot(page.locator('body'), 1, '10:30');
+    ok('with video calls on, the account manager chooses the kind of call', await page.locator('[role=group][aria-label="نوع تماس"]').count() === 1);
+    await page.click('[role=group][aria-label="نوع تماس"] button:has-text("تماس تصویری")');
     await page.click('button:has-text("رزرو نوبت")');
     await page.waitForSelector('li[data-phase="upcoming"]');
     const before = await page.locator('li[data-phase="upcoming"] p >> nth=0').textContent();

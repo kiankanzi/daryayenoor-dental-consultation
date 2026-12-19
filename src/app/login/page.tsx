@@ -8,7 +8,7 @@ import { AREA_HOME, areaOf, useArea, useSession } from "@/components/SessionProv
 import { ArchDrawing, CLINIC_NAME, CLINIC_SITE, Logo } from "@/components/Brand";
 import Spinner from "@/components/Spinner";
 
-const STEPS = ["با شماره موبایل ثبت‌نام می‌کنید.", "اکانت منیجر کلینیک با شما تماس می‌گیرد و مشکل شما را ثبت می‌کند.", "با دندانپزشک تماس تصویری می‌گیرید و تشخیص و طرح درمان خود را دریافت می‌کنید."];
+const STEPS = ["با شماره موبایل ثبت‌نام می‌کنید.", "اکانت منیجر کلینیک با شما تماس می‌گیرد و مشکل شما را ثبت می‌کند.", "در تماس آنلاین با دندانپزشک، تشخیص و طرح درمان خود را دریافت می‌کنید."];
 
 export default function LoginPage() {
   const ready = useArea("guest");

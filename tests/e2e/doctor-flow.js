@@ -189,6 +189,8 @@ const P = '09125014873', C = '09351962084', D1 = '09126408137', D2 = '0938275194
     check('visits are 15 minutes long', await page.locator('[data-slot="10:15"]').count() === 1 && await page.locator('[data-slot="10:45"]').count() === 1);
     await shot('13-slots-15-minutes', 400, true);
     await page.click('[data-slot="10:15"]');
+    await page.waitForSelector('[data-voice-only]');
+    check('video calls are off at first: the booking is a voice call, with no choice offered', await page.locator('[role=group][aria-label="نوع تماس"]').count() === 0);
     await page.click('button:has-text("رزرو نوبت")');
     await page.waitForSelector('text=نوبت رزرو شده');
     check('the case lists both problems and its main doctor', await page.locator('[data-case] [data-problems] li').count() === 2 && await page.locator('[data-case] >> text=پزشک اصلی:').count() === 1);

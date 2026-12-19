@@ -71,6 +71,8 @@ export const SLOT_MINUTES = 15;
 export const LATE_WINDOW_MINUTES = 10;
 /** How long before the start time the call room opens. */
 export const CALL_OPENS_MINUTES_BEFORE = 5;
+/** the patient and the doctor are reminded of a call this long before it starts, by SMS and in the app */
+export const REMINDER_MINUTES_BEFORE = 60;
 /** How far ahead an appointment can be booked. */
 export const BOOKING_DAYS_AHEAD = 14;
 

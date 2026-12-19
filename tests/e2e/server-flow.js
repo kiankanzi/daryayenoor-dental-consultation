@@ -221,8 +221,18 @@ const piece = (base, cookie, id, part) => fetch(`${base}/api/file/?${new URLSear
     const day = new Date(Date.now() + d * 86400e3 + 3.5 * 3600e3).toISOString().slice(0, 10);
     slot = ((await data.rpc(B, 'getAvailableSlots', ['doctor-2', day], managerJar)).result || [])[0] || null;
   }
-  const booked = await data.rpc(B, 'bookAppointment', [{ caseId: made.result.id, doctorId: 'doctor-2', start: slot && slot.start, type: 'video' }], managerJar);
-  ok('an appointment is booked', Boolean(booked.result));
+  // video calls: off until an admin turns them on; turned off again, calls to come become voice calls
+  const videoCall = { caseId: made.result.id, doctorId: 'doctor-2', start: slot && slot.start, type: 'video' };
+  const boss = await data.signIn(B, data.ADMIN);
+  ok('a video call cannot be booked while video calls are off', refused(await data.rpc(B, 'bookAppointment', [videoCall], managerJar)));
+  ok('only an admin turns video calls on', refused(await data.rpc(B, 'setVideoCalls', [true], managerJar)) && (await data.rpc(B, 'setVideoCalls', [true], boss)).result.videoCalls === true);
+  const { videoCalls: _on, ...contact } = (await data.rpc(B, 'getClinicInfo', [], boss)).result;
+  ok('…and editing the contact details keeps the switch', (await data.rpc(B, 'setClinicInfo', [contact], boss)).result.videoCalls === true);
+  const booked = await data.rpc(B, 'bookAppointment', [videoCall], managerJar);
+  ok('an appointment is booked', Boolean(booked.result) && booked.result.type === 'video');
+  ok('video calls off again', (await data.rpc(B, 'setVideoCalls', [false], boss)).result.videoCalls === false);
+  ok('…the video call to come is now a voice call', (await data.rpc(B, 'listAppointments', [PATIENT], managerJar)).result.find((a) => a.id === booked.result.id).type === 'voice');
+  ok('…and the patient is told', (await data.rpc(B, 'listNotices', [], patientJar)).result.some((n) => n.text.includes('تماس صوتی')));
   ok('the room cannot be entered before it opens', refused(await data.rpc(B, 'joinCall', [booked.result.id], patientJar)));
   const peek = await data.rpc(B, 'joinCall', [booked.result.id, { demo: true }], patientJar);
   const doctorNotices = (await data.rpc(B, 'listNotices', [], doctor)).result;
@@ -337,7 +347,7 @@ const piece = (base, cookie, id, part) => fetch(`${base}/api/file/?${new URLSear
   const OWNER = '09121112233', OWNER2 = '09121112244', NEW = '09120000001', NEW2 = '09120000002', DOCTOR = '09120000003', MANAGER = '09120000004', BUSY = '09120000009', PLANTED = '09120000666';
   const smsSettings = { SMSIR_API_KEY: 'test-key', SMSIR_TEMPLATE_ID: '123456', SMSIR_URL: `http://localhost:${sms.address().port}/v1/send/verify`, ADMIN_MOBILE: `${OWNER}, ۰۹۱۲۱۱۱۲۲۴۴`,
     // some of the clinic's messages have their sms.ir templates set up, one does not
-    SMSIR_TEMPLATE_QUEUE: '201', SMSIR_TEMPLATE_CLAIMED: '202', SMSIR_TEMPLATE_UNLOCKED: '203', SMSIR_TEMPLATE_LATE: '204',
+    SMSIR_TEMPLATE_QUEUE: '201', SMSIR_TEMPLATE_CLAIMED: '202', SMSIR_TEMPLATE_UNLOCKED: '203', SMSIR_TEMPLATE_LATE: '204', SMSIR_TEMPLATE_REMINDER_PATIENT: '205', SMSIR_TEMPLATE_REMINDER_DOCTOR: '206',
     // look for what time has made due at every request, not once a minute
     SWEEP_EVERY_SECONDS: '0' };
   const lastCode = (mobile) => inbox.filter((m) => m.mobile === mobile).pop().parameters[0].value;
@@ -472,6 +482,24 @@ const piece = (base, cookie, id, part) => fetch(`${base}/api/file/?${new URLSear
     await fetch(`${S}/api/sweep/`);
     await new Promise((r) => setTimeout(r, 800));
     ok('…only once', sentTo(P4, 204).length === 1 && sentTo(P3, 204).length === 0);
+
+    // an hour before a call, the patient and the doctor are reminded, once; a call booked inside the hour is not
+    const p3case = (await data.rpc(S, 'listCases', [p3me.id], mgr)).result[0];
+    const minutes = (m) => new Date(Date.now() + m * 60000).toISOString();
+    await data.editStore(store, (json) => {
+      const doc = JSON.parse(json);
+      const call = (id, start, createdAt) => ({ id, caseId: p3case.id, patientId: p3me.id, doctorId, start, type: 'voice', status: 'booked', fee: 0, createdAt, createdBy: 'یگانه رحمانی' });
+      doc.appointments.push(call('remind-me', minutes(50), minutes(-120)), call('booked-late', minutes(40), minutes(-5)), call('far-off', minutes(180), minutes(-120)));
+      return [JSON.stringify(doc)];
+    });
+    await fetch(`${S}/api/sweep/`);
+    ok('the patient is reminded of the call within the hour', (await until(() => sentTo(P3, 205).length === 1)) && sentTo(P3, 205)[0].parameters.some((p) => p.name === 'DOCTOR' && p.value.includes('سارا')) && sentTo(P3, 205)[0].parameters.some((p) => p.name === 'TIME'));
+    ok('…and so is the doctor', (await until(() => sentTo(DOCTOR, 206).length === 1)) && sentTo(DOCTOR, 206)[0].parameters.some((p) => p.name === 'PATIENT' && p.value.includes('مریم')));
+    ok('…with a notice in the app that opens the call room', (await data.rpc(S, 'listNotices', [], p3)).result.some((n) => n.text.startsWith('یادآوری') && n.href === '/call?id=remind-me'));
+    await settled();
+    await fetch(`${S}/api/sweep/`);
+    await new Promise((r) => setTimeout(r, 800));
+    ok('…only once, not for a call booked inside the hour, not for one further off', sentTo(P3, 205).length === 1 && sentTo(DOCTOR, 206).length === 1);
 
     // the login page itself
     const visitor = await person(browser, 'sms', { width: 390, height: 800 });

@@ -1,7 +1,7 @@
 import { STATE_BY_ID, type ToothMark, type Layer } from "./tooth-states";
 import { SURFACES, areaTeeth, isArea, toothByFdi, whereText, type Surface } from "./teeth";
 import type { CallType, FileKind, Severity } from "./case-meta";
-import { BOOKING_DAYS_AHEAD, CALL_OPENS_MINUTES_BEFORE, FILE_KINDS, FILE_TYPES, LATE_WINDOW_MINUTES, MAX_FILE_BYTES, MAX_FILE_NOTE, MAX_FILE_TITLE, MAX_NAME_LENGTH, PATIENT_FILES_BYTES, SLOT_MINUTES } from "./case-meta";
+import { BOOKING_DAYS_AHEAD, CALL_OPENS_MINUTES_BEFORE, REMINDER_MINUTES_BEFORE, FILE_KINDS, FILE_TYPES, LATE_WINDOW_MINUTES, MAX_FILE_BYTES, MAX_FILE_NOTE, MAX_FILE_TITLE, MAX_NAME_LENGTH, PATIENT_FILES_BYTES, SLOT_MINUTES } from "./case-meta";
 import * as browserFiles from "./files";
 import { ApiError, CONSULTANT_PROMISE_MINUTES, MAX_MESSAGE_LENGTH, MAX_SURVEY_COMMENT, OTP_LENGTH, OTP_RESEND_SECONDS, OTP_TTL_SECONDS, appointmentPhase, displayName, specialtiesOf, upcoming } from "./shared";
 
@@ -160,6 +160,8 @@ export interface Appointment {
   summary?: string;
   rescheduledAt?: string;
   rescheduledBy?: string;
+  /** when the reminder before the call went out (or was found unneeded); cleared when the call is moved */
+  remindedAt?: string;
   /** when each side first entered the call room */
   joined?: { patient?: string; doctor?: string };
 }
@@ -388,6 +390,8 @@ export interface ClinicInfo {
   address: string;
   licence: string;
   hours: string;
+  /** whether calls may be booked as video calls; off (voice calls only) until the admin turns it on */
+  videoCalls?: boolean;
 }
 
 const MAX_ATTEMPTS = 5;
@@ -599,7 +603,7 @@ function notify(db: Db, actor: User | null, userIds: (string | undefined)[], tex
  * The text messages the clinic sends, each through its own sms.ir template (the template IDs are
  * set on the server: see src/server/sms.ts). The login code is sent on its own and never kept.
  */
-export type SmsKind = "claimed" | "unlocked" | "booked-patient" | "booked-doctor" | "result" | "late" | "queue" | "new-patient" | "referral" | "survey";
+export type SmsKind = "claimed" | "unlocked" | "booked-patient" | "booked-doctor" | "reminder-patient" | "reminder-doctor" | "result" | "late" | "queue" | "new-patient" | "referral" | "survey";
 
 export interface SmsEntry {
   id: string;
@@ -1207,6 +1211,7 @@ export async function bookAppointment(input: { caseId: string; doctorId: string;
   if (found.closedAt) throw new ApiError(CASE_CLOSED);
   if (!found.doctorIds.includes(input.doctorId)) throw new ApiError("ابتدا این پزشک را به مشاوره اضافه کنید.");
   if (input.type !== "video" && input.type !== "voice") throw new ApiError("نوع تماس را انتخاب کنید.");
+  if (input.type === "video" && !db.clinic.videoCalls) throw new ApiError(NO_VIDEO);
   const start = checkedStart(db, { patientId: found.patientId, doctorId: input.doctorId }, input.start);
   const doctor = db.users.find((u) => u.id === input.doctorId)!;
   const appointment: Appointment = {
@@ -1254,6 +1259,7 @@ export async function rescheduleAppointment(id: string, startInput: string): Pro
   a.rescheduledAt = new Date().toISOString();
   a.rescheduledBy = displayName(actor);
   a.joined = undefined;
+  a.remindedAt = undefined;
   record(db, actor, `نوبت ${formatDateTime(before)} را به ${formatDateTime(start)} منتقل کرد`, a.patientId);
   notify(db, actor, [a.patientId, a.doctorId, consultantOf(db, a.patientId)], `نوبت ${nameOf(db, a.patientId)} با ${nameOf(db, a.doctorId)} از ${formatDateTime(before)} به ${formatDateTime(start)} منتقل شد.`, a.patientId);
   write(db);
@@ -2073,8 +2079,34 @@ export async function setClinicInfo(input: ClinicInfo): Promise<ClinicInfo> {
   await delay();
   const db = read();
   const actor = requireAdmin(db);
-  db.clinic = { phone: input.phone.trim(), address: input.address.trim(), licence: input.licence.trim(), hours: input.hours.trim() };
+  db.clinic = { phone: input.phone.trim(), address: input.address.trim(), licence: input.licence.trim(), hours: input.hours.trim(), videoCalls: db.clinic.videoCalls };
   record(db, actor, "اطلاعات تماس کلینیک را ویرایش کرد");
+  write(db);
+  return db.clinic;
+}
+
+const NO_VIDEO = "تماس تصویری در حال حاضر فعال نیست؛ نوبت را به‌صورت تماس صوتی رزرو کنید.";
+
+/**
+ * Turn video calls on or off for the whole clinic. Turned off, calls are booked as voice calls only,
+ * and every video call still to come becomes a voice call; its patient and doctor are told.
+ */
+export async function setVideoCalls(on: boolean): Promise<ClinicInfo> {
+  await delay();
+  const db = read();
+  const actor = requireAdmin(db);
+  const want = on === true;
+  if (want === !!db.clinic.videoCalls) return db.clinic;
+  db.clinic.videoCalls = want;
+  if (!want) {
+    for (const a of db.appointments) {
+      // calls already over keep what they were
+      if (a.status !== "booked" || a.type !== "video" || new Date(a.start).getTime() + SLOT_MINUTES * 60_000 < Date.now()) continue;
+      a.type = "voice";
+      notify(db, actor, [a.patientId, a.doctorId], `تماس ${nameOf(db, a.patientId)} با ${nameOf(db, a.doctorId)} در ${formatDateTime(a.start)} به‌صورت تماس صوتی انجام می‌شود.`, undefined, `/call?id=${a.id}`);
+    }
+  }
+  record(db, actor, want ? "تماس تصویری را فعال کرد" : "تماس تصویری را غیرفعال کرد؛ تماس‌ها فقط صوتی است");
   write(db);
   return db.clinic;
 }
@@ -2433,7 +2465,8 @@ export async function settleSms(results: { id: string; status: "sent" | "failed"
 /**
  * Things that happen because time has passed, run now and then by the server (and on a host's
  * schedule after the move): a patient no account manager has taken on within the promised time is
- * told so, with an apology, once. Returns how many things it did.
+ * told so, with an apology, once; the patient and the doctor of each call are reminded of it an hour
+ * before. Returns how many things it did.
  */
 export async function sweepDue(): Promise<number> {
   const db = read();
@@ -2448,6 +2481,27 @@ export async function sweepDue(): Promise<number> {
     notify(db, null, [u.id], `پوزش می‌خواهیم؛ اکانت منیجرهای کلینیک در ${toFa(CONSULTANT_PROMISE_MINUTES)} دقیقهٔ گذشته فرصت پذیرش شما را نداشتند. به‌زودی با شما تماس می‌گیریم.`, undefined, "/home");
     textMessage(db, "late", [u.id], (p) => ({ NAME: firstNameOf(p) }));
     done++;
+  }
+  // the reminder before each call, once; never after the call has begun
+  for (const a of db.appointments) {
+    if (a.status !== "booked" || a.remindedAt) continue;
+    const start = new Date(a.start).getTime();
+    const due = start - REMINDER_MINUTES_BEFORE * 60_000;
+    if (now < due || now >= start) continue;
+    a.remindedAt = new Date(now).toISOString();
+    done++;
+    // booked inside the hour: the booking message has only just told them. A moved call is reminded,
+    // since moving it sends no text message.
+    if (!a.rescheduledAt && new Date(a.createdAt).getTime() >= due) continue;
+    const patient = db.users.find((u) => u.id === a.patientId);
+    const doctor = db.users.find((u) => u.id === a.doctorId);
+    if (!patient || !doctor) continue;
+    const time = formatTime(a.start);
+    const room = `/call?id=${a.id}`;
+    notify(db, null, [patient.id], `یادآوری: تماس مشاورهٔ شما با ${displayName(doctor)} ساعت ${time} آغاز می‌شود. اتاق تماس ${toFa(CALL_OPENS_MINUTES_BEFORE)} دقیقه پیش از آن باز می‌شود.`, undefined, room);
+    notify(db, null, [doctor.id], `یادآوری: تماس با ${displayName(patient)} ساعت ${time} آغاز می‌شود.`, undefined, room);
+    textMessage(db, "reminder-patient", [patient.id], (u) => ({ NAME: firstNameOf(u), DOCTOR: displayName(doctor), TIME: time }));
+    textMessage(db, "reminder-doctor", [doctor.id], () => ({ PATIENT: displayName(patient), TIME: time }));
   }
   // a message handed to sms.ir by a server that stopped before writing down the answer
   for (const m of db.sms) {

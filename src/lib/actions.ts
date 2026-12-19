@@ -11,7 +11,7 @@ export const ACTIONS = [
   "listDoctorPatients", "listDoctorAppointments", "completeAppointment", "setMyHours", "listReferrals", "listInvitations", "createReferral",
   "replyReferral", "listPlans", "addPlanItem", "removePlanItem", "setPlanItemStatus", "setPlanSummary", "submitPlan", "listTreatments",
   "setTreatment", "addTreatment", "removeTreatment", "listUsers", "createUser", "updateUser", "setUserActive", "listAllPatients", "assignConsultant",
-  "getOverview", "listActivity", "getClinicInfo", "setClinicInfo", "listThreads", "countUnread", "getThread", "markThreadRead", "sendMessage",
+  "getOverview", "listActivity", "getClinicInfo", "setClinicInfo", "setVideoCalls", "listThreads", "countUnread", "getThread", "markThreadRead", "sendMessage",
   "listNotices", "countUnreadNotices", "markNoticesRead", "listTimeline", "listSurveys", "answerSurvey", "markTourSeen", "listSms", "getSmsSetup",
 ] as const satisfies readonly (keyof typeof core)[];
 

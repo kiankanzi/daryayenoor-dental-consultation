@@ -479,6 +479,7 @@ function act_bookAppointment(mixed $input = null): stdClass
     if (!in_array($doctorId, $found->doctorIds, true)) throw new ApiError('ابتدا این پزشک را به مشاوره اضافه کنید.');
     $type = get($input, 'type');
     if ($type !== 'video' && $type !== 'voice') throw new ApiError('نوع تماس را انتخاب کنید.');
+    if ($type === 'video' && !truthy(get($db->clinic, 'videoCalls'))) throw new ApiError(NO_VIDEO);
     $start = checked_start($db, $found->patientId, $doctorId, null, get($input, 'start'));
     $doctor = user_by_id($db, $doctorId);
     $appointment = obj([
@@ -513,7 +514,7 @@ function act_rescheduleAppointment(mixed $id = null, mixed $startInput = null): 
     $a->start = $start;
     $a->rescheduledAt = now_iso();
     $a->rescheduledBy = display_name($actor);
-    unset($a->joined);
+    unset($a->joined, $a->remindedAt);
     record($db, $actor, 'نوبت ' . format_date_time($before) . ' را به ' . format_date_time($start) . ' منتقل کرد', $a->patientId);
     notify($db, $actor, [$a->patientId, $a->doctorId, consultant_of($db, $a->patientId)], 'نوبت ' . name_of($db, $a->patientId) . ' با ' . name_of($db, $a->doctorId) . ' از ' . format_date_time($before) . ' به ' . format_date_time($start) . ' منتقل شد.', $a->patientId);
     db_write($db);
@@ -1264,8 +1265,34 @@ function act_setClinicInfo(mixed $input = null): stdClass
 {
     $db = db_read();
     $actor = require_admin($db);
+    $video = get($db->clinic, 'videoCalls');
     $db->clinic = obj(['phone' => trim_js($input->phone), 'address' => trim_js($input->address), 'licence' => trim_js($input->licence), 'hours' => trim_js($input->hours)]);
+    put($db->clinic, 'videoCalls', $video);
     record($db, $actor, 'اطلاعات تماس کلینیک را ویرایش کرد');
+    db_write($db);
+    return $db->clinic;
+}
+
+const NO_VIDEO = 'تماس تصویری در حال حاضر فعال نیست؛ نوبت را به‌صورت تماس صوتی رزرو کنید.';
+
+/** Video calls on or off for the whole clinic; turned off, every video call still to come becomes a voice call. */
+function act_setVideoCalls(mixed $on = null): stdClass
+{
+    $db = db_read();
+    $actor = require_admin($db);
+    $want = $on === true;
+    if ($want === truthy(get($db->clinic, 'videoCalls'))) return $db->clinic;
+    $db->clinic->videoCalls = $want;
+    if (!$want) {
+        $now = now_ms();
+        foreach ($db->appointments as $a) {
+            // calls already over keep what they were
+            if ($a->status !== 'booked' || $a->type !== 'video' || (int) ms($a->start) + limit_of('SLOT_MINUTES') * 60_000 < $now) continue;
+            $a->type = 'voice';
+            notify($db, $actor, [$a->patientId, $a->doctorId], 'تماس ' . name_of($db, $a->patientId) . ' با ' . name_of($db, $a->doctorId) . ' در ' . format_date_time($a->start) . ' به‌صورت تماس صوتی انجام می‌شود.', null, '/call?id=' . $a->id);
+        }
+    }
+    record($db, $actor, $want ? 'تماس تصویری را فعال کرد' : 'تماس تصویری را غیرفعال کرد؛ تماس‌ها فقط صوتی است');
     db_write($db);
     return $db->clinic;
 }
@@ -1497,6 +1524,28 @@ function act_sweepDue(): int
         notify($db, null, [$u->id], 'پوزش می‌خواهیم؛ اکانت منیجرهای کلینیک در ' . to_fa($promise) . ' دقیقهٔ گذشته فرصت پذیرش شما را نداشتند. به‌زودی با شما تماس می‌گیریم.', null, '/home');
         text_message($db, 'late', [$u->id], fn($p) => ['NAME' => first_name_of($p)]);
         $done++;
+    }
+    // the reminder before each call, once; never after the call has begun
+    $ahead = limit_of('REMINDER_MINUTES_BEFORE') * 60_000;
+    foreach ($db->appointments as $a) {
+        if ($a->status !== 'booked' || truthy(get($a, 'remindedAt'))) continue;
+        $start = (int) ms($a->start);
+        $due = $start - $ahead;
+        if ($now < $due || $now >= $start) continue;
+        $a->remindedAt = iso($now);
+        $done++;
+        // booked inside the hour: the booking message has only just told them. A moved call is reminded,
+        // since moving it sends no text message.
+        if (!truthy(get($a, 'rescheduledAt')) && (int) ms($a->createdAt) >= $due) continue;
+        $patient = find($db->users, fn($u) => $u->id === $a->patientId);
+        $doctor = find($db->users, fn($u) => $u->id === $a->doctorId);
+        if ($patient === null || $doctor === null) continue;
+        $time = format_time($a->start);
+        $room = '/call?id=' . $a->id;
+        notify($db, null, [$patient->id], 'یادآوری: تماس مشاورهٔ شما با ' . display_name($doctor) . " ساعت {$time} آغاز می‌شود. اتاق تماس " . to_fa(limit_of('CALL_OPENS_MINUTES_BEFORE')) . ' دقیقه پیش از آن باز می‌شود.', null, $room);
+        notify($db, null, [$doctor->id], 'یادآوری: تماس با ' . display_name($patient) . " ساعت {$time} آغاز می‌شود.", null, $room);
+        text_message($db, 'reminder-patient', [$patient->id], fn($u) => ['NAME' => first_name_of($u), 'DOCTOR' => display_name($doctor), 'TIME' => $time]);
+        text_message($db, 'reminder-doctor', [$doctor->id], fn() => ['PATIENT' => display_name($patient), 'TIME' => $time]);
     }
     // a message handed to sms.ir by a server that stopped before writing down the answer
     foreach ($db->sms as $m) {

@@ -3,11 +3,12 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronLeft, MessageSquareText } from "lucide-react";
+import { Check, ChevronLeft, MessageSquareText, Video } from "lucide-react";
 import { useSession } from "@/components/SessionProvider";
-import { PageHeader } from "@/components/ui";
+import { PageHeader, Switch } from "@/components/ui";
 import { useMode } from "@/components/useMode";
-import { ApiError, getClinicInfo, setClinicInfo, type ClinicInfo } from "@/lib/api";
+import { ApiError, getClinicInfo, setClinicInfo, setVideoCalls, type ClinicInfo } from "@/lib/api";
+import { attempt } from "@/components/Toast";
 import Spinner from "@/components/Spinner";
 
 export default function SettingsPage() {
@@ -79,7 +80,27 @@ export default function SettingsPage() {
         </form>
       </section>
 
-      <Link href="/admin/sms" className="card flex items-center gap-4 p-5 transition-colors hover:border-line-strong sm:p-6" style={{ "--i": 2 } as CSSProperties}>
+      <section className="card p-5 sm:p-7" style={{ "--i": 2 } as CSSProperties} data-video-setting>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <Video size={22} className="shrink-0 text-faint" />
+          <h2 className="text-lg font-semibold">تماس تصویری</h2>
+          <div className="ms-auto">
+            <Switch checked={!!info.videoCalls} name="تماس تصویری" label={info.videoCalls ? "فعال" : "غیرفعال"} onChange={(on) => attempt(async () => {
+              // only this setting: contact details being edited in the form above stay as they are
+              const saved = await setVideoCalls(on);
+              setInfo((i) => (i ? { ...i, videoCalls: saved.videoCalls } : saved));
+            })} />
+          </div>
+        </div>
+        <p className="mt-2 text-sm leading-7 text-muted">
+          {info.videoCalls
+            ? "اکانت منیجر هنگام رزرو نوبت می‌تواند تماس صوتی یا تصویری را انتخاب کند."
+            : "نوبت‌ها فقط به‌صورت تماس صوتی رزرو می‌شوند."}{" "}
+          با غیرفعال کردن، تماس‌های تصویری آینده صوتی می‌شوند و به بیمار و پزشک اطلاع داده می‌شود.
+        </p>
+      </section>
+
+      <Link href="/admin/sms" className="card flex items-center gap-4 p-5 transition-colors hover:border-line-strong sm:p-6" style={{ "--i": 3 } as CSSProperties}>
         <MessageSquareText size={22} className="shrink-0 text-faint" />
         <span className="min-w-0">
           <span className="block font-medium">پیامک‌ها</span>

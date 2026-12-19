@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Phone } from "lucide-react";
 import Segmented from "@/components/Segmented";
 import BookingCalendar from "@/components/BookingCalendar";
-import { ApiError, bookAppointment, displayName, getDoctorCalendar, type Case, type User } from "@/lib/api";
+import { ApiError, bookAppointment, displayName, getClinicInfo, getDoctorCalendar, type Case, type User } from "@/lib/api";
 import { CALL_TYPES, type CallType } from "@/lib/case-meta";
 import { formatToman } from "@/lib/format";
 import Spinner from "@/components/Spinner";
@@ -14,7 +15,12 @@ export default function BookingForm({ c, doctors, onBooked, onCancel }: { c: Cas
   const [doctorId, setDoctorId] = useState(c.leadDoctorId ?? team[0]?.id ?? "");
   const doctor = team.find((d) => d.id === doctorId);
   const [slot, setSlot] = useState<string | null>(null);
-  const [type, setType] = useState<CallType>("video");
+  // voice calls unless the admin has turned video calls on
+  const [type, setType] = useState<CallType>("voice");
+  const [video, setVideo] = useState(false);
+  useEffect(() => {
+    getClinicInfo().then((c) => setVideo(!!c.videoCalls), () => {});
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -23,7 +29,7 @@ export default function BookingForm({ c, doctors, onBooked, onCancel }: { c: Cas
     setBusy(true);
     setError(null);
     try {
-      await bookAppointment({ caseId: c.id, doctorId, start: slot, type });
+      await bookAppointment({ caseId: c.id, doctorId, start: slot, type: video ? type : "voice" });
       onBooked();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "رزرو انجام نشد. دوباره تلاش کنید.");
@@ -53,7 +59,14 @@ export default function BookingForm({ c, doctors, onBooked, onCancel }: { c: Cas
       <BookingCalendar key={doctorId} load={() => getDoctorCalendar(doctorId)} value={slot} onChange={setSlot} />
 
       <div className="flex flex-wrap items-center gap-4">
-        <Segmented label="نوع تماس" options={CALL_TYPES} value={type} onChange={setType} />
+        {video ? (
+          <Segmented label="نوع تماس" options={CALL_TYPES} value={type} onChange={setType} />
+        ) : (
+          <p className="inline-flex items-center gap-2 text-sm text-muted" data-voice-only>
+            <Phone size={16} className="text-faint" />
+            نوع تماس: <span className="font-medium text-ink">تماس صوتی</span>
+          </p>
+        )}
         {doctor && <p className="text-sm text-muted">هزینهٔ مشاوره: <span className="font-semibold text-ink">{formatToman(doctor.fee ?? 0)}</span></p>}
       </div>
 

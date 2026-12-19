@@ -139,7 +139,7 @@ put the file in `api/_lib/config.php` (that folder is closed to visitors too).
 | `ADMIN_MOBILE` | The admins' mobile numbers, separated by commas. Each is always an admin. |
 | `SMSIR_API_KEY`, `SMSIR_TEMPLATE_ID` | SMS login. Setting these with `ADMIN_MOBILE` erases the test data and starts the clinic clean. Until then codes are shown on the screen, so put real patients on the site only after this. |
 | `SMSIR_CODE_PARAM` | Only if the login template's parameter is not `CODE`. |
-| `SMSIR_TEMPLATE_CLAIMED`, `…_UNLOCKED`, `…_BOOKED_PATIENT`, `…_BOOKED_DOCTOR`, `…_RESULT`, `…_LATE`, `…_QUEUE`, `…_NEW_PATIENT`, `…_REFERRAL`, `…_SURVEY` | The sms.ir template numbers of the clinic's other messages; the texts to register are in the README, "Text messages", and on the admin's SMS page. A message without its number is not sent. |
+| `SMSIR_TEMPLATE_CLAIMED`, `…_UNLOCKED`, `…_BOOKED_PATIENT`, `…_BOOKED_DOCTOR`, `…_REMINDER_PATIENT`, `…_REMINDER_DOCTOR`, `…_RESULT`, `…_LATE`, `…_QUEUE`, `…_NEW_PATIENT`, `…_REFERRAL`, `…_SURVEY` | The sms.ir template numbers of the clinic's other messages; the texts to register are in the README, "Text messages", and on the admin's SMS page. A message without its number is not sent. |
 | `TRUST_PROXY` | `1` only behind a CDN or proxy (ArvanCloud, Cloudflare) that sets `X-Forwarded-For`. The limits on login codes count per visitor's address; without it, behind a CDN every request seems to come from the CDN. Never set it without one: a visitor could then fake their address. |
 | `SWEEP_EVERY_SECONDS` | How often a request checks for what time has made due (default 60). Leave it. |
 
@@ -149,8 +149,8 @@ put the file in `api/_lib/config.php` (that folder is closed to visitors too).
 curl -s https://consult.daryayenoorclinic.com/api/sweep/ > /dev/null
 ```
 
-It sends the apology to a patient nobody has taken on within 30 minutes, and any text message still
-waiting, even when nobody has the app open. Without it the server still does this, but only while
+It sends the apology to a patient nobody has taken on within 30 minutes, the reminders an hour before
+each call, and any text message still waiting, even when nobody has the app open. Without it the server still does this, but only while
 someone uses the app.
 
 **6. Check.** `https://<the address>/api/mode/` answers `{"server":true,…}`. The login page asks for a

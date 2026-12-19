@@ -94,6 +94,7 @@ export const getOverview = action("getOverview");
 export const listActivity = action("listActivity");
 export const getClinicInfo = action("getClinicInfo");
 export const setClinicInfo = action("setClinicInfo");
+export const setVideoCalls = action("setVideoCalls");
 export const listThreads = action("listThreads");
 export const countUnread = action("countUnread");
 export const getThread = action("getThread");

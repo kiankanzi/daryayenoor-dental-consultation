@@ -173,7 +173,8 @@ been recorded.
    doctors of the specialty the patient asked for come first, and the only one is preselected. Consulting doctors can be added only **after**
    the case exists: by the account manager from the patient's file, or by a referral (step 5).
 4. **Booking.** A slot is chosen from the doctor's available hours on a Jalali calendar,
-   with call type: voice or video. Once booked, a direct chat between patient and that
+   as a voice call; video can be chosen too once the admin turns video calls on (off for now).
+   The patient and the doctor are reminded by SMS and in the app an hour before. Once booked, a direct chat between patient and that
    doctor opens and stays available.
 5. **Consultation call**, in the app. At any time a doctor on the case can **refer** it to
    a colleague. A referral is **plain text only**, and the colleague's reply is plain text.
@@ -246,11 +247,11 @@ devices, SMS reminders and patient self-service.
 | Tooth chart (section 6) | Built: both views on every chart, anatomical teeth (cusps, grooves, pulp, roots, gums), permanent, primary and mixed dentition, states, areas, who recorded what and when, a timeline slider and a dated list. Shows the mouth as it is now, with planned treatment as outlines, and gum conditions (bleeding, inflammation, swelling, abscess, recession, pockets) on the gums. Display only. |
 | Case process (section 7) | Built, with the account manager acting for the patient: problem form, one doctor, booking, diagnosis form, plan. Each plan treatment asks for its own details (a bridge's span and units, several teeth, a jaw, materials and other choices). Closing and reopening a consultation included; a consultation can also end with the diagnosis alone when the doctor finds no treatment needed, and then closes by itself. Called «مشاوره» in the app. |
 | Staff screens (section 8) | Built for account manager, doctor and admin. |
-| Appointments (section 10) | Built: 15-minute visits chosen on a two-week calendar of the doctor's free and booked times, 10-minute lateness allowance, missed state, cancel and move by patient, doctor and account manager, with notices to the others. |
+| Appointments (section 10) | Built: 15-minute visits chosen on a two-week calendar of the doctor's free and booked times, 10-minute lateness allowance, missed state, cancel and move by patient, doctor and account manager, with notices to the others; a reminder to patient and doctor an hour before; voice calls only until the admin turns video calls on. |
 | Referrals | Built: plain text and a plain-text reply; the colleague gets access at once. |
 | Calls | The call room, its opening window and the entry record are built. Sound and picture between two people, and the 7-day recording, need a media service and are still ahead. |
 | Look and install | Built: quiet rebuild in December 2026 (grey surfaces, FDI tooth marks), then a colour and contrast pass (darker greys and field edges, plum for place and choice, tinted status labels, a clearer tooth chart with a key, a plum and gold sign-in page), the logo as SVG in the header and the app icons, no test labels anywhere, and a sheet on phones after sign-in that explains how to add the app to the home screen (iPhone steps, Android install button). |
-| SMS | Login codes and ten notification messages (taken on, full access, booking to patient and doctor, diagnosis or plan, 30-minute apology, new patient for account managers, patient added for doctors, referral, survey), each through its own sms.ir template, set on the host. The admin's SMS page lists the template texts and every message sent. Appointment reminders: not built. |
+| SMS | Login codes and twelve notification messages (taken on, full access, booking to patient and doctor, a reminder an hour before to patient and doctor, diagnosis or plan, 30-minute apology, new patient for account managers, patient added for doctors, referral, survey), each through its own sms.ir template, set on the host. The admin's SMS page lists the template texts and every message sent. |
 | Survey | Built: one per closed consultation, by SMS and in the app; stars for the experience, the doctor and the account manager, recommend yes/no, comment. Admins see the answers and averages. |
 | First-visit walkthrough | Built: a guided walk through the patient's panel at the first visit, scrolling to the tooth chart; once per account, replayable from the account page. |
 | Speed and accessibility | Sign-in scores 95–97 on Lighthouse mobile (median of three runs) and 100 on desktop; every page passes the WCAG 2.2 AA automated checks. Details in the README. |

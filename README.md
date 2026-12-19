@@ -94,7 +94,8 @@ any other doctor on it is a **consulting doctor** («پزشک مشاور»).
     periapical radiograph, a CBCT, a lab result, a prescription…), a title, the day it was made (Persian
     calendar), the teeth it shows and a note. The details show on each file and can be changed later;
   - payments: record amounts received.
-- Booking: 15-minute visits from each doctor's working hours for the next 14 days, voice or video,
+- Booking: 15-minute visits from each doctor's working hours for the next 14 days, voice calls (or video,
+  once the admin turns video calls on),
   fee per doctor, chosen on a **calendar of the doctor's two weeks**: each day shows how many times are
   free and how many booked, and a chosen day lists every time, free or booked (with the patient's name
   for staff who may see that patient). Moving an appointment uses the same calendar, with the
@@ -173,6 +174,17 @@ any other doctor on it is a **consulting doctor** («پزشک مشاور»).
 
 **Appointments and the call room.**
 
+- **Video calls are off** until the admin turns them on (*تنظیمات → تماس تصویری*). While off, every
+  call is booked as a voice call, the booking form offers no choice, and the server refuses a video
+  booking. Turning them off again makes every video call still to come a voice call, and its patient
+  and doctor are told in the app.
+- **Reminder an hour before.** The patient and the doctor of each booked call get a text message and a
+  notice in the app (which opens the call room) about an hour before it starts, once. A call booked
+  inside that hour is not reminded, since its booking message has only just gone out; a call moved
+  inside it is, since moving sends no text message. It goes out when the server next looks for what
+  time has made due: within a minute on the host with its cron job, but on Vercel, which has no
+  minute-by-minute schedule, only when someone is using the app in that hour.
+
 - Times are on the clinic's clock (Tehran, UTC+3:30) for everyone, wherever their device is.
 - An appointment is *booked*; then *open* from 5 minutes before its start until 10 minutes after it
   (the lateness allowance), and until the end of the 15 minutes once both sides are in; then *held* if
@@ -191,7 +203,7 @@ patient on, the call being recorded, a case opened or closed, a doctor added, an
 moved or cancelled, the other side entering the call room, the outcome of a call, a diagnosis, a referral
 and its answer, a plan sent, a payment recorded, a survey to answer. Each notice opens the patient's file or the call room.
 
-**Text messages (SMS).** Besides the login code, the clinic sends ten kinds of text message through
+**Text messages (SMS).** Besides the login code, the clinic sends twelve kinds of text message through
 sms.ir, each through its own template (sms.ir sends only texts written and approved in advance):
 
 | Message | To | Setting for its template | Suggested text (parameters between #) |
@@ -201,6 +213,8 @@ sms.ir, each through its own template (sms.ir sends only texts written and appro
 | Full access to the panel | patient | `SMSIR_TEMPLATE_UNLOCKED` | #NAME# عزیز، دسترسی کامل به پنل مشاورهٔ دریای نور برای شما فعال شد. اکنون نمودار دندان، تاریخچه و مدارک خود را می‌بینید. |
 | Appointment booked | patient | `SMSIR_TEMPLATE_BOOKED_PATIENT` | #NAME# عزیز، نوبت مشاورهٔ آنلاین شما با #DOCTOR# برای #DATE# ساعت #TIME# ثبت شد. کلینیک دریای نور |
 | Appointment booked | doctor | `SMSIR_TEMPLATE_BOOKED_DOCTOR` | نوبت مشاورهٔ آنلاین تازه: #PATIENT#، #DATE# ساعت #TIME#. پنل پزشک دریای نور |
+| Reminder, an hour before the call | patient | `SMSIR_TEMPLATE_REMINDER_PATIENT` | #NAME# عزیز، یادآوری: تماس مشاورهٔ آنلاین شما با #DOCTOR# ساعت #TIME# آغاز می‌شود. چند دقیقه پیش از آن از پنل خود وارد اتاق تماس شوید. کلینیک دریای نور |
+| Reminder, an hour before the call | doctor | `SMSIR_TEMPLATE_REMINDER_DOCTOR` | یادآوری: تماس مشاورهٔ آنلاین با #PATIENT# ساعت #TIME# آغاز می‌شود. پنل پزشک دریای نور |
 | New diagnosis or treatment plan | patient | `SMSIR_TEMPLATE_RESULT` | #NAME# عزیز، #KIND# پزشک برای مشاورهٔ شما ثبت شد. برای دیدن آن وارد پنل خود شوید. کلینیک دریای نور |
 | Not taken on within 30 minutes (apology) | patient | `SMSIR_TEMPLATE_LATE` | #NAME# عزیز، از انتظار شما پوزش می‌خواهیم. اکانت منیجرهای کلینیک دریای نور به‌زودی با شما تماس می‌گیرند. |
 | New patient waiting | every account manager | `SMSIR_TEMPLATE_QUEUE` | بیمار تازه در صف انتظار: #PATIENT#. لطفاً از پنل اکانت منیجر دریای نور او را بپذیرید. |
@@ -214,11 +228,12 @@ setting is empty is not sent. The same table, with a copy button and whether eac
 admin's *تنظیمات → پیامک‌ها* page, with the list of every message sent (or, before SMS is on, the ones
 that would have been). A message is sent just after the change it tells of is saved, so it never holds
 up the screen. A diagnosis is told once, when it is first recorded; a booked appointment is told, a
-moved one is not. Appointment reminders before the call are not built yet.
+moved one is not; both are reminded an hour before the call (see above).
 
 **30 minutes without an account manager.** A patient no account manager has taken on within 30 minutes
-of signing up gets an apology, once, by SMS and in the app. The server looks for this at most once a
-minute while the app is in use (`/api/sweep/` asks it to look now, for a host's scheduled job).
+of signing up gets an apology, once, by SMS and in the app. The server looks for this, and for calls
+due a reminder, at most once a minute while the app is in use (`/api/sweep/` asks it to look now, for a
+host's scheduled job).
 
 **Survey.** When a consultation is closed (by the account manager, or by itself when the diagnosis
 needs no treatment plan), its survey opens: the patient is told in the app and by SMS, sees a card on
@@ -497,8 +512,8 @@ client first. The app itself is not affected.
 | `doctor-flow` | sign-up with a wanted specialty and no doctor named, the countdown, the locked panel and the demo, writing while waiting, recording the call, the problem form and one doctor, 15-minute booking, the diagnosis form, the display-only chart and its timeline, a plain-text referral with automatic access, adding a consulting doctor, the treatment plan, working hours, recording a call, what the patient then sees, who is kept out of what |
 | `admin-flow` | queue, patients, staff, price list, clinic details, activity, deactivation |
 | `messages-flow` | writing before an account manager is assigned, conversations, files, unread counts, who can read which conversation |
-| `appointments-flow` | moving and cancelling, the call room, notices, a missed appointment, closing a case, a referral and its answer, the patient's dashboard, payments and history, the mixed dentition, keyboard use of the chart, a session that ends elsewhere |
-| `server-flow` (server only) | two people on two devices seeing each other's changes without reloading; a consultation that ends with its diagnosis, and reported bleeding gums giving way to the doctor's finding on the gum; a file uploaded with its details, and details refused when wrong or from the patient; several calls in one request; a page left open untouched for two hours slowing down and then going quiet, and the call room staying awake; a 5 MB file going up in pieces and coming back identical; the session cookie and signing out; requests the server must refuse (not signed in, another patient's record, staff actions by a patient, functions that are not on the list, another site, someone else's upload); made-up uploads, oversized requests, a flood of messages; what a doctor and a patient may read in the history; going live with SMS against a stand-in for sms.ir: the test data erased, sessions from test mode ended, the owner's number as the only admin, the limits on codes, and no codes on the screen when the SMS settings go missing |
+| `appointments-flow` | the admin turning video calls on, moving and cancelling, the call room, notices, a missed appointment, closing a case, a referral and its answer, the patient's dashboard, payments and history, the mixed dentition, keyboard use of the chart, a session that ends elsewhere |
+| `server-flow` (server only) | video calls refused while off and turned into voice calls when switched off, the SMS reminder an hour before a call, two people on two devices seeing each other's changes without reloading; a consultation that ends with its diagnosis, and reported bleeding gums giving way to the doctor's finding on the gum; a file uploaded with its details, and details refused when wrong or from the patient; several calls in one request; a page left open untouched for two hours slowing down and then going quiet, and the call room staying awake; a 5 MB file going up in pieces and coming back identical; the session cookie and signing out; requests the server must refuse (not signed in, another patient's record, staff actions by a patient, functions that are not on the list, another site, someone else's upload); made-up uploads, oversized requests, a flood of messages; what a doctor and a patient may read in the history; going live with SMS against a stand-in for sms.ir: the test data erased, sessions from test mode ended, the owner's number as the only admin, the limits on codes, and no codes on the screen when the SMS settings go missing |
 
 A flow fails on any refused check and on any browser console error. `npm run typecheck` checks the types.
 

@@ -160,7 +160,7 @@ function Room() {
               .
             </p>
           )}
-          {phase === "upcoming" && demo && <p className="mt-5 rounded-xl bg-white/10 px-4 py-3 text-sm leading-7 text-white/85">پیش‌نمایش اتاق: دوربین و میکروفون خود را امتحان کنید. اتاق تماس از {toFa(CALL_OPENS_MINUTES_BEFORE)} دقیقه پیش از زمان نوبت باز می‌شود.</p>}
+          {phase === "upcoming" && demo && <p className="mt-5 rounded-xl bg-white/10 px-4 py-3 text-sm leading-7 text-white/85">پیش‌نمایش اتاق: {video ? "دوربین و میکروفون" : "میکروفون"} خود را امتحان کنید. اتاق تماس از {toFa(CALL_OPENS_MINUTES_BEFORE)} دقیقه پیش از زمان نوبت باز می‌شود.</p>}
           {phase === "missed" && <p className="mt-5 leading-8 text-white/80">مهلت {toFa(LATE_WINDOW_MINUTES)} دقیقه‌ای ورود به این تماس گذشته است. برای نوبت تازه با اکانت منیجر کلینیک هماهنگ کنید.</p>}
           {phase === "completed" && <p className="mt-5 leading-8 text-white/80">این مشاوره انجام شده و نتیجهٔ آن در پرونده ثبت است.</p>}
           {phase === "cancelled" && <p className="mt-5 leading-8 text-white/80">این نوبت لغو شده است.</p>}

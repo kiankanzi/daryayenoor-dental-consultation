@@ -26,7 +26,7 @@ const STEPS: { title: string; text: string; icon: typeof PhoneCall; marks: Tooth
   },
   {
     title: "پزشک تشخیص خود را ثبت می‌کند",
-    text: "پس از مشاورهٔ تصویری، یافته‌های پزشک روی دندان‌ها نمایش داده می‌شود.",
+    text: "پس از مشاورهٔ آنلاین، یافته‌های پزشک روی دندان‌ها نمایش داده می‌شود.",
     icon: Stethoscope,
     marks: [mark("d3", 46, "caries", "existing", { surfaces: ["occlusal", "distal"] }), mark("d4", 36, "missing", "existing"), ...area("d5", "s5", "recession", "existing")],
     lit: [46, 36],
