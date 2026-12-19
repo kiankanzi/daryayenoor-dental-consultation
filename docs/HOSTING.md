@@ -35,9 +35,10 @@ a subdomain of `daryayenoorclinic.com` later.
 |---|---|
 | Site folder | `/home/daiioir/public_html` (the package's `public_html`), PHP 8.3 (ea-php83, PHP-FPM) |
 | Database | MariaDB 11.4, database and user both `daiioir_clinic` |
-| Settings | `/home/daiioir/clinic-config.php` (mode 0600, outside the site folder): the database login and the three admin numbers. The sms.ir key and template numbers are still empty, so login codes are on the screen. Adding them erases the try-out data once. |
+| Settings | `/home/daiioir/clinic-config.php` (mode 0600, outside the site folder): the database login, the three admin numbers, and the sms.ir key and template numbers (entered by the clinic in File Manager, never in the repository). |
+| SMS | Live since 2026-12-19: login codes arrive by text, from this host in Finland, so sms.ir accepts its address. The try-out data was erased when SMS was switched on. |
 | Cron | Every minute: `curl -s https://daiio.ir/api/sweep/ > /dev/null 2>&1` |
-| Checked | `/api/mode/` answers `{"server":true,"codeOnScreen":true}`; `/api/_lib/` and the settings file are refused; an admin signs in. |
+| Checked | `/api/mode/` answers `{"server":true,"codeOnScreen":false}`; `/api/_lib/` and the settings file are refused; an admin signs in with a code sent by SMS. |
 
 Updating it is the same as step 3 below: upload the new zip to `/home/daiioir`, extract it there (it
 overwrites `public_html`), and delete the zip. `clinic-config.php` is not in the zip, so it stays.
